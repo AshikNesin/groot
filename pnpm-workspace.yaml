@@ -10,6 +10,17 @@
 minimumReleaseAge: 1440
 trustPolicy: no-downgrade
 
+# prisma@7.10.0 (CLI only) was published without an npm provenance attestation
+# after a broken publish-token incident on Prisma's side (see the
+# 7.10.0-integration-fix-prisma-publish-token dist-tag), while every earlier
+# 7.x release has one — which trips trustPolicy: no-downgrade. Verified
+# benign: official `latest` dist-tag, published 2026-08-25, git tag + release
+# notes on github.com/prisma/orm match, registry signatures intact, no
+# advisories. Scoped to this exact version only; remove once a later release
+# restores provenance.
+trustPolicyExclude:
+  - prisma@7.10.0
+
 packages:
   - "."
   - "apps/*"
