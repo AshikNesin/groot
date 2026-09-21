@@ -22,6 +22,7 @@ import {
 import { useCreateTodo, useDeleteTodo, useTodos, useUpdateTodo } from "./hooks/useTodos";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { cn } from "@groot/ui/lib/utils";
+import { listRowClass } from "@groot/ui/list-row";
 
 const todoSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -163,10 +164,7 @@ export function Todos() {
         ) : (
           <ul className="divide-y divide-border">
             {todos?.map((todo) => (
-              <li
-                key={todo.id}
-                className="group flex items-center gap-3 px-4 py-3 hover:bg-muted/40 sm:px-5"
-              >
+              <li key={todo.id} className={cn(listRowClass, "group")}>
                 <Checkbox
                   checked={todo.completed}
                   onCheckedChange={(checked) => toggleTodo(todo.id, checked === true)}

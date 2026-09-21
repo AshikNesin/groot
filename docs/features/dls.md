@@ -65,6 +65,24 @@ Content text is 14px (`text-sm`) — 16px+ is reserved for titles and display.
 Rules marked _no_ are conventions enforced by review and the design skill
 (`.agents/skills/groot-dls/SKILL.md`), not mechanical patterns.
 
+## Composition components
+
+The DLS ships the recurring higher-order patterns as components (evidence:
+each was hand-rolled in ≥3 places across groot/child projects before
+centralization):
+
+| Component                           | Idiom                                                                                           | Predecessors                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `DataField` / `DataFields`          | Read-only label/value grid (`dt`/`dd`) — display counterpart to form-`Field` (`@groot/ui/form`) | JobOverview local `Field`, JobDetail hand-rolled ×2, JobDataView xs variant |
+| `StatTile`                          | Metric tile (meta label + icon + `statClass` value); button variant for filter-stats            | JobsStats inline tile                                                       |
+| `listRowClass` / `listRowGridClass` | Interactive list-row treatments as class constants (rows stay semantic `<li>`/`<button>`)       | 5 hand-rolled rows across jobs/shell/web; 86 files in child projects        |
+
+**Pull, don't push:** components are added when a pattern recurs, not
+preemptively. Charts, date pickers, comboboxes, tag inputs, meters, and
+toolbars are deliberately absent — no in-repo or child-project demand; build
+them against our tokens when a feature needs one (see rejected-alternatives
+for the Kumo-dependency reasoning).
+
 ## Enforcement
 
 `scripts/check-design-tokens.ts` greps all client dirs for drift and runs from

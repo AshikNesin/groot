@@ -10,7 +10,8 @@ import {
 } from "@groot/ui/breadcrumb";
 import { ErrorState } from "@groot/ui/empty-state";
 import { Skeleton } from "@groot/ui/loading-skeleton";
-import { tableColumnHeaderClass } from "@groot/ui/table";
+import { DataField, DataFields } from "@groot/ui/display";
+import { monoClass } from "@groot/ui/typography";
 import { StatusBadge } from "@groot/ui";
 import { PageContainer } from "@groot/shell/components/layout/PageContainer";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
@@ -121,22 +122,20 @@ export function JobDetail() {
             <CardTitle>Singleton</CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+            <DataFields columns={2}>
               {job.singletonkey && (
-                <div>
-                  <dt className={tableColumnHeaderClass}>Key</dt>
-                  <dd className="font-mono text-[0.9em] mt-1">{job.singletonkey}</dd>
-                </div>
+                <DataField label="Key" valueClassName={monoClass}>
+                  {job.singletonkey}
+                </DataField>
               )}
               {job.singletonon && (
-                <div>
-                  <dt className={tableColumnHeaderClass}>On</dt>
-                  <dd className="text-sm mt-1" title={formatLocaleDateTime(job.singletonon)}>
+                <DataField label="On">
+                  <span title={formatLocaleDateTime(job.singletonon)}>
                     {formatRelativeTime(job.singletonon)}
-                  </dd>
-                </div>
+                  </span>
+                </DataField>
               )}
-            </dl>
+            </DataFields>
           </CardContent>
         </Card>
       )}
