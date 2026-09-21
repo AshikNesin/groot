@@ -1,4 +1,5 @@
 import { Card } from "@groot/ui/card";
+import { tableColumnHeaderClass } from "@groot/ui/table";
 import { cn } from "@groot/ui/lib/utils";
 import type { JobStats } from "@groot/jobs/client/types";
 import { Activity, CheckCircle, Clock, RefreshCw, X, XCircle } from "lucide-react";
@@ -87,13 +88,13 @@ export function JobsStats({ stats, statsLoading, activeState, onSelectState }: P
             type="button"
             onClick={() => onSelectState(item.key)}
             className={cn(
-              "flex min-w-[7rem] flex-1 flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-muted/50",
+              "flex min-w-[7rem] flex-1 flex-col gap-1 px-4 py-3 text-left hover:bg-muted/50",
               "focus-visible:bg-muted/50 focus-visible:outline-none",
               isActive && "bg-muted/60",
               idx !== 0 && "border-l border-border/60",
             )}
           >
-            <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <span className={cn("flex items-center gap-1.5", tableColumnHeaderClass)}>
               {item.icon}
               {item.label}
             </span>

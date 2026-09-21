@@ -165,7 +165,7 @@ export function Todos() {
             {todos?.map((todo) => (
               <li
                 key={todo.id}
-                className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5"
+                className="group flex items-center gap-3 px-4 py-3 hover:bg-muted/40 sm:px-5"
               >
                 <Checkbox
                   checked={todo.completed}

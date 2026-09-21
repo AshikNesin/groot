@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "@groot/ui/button";
+import { displayClass, h1Class } from "@groot/ui";
 import { Input } from "@groot/ui/input";
 import { Form, FormField } from "@groot/ui/form";
 import { useAuthStore } from "@groot/shell/store/auth";
@@ -55,10 +56,10 @@ export function Login() {
             <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <LayoutDashboard className="size-5" />
             </span>
-            <span className="text-base font-semibold tracking-tight">Groot</span>
+            <span className="font-heading text-base font-semibold">Groot</span>
           </div>
 
-          <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+          <h1 className={h1Class}>Welcome back</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to your account to continue.</p>
 
           {isDev && (
@@ -98,9 +99,7 @@ export function Login() {
           }}
         />
         <div className="relative max-w-md text-primary-foreground">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight">
-            The boilerplate that ships like a product.
-          </h2>
+          <h2 className={displayClass}>The boilerplate that ships like a product.</h2>
           <p className="mt-3 text-sm text-primary-foreground/70">
             Everything you need to launch a full-stack SaaS (auth, storage, background jobs, and a
             polished UI) without the busywork.

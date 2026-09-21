@@ -37,7 +37,7 @@ export function ScheduledJobsPanel({ scheduledJobs, loading, onEdit, onCancel }:
             {scheduledJobs.map((job) => (
               <div
                 key={`${job.name}-${job.key}`}
-                className="grid grid-cols-12 items-center gap-4 px-4 py-3 text-sm group hover:bg-muted/40 transition-colors"
+                className="grid grid-cols-12 items-center gap-4 px-4 py-3 text-sm group hover:bg-muted/40"
               >
                 <div className="col-span-3 font-medium text-foreground">{job.name}</div>
                 <div className="col-span-3 font-mono text-xs text-muted-foreground">{job.cron}</div>

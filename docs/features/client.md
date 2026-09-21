@@ -42,6 +42,8 @@ The app uses **JWT auth** (not basic auth):
 - **Tailwind CSS** + `tailwindcss-animate`, configured in `packages/shell`.
 - **shadcn-style primitives** (`Button`, `Card`, `Dialog`, `Input`, …) live in
   the [`@groot/ui`](../../packages/ui) package.
+- **Design rules** (type scale, motion, idioms) live in [`dls.md`](./dls.md) —
+  the DLS, Kumo-referenced, enforced by `pnpm check:tokens`.
 - Pages compose these with React Query hooks to render server data.
 
 ### Rules
@@ -63,6 +65,8 @@ on the common cases (see [enforcement](#enforcement)).
 | Destructive confirmation   | `useConfirm({ destructive: true })`                                                                                                                                      | a bespoke `Dialog` (dismissible by overlay)                                                                                                          |
 | Icon sizing                | `size-4` / `size-3.5`                                                                                                                                                    | `h-4 w-4`                                                                                                                                            |
 | Icon spacing in a button   | nothing — `Button` already sets `gap`                                                                                                                                    | `mr-2` on the icon                                                                                                                                   |
+| Any text treatment         | `Text` / `metaLabelClass` / `monoClass` from `@groot/ui`                                                                                                                 | ad-hoc `text-*` sizes, `tracking-*`, `font-bold`, inline `font-mono` at full size                                                                    |
+| Hover state                | instant color change                                                                                                                                                     | `transition-colors` / `transition-all` on hover                                                                                                      |
 
 Colors come only from semantic token classes (`bg-primary`, `text-foreground`,
 `text-destructive`, `text-muted-foreground`, `border-border`, …). Raw palette

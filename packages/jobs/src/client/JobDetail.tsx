@@ -125,7 +125,7 @@ export function JobDetail() {
               {job.singletonkey && (
                 <div>
                   <dt className={tableColumnHeaderClass}>Key</dt>
-                  <dd className="font-mono text-sm mt-1">{job.singletonkey}</dd>
+                  <dd className="font-mono text-[0.9em] mt-1">{job.singletonkey}</dd>
                 </div>
               )}
               {job.singletonon && (

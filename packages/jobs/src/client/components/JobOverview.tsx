@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@groot/ui/card";
+import { tableColumnHeaderClass } from "@groot/ui/table";
 import { formatLocaleDateTime, formatRelativeTime } from "@groot/shell/lib/utils";
 import type { Job } from "@groot/jobs/client/types";
 import dayjs from "dayjs";
@@ -12,7 +13,7 @@ function formatDuration(start: string | null, end: string | null): string {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dt className={tableColumnHeaderClass}>{label}</dt>
       <dd className="text-sm font-medium text-foreground mt-1 tabular-nums">{children}</dd>
     </div>
   );

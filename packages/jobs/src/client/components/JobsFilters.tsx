@@ -64,7 +64,7 @@ export function JobsFilters({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className={`inline-flex h-full items-center justify-center whitespace-nowrap rounded-sm px-2 py-1 text-sm font-medium transition-all focus-visible:outline-none ${
+                className={`inline-flex h-full items-center justify-center whitespace-nowrap rounded-sm px-2 py-1 text-sm font-medium focus-visible:outline-none ${
                   activeSecondaryTab
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground"

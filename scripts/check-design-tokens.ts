@@ -48,7 +48,11 @@ interface Rule {
   pattern: string;
   /** Explains the violation and names the fix. */
   message: string;
-  /** Absolute paths exempt from this rule (e.g. the layer that defines the thing). */
+  /**
+   * Absolute paths exempt from this rule. A single file (`…/card.tsx`), or a
+   * whole layer by prefix when the entry ends with `/` (e.g. `…/packages/ui/src/`
+   * — the primitive layer that defines the sanctioned treatment).
+   */
   allow?: string[];
   /** Restrict the search to these dirs instead of all of SRC_DIRS. */
   dirs?: string[];
@@ -105,6 +109,55 @@ const RULES: Rule[] = [
     message: "Legacy square icon sizing (h-N w-N).\n" + "   Use the size-N shorthand instead.",
     pcre2: true,
   },
+  {
+    name: "tracking-modified",
+    // Kumo rule #3 (see docs/features/dls.md): never change the font's
+    // tracking. Mixed tracking is a top "feels inconsistent" contributor.
+    // `tracking-wider` for uppercase meta labels is sanctioned once, via
+    // metaLabelClass in typography.tsx.
+    pattern: "\\btracking-(tight|tighter|wide|wider|widest)\\b",
+    message:
+      "Modified letter tracking (DLS rule: never change tracking).\n" +
+      "   Drop the tracking-* class — the font is already optically spaced.\n" +
+      "   Meta labels get tracking-wider via metaLabelClass (@groot/ui) only.",
+    allow: [`${ROOT}packages/ui/src/typography.tsx`],
+  },
+  {
+    name: "font-bold",
+    // Kumo rule #4: font-semibold is the heaviest weight; bold reads muddy
+    // against semibold everywhere else.
+    pattern: "\\bfont-bold\\b",
+    message:
+      "font-bold is not part of the DLS.\n" +
+      "   Use font-semibold (headings) or font-medium (inline emphasis).",
+  },
+  {
+    name: "transition-colors-hover",
+    // Kumo rule #7: instant color hover. @groot/ui primitives own the motion
+    // language; pages never add transitions. If a primitive legitimately\n    // needs one it is added (and reviewed) there — allow-list is the whole\n    // packages/ui/src, pattern still applies to pages/shell/jobs/web.
+    pattern: "\\btransition-(color|all)s?\\b",
+    message:
+      "transition-colors/transition-all (DLS rule: instant color hover).\n" +
+      "   Color changes on hover must be immediate. Keep transitions for\n" +
+      "   transforms; remove the color transition.",
+    allow: [`${ROOT}packages/ui/src/`],
+  },
+  {
+    name: "inline-mono-full-step",
+    // Kumo rule #11: mono glyphs are optically larger at the same size, so
+    // inline mono renders at ~0.9em to sit even with surrounding prose.
+    pattern: "\\bfont-mono\\s+text-(sm|base|lg|xl)\\b",
+    message:
+      "Inline monospace at a full size step (DLS rule: mono at 0.9em).\n" +
+      "   Use text-[0.9em] (or monoClass from @groot/ui) so monospace sits\n" +
+      "   optically even with surrounding text.",
+    allow: [
+      `${ROOT}packages/ui/src/typography.tsx`,
+      `${ROOT}packages/ui/src/command.tsx`,
+      `${ROOT}packages/shell/src/components/CommandPalette.tsx`,
+    ],
+    pcre2: true,
+  },
 ];
 
 function runRule(rule: Rule): { file: string; line: string }[] {
@@ -146,7 +199,9 @@ function runRule(rule: Rule): { file: string; line: string }[] {
       const [file, ...rest] = line.split(":");
       return { file, line: rest.join(":").trim() };
     })
-    .filter(({ file }) => !rule.allow?.includes(file));
+    .filter(
+      ({ file }) => !rule.allow?.some((a) => (a.endsWith("/") ? file.startsWith(a) : file === a)),
+    );
 }
 
 let failed = false;

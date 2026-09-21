@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+import { h1Class } from "@groot/ui";
+import { cn } from "@groot/ui/lib/utils";
+
 interface PageHeaderProps {
   title: string;
   description?: ReactNode;
@@ -41,9 +44,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              {title}
-            </h1>
+            <h1 className={cn("truncate", h1Class)}>{title}</h1>
             {titleAdornment}
           </div>
           {description && <div className="mt-1 text-sm text-muted-foreground">{description}</div>}

@@ -59,7 +59,7 @@ export function EditScheduledJobDialog({
               onChange={(e) => onDataChange(e.target.value)}
               placeholder='{"key": "value"}'
               rows={10}
-              className="font-mono text-sm"
+              className="font-mono text-[0.9em]"
             />
           </Field>
           <div className="flex justify-end gap-2 pt-1">

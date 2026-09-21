@@ -159,7 +159,7 @@ export function JobsTable({
                   {jobs.map((job) => (
                     <div
                       key={job.id}
-                      className="group relative grid grid-cols-12 items-center gap-4 px-4 py-3 text-sm hover:bg-muted/40 transition-colors"
+                      className="group relative grid grid-cols-12 items-center gap-4 px-4 py-3 text-sm hover:bg-muted/40"
                     >
                       {/* Full-row navigation link — sits above all content except
                           interactive controls (checkbox, actions) which are lifted
@@ -261,7 +261,7 @@ export function JobsTable({
                   <Link
                     key={job.id}
                     to={`/jobs/${job.name}/${job.id}`}
-                    className="block px-4 py-3 space-y-2 active:bg-muted/50 transition-colors"
+                    className="block px-4 py-3 space-y-2 active:bg-muted/50"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
