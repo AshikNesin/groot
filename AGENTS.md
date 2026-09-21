@@ -12,6 +12,10 @@ This file is intentionally brief. Detailed guidance lives in `docs/` — start a
 - **Packages never import from `apps/`.** Dependency direction is one-way:
   `@groot/ui` → `@groot/shell` → `apps/web/.../pages/`. Apps import packages,
   never the reverse.
+- **Zero in-repo importers ≠ dead code in `packages/`.** These are the kit
+  shipped to child projects — check child-project demand (e.g. the finance
+  fork) before deleting any export; see the barrel note in
+  `packages/ui/src/index.ts`.
 - **Schema changes are Prisma-only.** Never hand-write SQL or run `prisma db
 push`. Use `pnpm db:migrate:create` → `pnpm prisma migrate dev`, and edit
   **both** `schema.sqlite.prisma` and `schema.postgres.prisma` (a unit test

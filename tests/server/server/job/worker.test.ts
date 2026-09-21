@@ -51,6 +51,7 @@ vi.mock("@groot/jobs/server/logger", () => ({
 
 vi.mock("@groot/core/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  logPerformance: vi.fn(),
 }));
 
 vi.mock("@groot/core/instrument", () => ({ Sentry: stubs.sentry }));

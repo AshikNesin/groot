@@ -228,3 +228,21 @@ export async function renameFile(params: {
 
   return { newPath: params.newPath };
 }
+
+/**
+ * Copy a storage object (workflow/template-style duplication in child
+ * projects). Errors with 404 when the source path does not exist.
+ */
+export async function copyFile(params: {
+  oldPath: string;
+  newPath: string;
+}): Promise<{ newPath: string }> {
+  const exists = await files.exists(params.oldPath);
+  if (!exists) {
+    throw Boom.notFound(`Source file not found: ${params.oldPath}`);
+  }
+
+  await files.copy(params.oldPath, params.newPath);
+
+  return { newPath: params.newPath };
+}

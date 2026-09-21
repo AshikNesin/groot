@@ -14,6 +14,12 @@ export interface LogBusinessEventOptions {
   level?: "info" | "warn" | "error";
 }
 
+export interface LogPerformanceOptions {
+  operation: string;
+  duration: number;
+  data?: Record<string, unknown>;
+}
+
 // Request-aware logger factory
 export function createRequestLogger(options: CreateRequestLoggerOptions): Logger {
   const { req, additionalContext = {} } = options;
@@ -40,5 +46,22 @@ export function logBusinessEvent(options: LogBusinessEventOptions): void {
       timestamp: new Date().toISOString(),
     },
     `Business event: ${event}`,
+  );
+}
+
+// Performance logger — child projects instrument long-running jobs with it;
+// the level escalates with duration (debug < 1s, info < 5s, warn beyond).
+export function logPerformance(options: LogPerformanceOptions): void {
+  const { operation, duration, data = {} } = options;
+  const level = duration > 5000 ? "warn" : duration > 1000 ? "info" : "debug";
+
+  logger[level](
+    {
+      type: "performance",
+      operation,
+      duration: `${duration}ms`,
+      ...data,
+    },
+    `Performance: ${operation} completed in ${duration}ms`,
   );
 }

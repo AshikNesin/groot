@@ -1,4 +1,4 @@
-import { logger } from "@groot/core/logger";
+import { logger, logPerformance } from "@groot/core/logger";
 import { createJobLogger } from "./logger";
 import { jobConfig } from "./config";
 import { withSentryErrorCapture, type JobHandler } from "./error-handler";
@@ -69,6 +69,14 @@ export const startWorkers = async (): Promise<void> => {
               await handler(job);
               const duration = Date.now() - startTime;
               jobLogger.info({ duration: `${duration}ms` }, `Job ${name} completed`);
+              // Standardized ops performance record (type: "performance")
+              // — escalates to warn when a job exceeds 5s so slow jobs
+              // surface without log-grepping.
+              logPerformance({
+                operation: `job_${name}`,
+                duration,
+                data: { jobId: job.id },
+              });
             } catch (error) {
               const duration = Date.now() - startTime;
               jobLogger.error(
@@ -78,6 +86,11 @@ export const startWorkers = async (): Promise<void> => {
                 },
                 `Job ${name} failed`,
               );
+              logPerformance({
+                operation: `job_${name}`,
+                duration,
+                data: { jobId: job.id, failed: true },
+              });
               throw error;
             }
           }
