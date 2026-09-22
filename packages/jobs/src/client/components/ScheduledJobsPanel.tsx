@@ -1,4 +1,5 @@
 import { Button } from "@groot/ui/button";
+import { listRowGridClass } from "@groot/ui/list-row";
 import { Card } from "@groot/ui/card";
 import { cn } from "@groot/ui/lib/utils";
 import { tableColumnHeaderClass } from "@groot/ui/table";
@@ -35,10 +36,7 @@ export function ScheduledJobsPanel({ scheduledJobs, loading, onEdit, onCancel }:
           </div>
           <div className="divide-y divide-border/40">
             {scheduledJobs.map((job) => (
-              <div
-                key={`${job.name}-${job.key}`}
-                className="grid grid-cols-12 items-center gap-4 px-4 py-3 text-sm group hover:bg-muted/40 transition-colors"
-              >
+              <div key={`${job.name}-${job.key}`} className={cn(listRowGridClass, "group")}>
                 <div className="col-span-3 font-medium text-foreground">{job.name}</div>
                 <div className="col-span-3 font-mono text-xs text-muted-foreground">{job.cron}</div>
                 <div className="col-span-2 text-muted-foreground">{job.timezone || "UTC"}</div>

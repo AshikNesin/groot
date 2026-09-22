@@ -1,4 +1,5 @@
 import { Button } from "@groot/ui/button";
+import { listRowClass } from "@groot/ui/list-row";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
 import {
   Dialog,
@@ -218,10 +219,7 @@ export function PasskeyManager() {
         ) : (
           <ul className="divide-y divide-border">
             {passkeys.map((passkey) => (
-              <li
-                key={passkey.id}
-                className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-muted/40"
-              >
+              <li key={passkey.id} className={cn(listRowClass, "justify-between px-5 py-4")}>
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                     <PasskeyIcon {...passkey} />

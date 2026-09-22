@@ -1,5 +1,5 @@
 import { Card } from "@groot/ui/card";
-import { cn } from "@groot/ui/lib/utils";
+import { StatTile } from "@groot/ui/stat-tile";
 import type { JobStats } from "@groot/jobs/client/types";
 import { Activity, CheckCircle, Clock, RefreshCw, X, XCircle } from "lucide-react";
 import { JobsStatsSkeleton } from "./skeletons";
@@ -79,30 +79,17 @@ export function JobsStats({ stats, statsLoading, activeState, onSelectState }: P
 
   return (
     <Card size="sm" className="flex flex-row flex-wrap items-stretch gap-0 p-0">
-      {items.map((item, idx) => {
-        const isActive = activeState === item.key;
-        return (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => onSelectState(item.key)}
-            className={cn(
-              "flex min-w-[7rem] flex-1 flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-muted/50",
-              "focus-visible:bg-muted/50 focus-visible:outline-none",
-              isActive && "bg-muted/60",
-              idx !== 0 && "border-l border-border/60",
-            )}
-          >
-            <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {item.icon}
-              {item.label}
-            </span>
-            <span className={cn("text-xl font-semibold tabular-nums", item.colorClass)}>
-              {item.value.toLocaleString()}
-            </span>
-          </button>
-        );
-      })}
+      {items.map((item, idx) => (
+        <StatTile
+          key={item.key}
+          label={item.label}
+          value={item.value.toLocaleString()}
+          icon={item.icon}
+          active={activeState === item.key}
+          onClick={() => onSelectState(item.key)}
+          className={idx !== 0 ? "border-l border-border/60" : undefined}
+        />
+      ))}
     </Card>
   );
 }

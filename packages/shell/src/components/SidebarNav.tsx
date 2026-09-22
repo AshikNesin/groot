@@ -67,7 +67,7 @@ interface SidebarNavProps {
 }
 
 const ICON_BTN =
-  "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
+  "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground";
 
 /**
  * Collapsible left sidebar.
@@ -108,7 +108,7 @@ export function SidebarNav({
         to={item.href}
         onClick={() => onOpenChange(false)}
         className={cn(
-          "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+          "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
           active
             ? "bg-accent text-accent-foreground"
             : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -137,7 +137,7 @@ export function SidebarNav({
         title={item.name}
         aria-label={item.name}
         className={cn(
-          "group flex size-9 items-center justify-center rounded-lg transition-colors",
+          "group flex size-9 items-center justify-center rounded-lg",
           active
             ? "bg-accent text-accent-foreground"
             : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -181,7 +181,7 @@ export function SidebarNav({
             <Link
               to={brandTo}
               onClick={() => onOpenChange(false)}
-              className="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight"
+              className="flex min-w-0 items-center gap-2 text-sm font-semibold"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <BrandMark className="size-4" />
@@ -225,10 +225,7 @@ export function SidebarNav({
         {/* Desktop expanded — only on desktop when not collapsed. */}
         <div className={cn("hidden h-full flex-col", !collapsed ? "lg:flex" : "lg:hidden")}>
           <div className="flex h-14 shrink-0 items-center justify-between gap-1 px-3">
-            <Link
-              to={brandTo}
-              className="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight"
-            >
+            <Link to={brandTo} className="flex min-w-0 items-center gap-2 text-sm font-semibold">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <BrandMark className="size-4" />
               </span>

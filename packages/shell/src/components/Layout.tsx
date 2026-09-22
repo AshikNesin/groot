@@ -159,7 +159,7 @@ export function Layout({
           type="button"
           title={collapsed ? (user?.name ?? user?.email ?? "Account") : undefined}
           className={cn(
-            "flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent",
+            "flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent",
             collapsed && "lg:justify-center lg:px-0",
           )}
         >
@@ -230,7 +230,7 @@ export function Layout({
                 <PanelLeft className="size-4" />
               )}
             </Button>
-            <Link to={brand?.to ?? "/"} className="text-sm font-semibold tracking-tight">
+            <Link to={brand?.to ?? "/"} className="text-sm font-semibold">
               {brand?.label ?? "Groot"}
             </Link>
             <div className="ml-auto">

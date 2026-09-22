@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { cn } from "./lib/utils";
+import { metaLabelClass } from "./typography";
 
 /**
  * Column-header typography shared by every tabular surface.
@@ -10,9 +11,10 @@ import { cn } from "./lib/utils";
  * `TableHead` applies this automatically. Grid-based tables (which can't use
  * `<th>` because their rows are links) should import this instead of
  * re-declaring a local header class, so both table styles stay in step.
+ * Values here equal `metaLabelClass` from `@groot/ui/typography` — the one
+ * canonical meta-label treatment.
  */
-export const tableColumnHeaderClass =
-  "text-[11px] font-medium uppercase tracking-wider text-muted-foreground";
+export const tableColumnHeaderClass = metaLabelClass;
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (

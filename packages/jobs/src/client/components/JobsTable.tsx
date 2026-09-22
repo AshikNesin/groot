@@ -9,6 +9,7 @@ import {
 } from "@groot/ui/dropdown-menu";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { tableColumnHeaderClass } from "@groot/ui/table";
+import { listRowGridClass } from "@groot/ui/list-row";
 import { StatusBadge } from "@groot/ui";
 import { cn } from "@groot/ui/lib/utils";
 import { Section } from "@groot/shell/components/layout";
@@ -157,10 +158,7 @@ export function JobsTable({
                 </div>
                 <div className="divide-y divide-border/40">
                   {jobs.map((job) => (
-                    <div
-                      key={job.id}
-                      className="group relative grid grid-cols-12 items-center gap-4 px-4 py-3 text-sm hover:bg-muted/40 transition-colors"
-                    >
+                    <div key={job.id} className={cn("group relative", listRowGridClass)}>
                       {/* Full-row navigation link — sits above all content except
                           interactive controls (checkbox, actions) which are lifted
                           with `relative z-10`. */}
@@ -261,7 +259,7 @@ export function JobsTable({
                   <Link
                     key={job.id}
                     to={`/jobs/${job.name}/${job.id}`}
-                    className="block px-4 py-3 space-y-2 active:bg-muted/50 transition-colors"
+                    className="block space-y-2 px-4 py-3 active:bg-muted/50"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
