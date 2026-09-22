@@ -44,7 +44,7 @@
     "db:seed": "varlock run -- prisma db seed",
     "prestart": "varlock run -- prisma migrate deploy",
     "postinstall": "node scripts/varlock.js -- prisma generate",
-    "prepare": "vp config",
+    "prepare": "vp config || [ ! -x node_modules/.bin/vp ]",
     "groot:setup": "bash .groot/setup-boilerplate.sh",
     "groot:check": "tsx .groot/sync.ts check",
     "groot:sync": "tsx .groot/sync.ts apply",
