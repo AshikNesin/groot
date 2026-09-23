@@ -105,6 +105,19 @@ bundle their own SQLite, so they need nothing.)
 
 ## Notes
 
+- **Env vars must be present at BUILD time too.** The install step runs
+  `postinstall` → `prisma generate`, which loads `prisma.config.ts` →
+  `varlock/env` — i.e. the full env schema is validated during `pnpm install`,
+  before your app ever boots. A missing `@required=forEnv(production)` or
+  conditional var (e.g. `AWS_REGION` when `STORAGE_DRIVER=s3`) fails the BUILD
+  with a lifecycle error, not a runtime one. Set the complete production env
+  (table above) on the platform **before** the first deploy.
+- **Heroku note:** the `heroku/nodejs` buildpack exports
+  `NPM_CONFIG_LOGLEVEL=error`, and pnpm at that level suppresses all lifecycle
+  script output — a failing `postinstall`/`build` shows only
+  ` ELIFECYCLE Command failed with exit code 1.` Set the config var
+  `NPM_CONFIG_LOGLEVEL=notice` to unmask the real error (the buildpack honors
+  an existing value), then remove it once fixed.
 - **Single replica only** for SQLite: honker + better-sqlite3 assume one
   process per database file. Scale horizontally only on Postgres.
 - **Port** — the platform injects `PORT`; the server listens on it. Don't set it.
