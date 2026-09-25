@@ -1,3 +1,10 @@
+> **Superseded (2026-09-22):** the "own the implementations" half of this DLS
+> was reversed by [ADR 0002](../adr/0002-adopt-kumo-directly.md) — groot is
+> adopting `@cloudflare/kumo` directly. The _conventions and enforcement_
+> sections below remain in force for app-authored code; component
+> implementations described here are being replaced by Kumo. See
+> [ADR 0001](../adr/0001-own-dls-on-shadcn-stack.md) for the original decision.
+
 # The Groot DLS (Design Language System)
 
 This document is the source of truth for how groot UI looks and behaves. The

@@ -39,5 +39,6 @@ generate`) — the generated client embeds the datasource provider.
 - Database engines (SQLite/Postgres matrix): [`docs/database-engines.md`](./docs/database-engines.md)
 - Feature modules (reference): [`docs/features/todos.md`](./docs/features/todos.md)
 - Design system rules: [`docs/features/dls.md`](./docs/features/dls.md)
+- Architecture decisions & rationale: [`docs/adr/`](./docs/adr/README.md) — check here for _why_ before reversing a past decision
 - Syncing downstream projects: [`docs/sync-guide.md`](./docs/sync-guide.md)
 - Env vars & setup: [`docs/setup-guide.md`](./docs/setup-guide.md), [`.env.schema`](./.env.schema)

@@ -66,3 +66,8 @@ feature docs as you need them.
 | `/api/v1/storage`  | S3 file operations             | JWT                      |
 | `/api/v1/settings` | App key-value settings         | JWT                      |
 | `GET /health`      | Health probe                   | None                     |
+
+## Architecture decision records
+
+Significant architectural decisions and their reasoning live in
+[adr/](./adr/). Start with the [index](./adr/README.md).
