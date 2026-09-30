@@ -1,6 +1,6 @@
 # ADR 0002: Adopt @cloudflare/kumo directly (no facade)
 
-- Status: **accepted**
+- Status: **reverted by [0003](0003-revert-kumo-adoption.md)**
 - Date: 2026-09-22
 - Supersedes: [0001](0001-own-dls-on-shadcn-stack.md)
 
