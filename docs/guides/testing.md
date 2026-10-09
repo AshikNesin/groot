@@ -33,9 +33,9 @@ mismatch.
 
 CI enforces both engines on every PR and push to `main` via a matrix workflow
 (`.github/workflows/test.yml`): the Postgres leg uses a `pgvector/pgvector:pg18`
-service container, SQLite needs no infra. Each leg typechecks, lints, tests,
-and builds. The honker-adapter test is SQLite-only (the adapter opens a SQLite
-file) and is `describe.skip` on Postgres.
+service container, SQLite needs no infra. Each leg typechecks, lints, tests
+(server + client), and builds. The honker-adapter test is SQLite-only (the
+adapter opens a SQLite file) and is `describe.skip` on Postgres.
 
 > See [Database Engines](../database-engines.md) for the full engine matrix.
 
@@ -43,16 +43,22 @@ file) and is `describe.skip` on Postgres.
 
 ```
 tests/
-├── server/              # Server unit tests
-│   ├── setup.ts         # Server test setup
-│   ├── core/            # Core utility tests
-│   │   ├── job/         # Job system tests
-│   │   └── utils/       # Utility tests
-│   └── app/             # Feature tests (mirror apps/web/src/server/api)
-└── client/              # Client unit tests
-    ├── setup.ts         # Client test setup
-    └── components/      # Component tests
+├── server/              # Server unit tests (vitest.config.server.ts)
+│   ├── setup.ts         # Server test setup (+ _db-guard.ts)
+│   ├── ai/              # AI provider client tests
+│   ├── api/             # Feature validation/schema tests (mirror apps/web/src/server/api)
+│   ├── groot/            # Boilerplate-sync tooling tests (.groot/** sources)
+│   ├── pages/           # Feature job-handler tests
+│   ├── prisma/          # Schema parity guard (sqlite vs postgres)
+│   ├── routes/          # Route-level (supertest) tests
+│   └── server/          # Core server module tests (job, config, storage, kv, …)
+└── client/              # Client unit tests (jsdom, default vite-plus config)
+    ├── setup.ts         # jsdom + testing-library setup
+    └── components/      # UI component tests (@groot/ui, @groot/jobs/client)
 ```
+
+Server tests run with `pnpm test`; client tests with `pnpm test:client`
+(and `pnpm test:all` runs both engines plus the client suite).
 
 ## Server Testing Patterns
 

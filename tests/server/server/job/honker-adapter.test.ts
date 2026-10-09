@@ -24,7 +24,12 @@ runIfSqlite("HonkerAdapter (SQLite job queue)", () => {
     await adapter.stop();
   });
 
-  it("enqueues a job and a worker receives and acks it", { timeout: 10_000 }, async () => {
+  // Same timing valve as the dead-letter test below: the full suite shares
+  // the machine (and, historically, one SQLite file) across parallel workers,
+  // and on a loaded box the enqueue → poll(1s) → claim → deliver chain can
+  // outrun a 10s budget while the mechanism itself is fine. 15s keeps a
+  // genuinely broken adapter failing on the assertion, not the clock.
+  it("enqueues a job and a worker receives and acks it", { timeout: 15_000 }, async () => {
     const received: JobContext[] = [];
     let resolveWork!: () => void;
     const workDone = new Promise<void>((r) => (resolveWork = r));

@@ -28,22 +28,22 @@ describe("Button", () => {
     expect(screen.getByRole("button")).toBeDisabled();
   });
 
-  it("renders different variants", () => {
+  it("applies variant classes", () => {
     const { rerender } = render(<Button variant="default">Default</Button>);
-    expect(screen.getByRole("button")).toBeInTheDocument();
-
-    rerender(<Button variant="secondary">Secondary</Button>);
-    expect(screen.getByRole("button", { name: /secondary/i })).toBeInTheDocument();
+    expect(screen.getByRole("button")).toHaveClass("bg-primary");
 
     rerender(<Button variant="destructive">Destructive</Button>);
-    expect(screen.getByRole("button", { name: /destructive/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /destructive/i })).toHaveClass(
+      "bg-destructive/10",
+      "text-destructive",
+    );
   });
 
-  it("renders different sizes", () => {
+  it("applies size classes", () => {
     const { rerender } = render(<Button size="sm">Small</Button>);
-    expect(screen.getByRole("button")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /small/i })).toHaveClass("h-7");
 
     rerender(<Button size="lg">Large</Button>);
-    expect(screen.getByRole("button", { name: /large/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /large/i })).toHaveClass("h-9");
   });
 });

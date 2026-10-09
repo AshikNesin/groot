@@ -6,19 +6,9 @@ import {
   RESERVED_QUEUE_NAMES,
 } from "@groot/jobs/server/constants";
 
-describe("JOB_STATES", () => {
-  it("contains all expected states", () => {
-    expect(JOB_STATES).toEqual({
-      CREATED: "created",
-      RETRY: "retry",
-      ACTIVE: "active",
-      COMPLETED: "completed",
-      CANCELLED: "cancelled",
-      FAILED: "failed",
-      EXPIRED: "expired",
-    });
-  });
-});
+// The state set itself is exercised by the adapter integration tests; what is
+// worth pinning here is the *contract of the predicates*: exact-match,
+// case-sensitive membership.
 
 describe("isValidJobState", () => {
   it.each(Object.values(JOB_STATES))("returns true for valid state: %s", (state) => {
