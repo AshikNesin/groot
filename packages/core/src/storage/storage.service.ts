@@ -1,6 +1,9 @@
 import { FilesError } from "files-sdk";
-import { files } from "./files";
+import { rmdir } from "node:fs/promises";
+import path from "node:path";
+import { files, LOCAL_UPLOADS_ROOT } from "./files";
 import { Boom } from "@groot/core/errors";
+import { env } from "@groot/core/env";
 import { getContentType } from "./storage.utils";
 
 export interface FileInfo {
@@ -182,6 +185,27 @@ export async function createFolder({
   return { folderPath };
 }
 
+/**
+ * Local driver only: the fs adapter deletes objects but leaves their
+ * now-empty parent directories on disk (S3 paths have no on-disk
+ * representation, so there is nothing to prune there). Walk the deleted
+ * prefix bottom-up and drop directories once they are empty, never touching
+ * anything outside the uploads root.
+ */
+async function pruneEmptyLocalDirs(folderPath: string): Promise<void> {
+  const root = path.resolve(LOCAL_UPLOADS_ROOT);
+  let dir = path.resolve(root, folderPath);
+  if (!dir.startsWith(root + path.sep)) return; // containment guard (e.g. "../")
+  while (dir.length > root.length) {
+    try {
+      await rmdir(dir); // ENOTEMPTY / ENOENT mean "stop here"
+    } catch {
+      break;
+    }
+    dir = path.dirname(dir);
+  }
+}
+
 export async function deleteFolder({
   folderPath,
 }: {
@@ -211,6 +235,10 @@ export async function deleteFolder({
     if (batch.length >= BATCH_SIZE) await flush();
   }
   await flush();
+
+  if (env.STORAGE_DRIVER !== "s3") {
+    await pruneEmptyLocalDirs(folderPath);
+  }
 
   return { deletedCount };
 }

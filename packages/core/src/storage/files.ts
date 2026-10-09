@@ -2,6 +2,9 @@ import { Files } from "files-sdk";
 import { fs } from "files-sdk/fs";
 import { env } from "@groot/core/env";
 
+/** Filesystem root of the local driver. Keep in sync with fs({ root }). */
+export const LOCAL_UPLOADS_ROOT = "./local/uploads";
+
 /**
  * Storage core: one configured {@link Files} instance for the whole app.
  *
@@ -26,7 +29,7 @@ import { env } from "@groot/core/env";
 async function createFiles(): Promise<Files> {
   if (env.STORAGE_DRIVER !== "s3") {
     return new Files({
-      adapter: fs({ root: "./local/uploads" }),
+      adapter: fs({ root: LOCAL_UPLOADS_ROOT }),
     });
   }
 
