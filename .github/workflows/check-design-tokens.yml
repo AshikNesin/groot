@@ -39,7 +39,9 @@ concurrency:
 
 jobs:
   check-design-tokens:
-    runs-on: ubuntu-latest
+    # Never execute fork pull requests on the persistent, privileged runner.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
 
     steps:
