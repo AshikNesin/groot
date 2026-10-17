@@ -37,6 +37,7 @@ type Gate = {
     reason: string | null;
     changedManagedFiles: string[];
   }) => { status: number; out?: string; err?: string; missing?: string[] };
+  pkgJsonChangeIsReleaseRelevant: (beforeJson: string, afterJson: string) => boolean;
 };
 
 async function loadGate(): Promise<Gate> {
@@ -189,6 +190,77 @@ describe("changesets gate", () => {
     expect(gate.isReleaseBotCommit({ name: "Ashik Nesin", email: "github@ashiknesin.com" })).toBe(
       false,
     );
+  }, 20_000);
+
+  it("reds when an exports-map edit has no changeset", async () => {
+    const gate = await loadGate();
+    const before = JSON.stringify({
+      name: "@groot/core",
+      version: "1.0.0",
+      exports: { ".": "./src/index.ts" },
+    });
+    const after = JSON.stringify({
+      name: "@groot/core",
+      version: "1.0.0",
+      exports: { ".": "./src/index.ts", "./feature-flags": "./src/feature-flags/index.ts" },
+    });
+    expect(gate.pkgJsonChangeIsReleaseRelevant(before, after)).toBe(true);
+    const { state } = await collectFixture(
+      { "packages/core/package.json": CORE_PKG },
+      ["packages/core/package.json"],
+      [],
+    );
+    // The CLI path reconstructs both blobs from the diff; simulate the same
+    // release-relevant entry through collect with explicit blobs.
+    const dir = fixtureTree({ "packages/core/package.json": after });
+    try {
+      const withBlobs = gate.collect({
+        rootDir: dir,
+        changedFiles: ["packages/core/package.json"],
+        changedEntries: [
+          { file: "packages/core/package.json", pkgJsonBefore: before, pkgJsonAfter: after },
+        ],
+        changesetFiles: [],
+        noReleaseReason: null,
+      });
+      expect(withBlobs.managedPackages).toEqual(["@groot/core"]);
+      const verdict = gate.evaluate(withBlobs);
+      expect(verdict.status).toBe(1);
+      expect(verdict.err).toContain("missing changeset for @groot/core");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    void state;
+  }, 20_000);
+
+  it("ignores a version-only package.json bump", async () => {
+    const gate = await loadGate();
+    const before = JSON.stringify({
+      name: "@groot/core",
+      version: "1.0.0",
+      exports: { ".": "./src/index.ts" },
+    });
+    const after = JSON.stringify({
+      name: "@groot/core",
+      version: "1.1.0",
+      exports: { ".": "./src/index.ts" },
+    });
+    expect(gate.pkgJsonChangeIsReleaseRelevant(before, after)).toBe(false);
+    const dir = fixtureTree({ "packages/core/package.json": after });
+    try {
+      const state = gate.collect({
+        rootDir: dir,
+        changedFiles: ["packages/core/package.json"],
+        changedEntries: [
+          { file: "packages/core/package.json", pkgJsonBefore: before, pkgJsonAfter: after },
+        ],
+        changesetFiles: [],
+        noReleaseReason: null,
+      });
+      expect(state.managedPackages).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 20_000);
 
   it("exits 0 when the branch touches no managed surface", () => {

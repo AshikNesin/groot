@@ -33,14 +33,55 @@ const ROOT_PACKAGE = "groot";
 const RELEASE_BOTS = ["github-actions[bot]", "renovate[bot]"];
 const BOT_EMAIL_SUFFIX = "@users.noreply.github.com";
 
-// Path prefixes whose changes must be covered by a changeset.
-const MANAGED_PREFIXES = ["packages/*/src", "apps/web/prisma", ".groot"];
+// Path prefixes whose changes must be covered by a changeset. A kit
+// package's package.json carries its exports map, entrypoints, and published
+// file list, which is the surface a child repo consumes first, so a
+// manifest edit needs coverage even when no source file changed.
+const MANAGED_PREFIXES = ["packages/*/src", "packages/*/package.json", "apps/web/prisma", ".groot"];
 
 export function matchesManagedPrefix(file) {
   return MANAGED_PREFIXES.some((prefix) => {
     const pattern = "^" + prefix.split("*").map(escapeRegex).join("[^/]+") + "(/|$)";
     return new RegExp(pattern).test(file);
   });
+}
+
+// True when the package.json changed between two blobs in a way a consumer
+// can observe: a different value under any top-level key except name,
+// version, and private. Version is excepted because the release bot owns it
+// and its commits are already exempt by author, so a bot bump never reaches
+// this test. Every other key counts — exports, main, types, files,
+// dependencies, peerDependencies, or a field invented later — so a new
+// publishing-relevant key cannot slip through an allowlist. An allowlist
+// would also invert the gate's meaning: unlisted would mean safe.
+export function pkgJsonChangeIsReleaseRelevant(beforeJson, afterJson) {
+  let before;
+  let after;
+  try {
+    before = JSON.parse(beforeJson);
+    after = JSON.parse(afterJson);
+  } catch {
+    // An unparseable manifest is a broken publish surface; surface it here
+    // rather than at release time.
+    return true;
+  }
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (key === "name" || key === "version" || key === "private") continue;
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) return true;
+  }
+  return false;
+}
+
+// True for packages/[pkg]/package.json, the kit's published manifest.
+function isKitPackageJson(file) {
+  return /^packages\/[^/]+\/package\.json$/.test(file);
+}
+
+// The package.json content at HEAD, used when an entry carries no blobs.
+function readPkgJsonAt(rootDir, file) {
+  const absolute = path.join(rootDir, file);
+  return existsSync(absolute) ? readFileSync(absolute, "utf8") : "";
 }
 
 // Map a packages/[pkg]/src path to its npm package name from package.json.
@@ -92,12 +133,29 @@ export function isReleaseBotCommit(commit) {
 
 // The checkable state of one branch, pure over its inputs so the unit test
 // can drive fixture diffs without spawning git for the package mapping.
+// The checkable state of one branch, pure over its inputs so the unit test
+// can drive fixture diffs without spawning git for the package mapping.
+// changedEntries pairs each changed path with its package.json pre-image
+// and post-image so manifest edits are filtered by field; changedFiles
+// alone treats every packages/[pkg]/package.json edit as release-relevant.
 export function collect(state) {
   const rootDir = state.rootDir ?? process.cwd();
-  const changedManagedFiles = state.changedFiles.filter(matchesManagedPrefix);
+  const entries = state.changedEntries ?? state.changedFiles.map((f) => ({ file: f }));
+  const changedManagedFiles = [];
   const managedPackages = new Set();
-  for (const file of changedManagedFiles) {
-    const name = packageNameFor(file, rootDir);
+  for (const entry of entries) {
+    if (!matchesManagedPrefix(entry.file)) continue;
+    if (
+      isKitPackageJson(entry.file) &&
+      !pkgJsonChangeIsReleaseRelevant(
+        entry.pkgJsonBefore ?? "",
+        entry.pkgJsonAfter ?? readPkgJsonAt(rootDir, entry.file),
+      )
+    ) {
+      continue;
+    }
+    changedManagedFiles.push(entry.file);
+    const name = packageNameFor(entry.file, rootDir);
     if (name) managedPackages.add(name);
   }
   const coveredPackages = new Set();
@@ -110,7 +168,7 @@ export function collect(state) {
     managedPackages: [...managedPackages].sort(),
     coveredPackages: [...coveredPackages].sort(),
     reason: state.noReleaseReason ?? null,
-    changedManagedFiles: [...changedManagedFiles].sort(),
+    changedManagedFiles: changedManagedFiles.sort(),
   };
 }
 
@@ -196,6 +254,18 @@ export function evaluate(state) {
   };
 }
 
+// The file content at one revision, or "" when it does not exist there.
+// Reading the real blobs from git is exact where reconstructing them from a
+// diff is not: a diff carries only the lines around each hunk, so a partial
+// reconstruction of a JSON manifest cannot be parsed.
+function showBlob(root, revision, file) {
+  try {
+    return git(["show", `${revision}:${file}`], root);
+  } catch {
+    return "";
+  }
+}
+
 export function run({ base, root }) {
   const repoRoot = root ?? process.cwd();
   const diffBase = base ?? git(["merge-base", "origin/main", "HEAD"], repoRoot);
@@ -203,9 +273,18 @@ export function run({ base, root }) {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
+  const changedEntries = changedFiles.map((file) => {
+    if (!isKitPackageJson(file)) return { file };
+    return {
+      file,
+      pkgJsonBefore: showBlob(repoRoot, diffBase, file),
+      pkgJsonAfter: showBlob(repoRoot, "HEAD", file),
+    };
+  });
   const state = collect({
     rootDir: repoRoot,
     changedFiles,
+    changedEntries,
     changesetFiles: listChangesetFiles(repoRoot),
     noReleaseReason: findNoReleaseReason(repoRoot),
   });
