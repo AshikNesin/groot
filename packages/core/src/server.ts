@@ -17,6 +17,13 @@ import { errorHandlerMiddleware, notFoundHandler } from "./middlewares/error-han
 export interface ServerOptions {
   distPath: string;
   clientRoot: string;
+  /**
+   * App readiness probe, consulted by /health and /ready. Apps whose boot
+   * work finishes after listen() (agent stores, queues, caches) return an
+   * optional reason string while not ready and undefined once they are.
+   * Omitted for apps that are ready the moment they listen.
+   */
+  readiness?: () => string | undefined;
 }
 
 export interface ServerInstance {
@@ -47,6 +54,7 @@ export function sseSafeCompressionFilter(req: express.Request, res: express.Resp
 
 export async function createServer(options: ServerOptions): Promise<ServerInstance> {
   const { distPath, clientRoot } = options;
+  const readiness = options.readiness;
   const port = config.app.port;
   const isProd = env.NODE_ENV === "production";
 
@@ -130,16 +138,26 @@ export async function createServer(options: ServerOptions): Promise<ServerInstan
 
   // Health endpoints
   app.get("/health", (_req, res) => {
+    const reason = readiness?.();
     if (isShuttingDown) {
       res.status(503).json({ status: "shutting_down", timestamp: new Date().toISOString() });
+      return;
+    }
+    if (reason) {
+      res.status(503).json({ status: "not_ready", reason, timestamp: new Date().toISOString() });
       return;
     }
     res.json({ status: "ok", timestamp: new Date().toISOString() });
   });
 
   app.get("/ready", (_req, res) => {
+    const reason = readiness?.();
     if (isShuttingDown) {
       res.status(503).json({ ready: false, reason: "shutting_down" });
+      return;
+    }
+    if (reason) {
+      res.status(503).json({ ready: false, reason });
       return;
     }
     res.json({ ready: true });
