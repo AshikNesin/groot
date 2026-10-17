@@ -1,0 +1,12 @@
+commit eb01c2f442acc2e419c84e1615901ea5d69058c4
+Author:     Ashik Nesin <github@ashiknesin.com>
+AuthorDate: Sat Oct 17 13:26:37 2026 +0000
+Commit:     Ashik Nesin <github@ashiknesin.com>
+CommitDate: Sat Oct 17 13:26:37 2026 +0000
+
+    prototype: typecheck the entire browser module graph
+    
+    Co-authored-by: Shelley <shelley@exe.dev>
+
+ prototype/tsconfig.client.json | 1 +
+ 1 file changed, 1 insertion(+)

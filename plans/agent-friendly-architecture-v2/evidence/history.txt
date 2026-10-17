@@ -1,0 +1,462 @@
+ecf8399 2026-09-30 chore(toolchain): upgrade Vite+ to 1.0.0 (vite 8.3, vitest 5)
+ed20092 2026-09-30 docs(adr): 0003 — revert Kumo adoption (failed spike); reinstate 0001
+c8bf12e 2026-09-25 docs(adr): establish ADR practice; record DLS decisions 0001-0002
+47f2b7a 2026-09-23 docs(deploy): env schema validates at BUILD time (postinstall→prisma→varlock); Heroku loglevel masking note
+da4e6c2 2026-09-22 fix(build): also set confirm-modules-purge via .npmrc (mirrors nesins-finance 7ccc7fd6)
+afa6e70 2026-09-22 fix(build): survive non-TTY CI builders and prod installs
+1a9baa6 2026-09-22 Merge feat/dls: DLS — type scale, gate rules, composition components
+90d3cd9 2026-09-22 chore: track taste notes (child-project audit, brainstorm-only, DLS stack)
+960a9c1 2026-09-21 feat(dls): composition components — DataField/DataFields, StatTile, listRowClass
+e95a091 2026-09-21 feat(dls): closed type scale, Kumo-adapted rules, and gate enforcement
+a3e9108 2026-09-21 chore: track taste notes (web search for external facts, trustPolicy excludes)
+81cfc6d 2026-09-21 chore(deps): upgrade Prisma ORM 7.8.0 -> 7.10.0
+a3f8a4f 2026-09-21 chore: track architecture taste note (child-project export policy)
+1266288 2026-09-21 Merge pull request #119 from AshikNesin/changeset-release/main
+52f3cec 2026-09-21 chore: version packages
+9e5602a 2026-09-21 feat: restore child-project primitives removed by the v2.6.0 dead-code audit
+f8f565e 2026-09-17 Merge pull request #118 from AshikNesin/changeset-release/main
+3b7d397 2026-09-17 chore: version packages
+b0ab3b0 2026-09-17 chore: track .taste preference notes
+a651fc4 2026-09-17 fix(tests): honker retry/dead-letter test needs >5s on CI — raise vitest timeouts above wait valves
+18e3200 2026-09-17 chore: add changesets for unreleased changes since v2.5.1
+3e9b549 2026-09-17 Merge pull request #117 from AshikNesin/autoresearch/simplify-codebase-20260322
+f191f76 2026-09-15 refactor: codebase simplification pass — dead code, duplication, API surface
+56743f7 2026-09-09 Merge pull request #116 from AshikNesin/fix/job-logs-db-level-floor
+478de48 2026-09-08 fix(jobs): DB-persisted job logs gated by ops log level — dashboard showed nothing in production
+0a24a54 2026-08-29 feat(jobs): honker — multiple schedules per queue via options.key
+4ba946e 2026-08-29 fix(env): mark RP_NAME/RP_ID/ORIGIN @public — unblock passkey responses
+3f4c82c 2026-08-29 fix: typecheck dialog.tsx, guard optional S3 env vars, sync railpack config
+99e2970 2026-08-29 fix(env): declare RP_NAME/RP_ID/ORIGIN in .env.schema
+ef8890e 2026-08-29 fix(deploy): install libsqlite3-0 in the railpack runtime image
+f2f46ee 2026-08-29 feat(env): require AWS_* only when STORAGE_DRIVER=s3
+9c7b5fb 2026-08-29 feat(deploy): switch from nixpacks to railpack
+d94b571 2026-08-29 feat(deploy): add Railway config-as-code and deployment guide
+0cd8077 2026-08-29 fix(sync): pass -r to git rm when migrate-layout collides with a directory
+6f36cc9 2026-08-29 fix(jobs): start honker scheduler loop — cron schedules never fired
+2edfa74 2026-08-22 chore: version packages (#115)
+8621fea 2026-08-22 feat(ai): add maxReasoningEffort() for per-model max reasoning effort
+e23d70e 2026-08-18 fix(build): SENTRY_PROJECT fallback handles set-but-empty value
+ad66460 2026-08-18 fix(build): make Sentry naming configurable and externalize dev-server tooling
+317e504 2026-08-02 Merge pull request #114 from AshikNesin/changeset-release/main
+3ea3948 2026-08-02 chore: version packages
+d93a676 2026-08-02 fix(ai): resolve Buffer.from() type error in toBase64
+d358162 2026-08-02 feat(ai): introduce the @groot/ai package
+cf2b50d 2026-08-02 Merge pull request #112 from AshikNesin/changeset-release/main
+c7ffba2 2026-08-02 chore: version packages
+d03042b 2026-08-02 feat(jobs): render job-data links inline within the JSON view
+cc632b9 2026-08-01 feat(core): add copyFile storage helper
+b28c20f 2026-08-01 Merge pull request #111 from AshikNesin/jules-4525581608799382935-5d12290f
+9fae663 2026-08-01 fix: restore full-row navigation, deterministic E2E job capture
+4cf9cef 2026-08-01 fix: restore row text selection and close E2E cleanup gap
+92d4705 2026-08-01 fix: unique aria-label, restore chevron navigation, robust E2E locators
+4f1cfb2 2026-08-01 fix(e2e): match job row by displayed (truncated) id
+0a14c89 2026-08-01 fix: prevent row navigation when selecting jobs, implement semantic overlay link, and ensure E2E test isolation
+f204b79 2026-08-01 fix: prevent row navigation when selecting jobs, refactor E2E tests for perfect isolation & determinism
+33d3b67 2026-08-01 fix: prevent row navigation when selecting jobs, refactor e2e tests and add changeset
+19a086c 2026-08-01 fix: prevent row navigation when selecting jobs in table and add changeset
+c650d93 2026-08-01 fix: prevent row navigation when selecting jobs in table
+f7f19b2 2026-07-31 Merge pull request #110 from AshikNesin/changeset-release/main
+f3ba555 2026-07-31 chore: version packages
+399ee35 2026-07-31 feat(ui): unify UI consistency with shared primitives, generic skeletons, and enforcement
+6cbd3f0 2026-07-30 Merge pull request #109 from AshikNesin/changeset-release/main
+985f8e4 2026-07-30 chore: version packages
+c097350 2026-07-30 add changesets for storage driver, db engine inference, and shell NavItem export
+b089304 2026-07-29 feat(shell): re-export NavItem from Layout
+5aa8c9f 2026-07-29 refactor(db): infer engine from DATABASE_URL, drop DATABASE_ENGINE
+1fd67e8 2026-07-28 Merge pull request #108 from AshikNesin/changeset-release/main
+1152d55 2026-07-28 chore: version packages
+02a221b 2026-07-28 split changesets: link resolution (minor), state label (patch)
+e64cc32 2026-07-28 add changeset for jobs link resolution and state label
+7e8f78e 2026-07-28 feat(jobs): generic link resolution for job data fields
+321e14d 2026-07-28 add job state label
+584503d 2026-07-27 Merge pull request #106 from AshikNesin/changeset-release/main
+82a034d 2026-07-27 chore: version packages
+fe60be7 2026-07-27 Merge pull request #107 from AshikNesin/feat/shell-hydration-loading-states
+0051546 2026-07-27 chore: add changeset for PageHeader wrap + vite alias dedupe
+c65bd7e 2026-07-27 fix(shell): wrap PageHeader actions + dedupe vite aliases
+1ad1372 2026-07-27 Remove em dashes from login page
+9353162 2026-07-26 Merge pull request #105 from AshikNesin/feat/shell-hydration-loading-states
+5efcd19 2026-07-26 chore: add changeset for shell loading/hydration refinements
+027dbeb 2026-07-26 feat(shell): refine loading & hydration states
+d266747 2026-07-26 Merge pull request #104 from AshikNesin/changeset-release/main
+0a8913b 2026-07-26 chore: version packages
+adfe86c 2026-07-26 Merge pull request #103 from AshikNesin/feat/groot-ui-provider
+90c30e0 2026-07-26 chore: add changeset for GrootUIProvider
+2502cb0 2026-07-26 ui: add GrootUIProvider composing ConfirmProvider + Toaster
+0864934 2026-07-26 Merge pull request #101 from AshikNesin/changeset-release/main
+15e8c1c 2026-07-26 chore: version packages
+c5f43f8 2026-07-26 Merge pull request #102 from AshikNesin/fix/jobs-pg-boss-active-and-confirm-dialog
+4784abc 2026-07-26 Merge pull request #100 from AshikNesin/fix/build-engine-guard
+cc56d61 2026-07-25 refactor(ui): move confirm under @groot/ui/primitives, base on shadcn alert-dialog
+011c6d5 2026-07-25 fix(jobs): populate pg-boss job metadata in dashboard; styled confirm dialog
+2615915 2026-07-25 fix(build): assert bundled Prisma provider matches DATABASE_ENGINE
+898bd38 2026-07-25 Merge pull request #99 from AshikNesin/changeset-release/main
+f159381 2026-07-25 chore: version packages
+b9906ec 2026-07-25 Merge pull request #98 from AshikNesin/upstream/shell-app-configurable
+dbadc6d 2026-07-25 chore: remove dead code (unused imports, orphaned test setup)
+6e69daa 2026-07-24 fix(build): hoist native DB deps so the production bundle resolves
+0231848 2026-07-24 perf(dev): cap Rust/tokio thread pools to cut dev-server memory
+1e0df34 2026-07-24 Merge pull request #97 from AshikNesin/test/jobs-background-engines
+f19a5d0 2026-07-24 test(jobs): test pg-boss failed-state query deterministically (no worker)
+1f71efb 2026-07-24 test(jobs): fix cross-suite DB contention flaking the parity suite
+3685329 2026-07-24 test(jobs): assert pg-boss delivery+throw, not maintenance-driven state
+4ed6b29 2026-07-24 test(jobs): make pg-boss failure test deterministic (retryLimit: 0)
+015cbf2 2026-07-24 test(jobs): fix retry-exhaustion race in pg-boss adapter test
+b6ae389 2026-07-24 test(jobs): make pg-boss enqueue test resilient to worker-wakeup timing
+086ef68 2026-07-24 test(jobs): cover background jobs across SQLite and Postgres
+bef7d36 2026-07-24 Merge pull request #96 from AshikNesin/docs/cleanup-and-correct
+fb3971b 2026-07-23 docs: slim AGENTS.md to a brief agent index
+1215c60 2026-07-23 Merge pull request #95 from AshikNesin/docs/cleanup-and-correct
+1ea2a5e 2026-07-23 docs: clean up and correct the documentation
+1bd5ece 2026-07-23 Merge pull request #94 from AshikNesin/docs/migrations-prisma-only-no-raw-sql
+2506173 2026-07-23 docs: explicitly state migrations are Prisma-only, no raw SQL
+4a39fa0 2026-07-23 Merge pull request #93 from AshikNesin/changeset-release/main
+3671d67 2026-07-23 chore: version packages
+c222172 2026-07-23 Merge pull request #92 from AshikNesin/fix/honker-tables-migration-drift
+4b8c990 2026-07-23 fix(db): model honker SQLite tables in Prisma to prevent migration drift
+da8ef3f 2026-07-21 Merge pull request #85 from AshikNesin/changeset-release/main
+5d97d90 2026-07-21 chore: version packages
+fca6048 2026-07-21 fix(storage): prime _files in filesPromise so storage works at startup
+dc4030a 2026-07-20 Merge pull request #84 from AshikNesin/feat/jobs-ui-loading-skeletons
+a9b3825 2026-07-20 jobs(ui): add layout-matching loading skeletons
+c510e58 2026-07-19 jobs(ui): make jobs pages slick, consistent, and minimal
+ec7d16b 2026-07-19 Merge pull request #83 from AshikNesin/changeset-release/main
+9c8af74 2026-07-19 chore: version packages
+b0a391b 2026-07-19 chore: add changesets for recent changes
+8554c68 2026-07-19 Rename *.validation.ts to *.schema.ts
+03be5dc 2026-07-19 Improve form field spacing and consistency
+eb5e4b1 2026-07-19 Use formatJobId for job IDs in toasts
+f500e1b 2026-07-19 Show truncated job IDs (6 chars) in jobs list
+8681999 2026-07-19 Remove redundant desktop top toolbar from layout
+b63af30 2026-07-19 Redesign settings UI with dub-inspired card layout
+4c9d66e 2026-07-19 Merge pull request #82 from AshikNesin/changeset-release/main
+f33b8a7 2026-07-19 chore: version packages
+030447c 2026-07-19 Restore Postgres local-dev support in scripts/dev.ts
+12728ef 2026-07-19 chore: add changeset for Docker DB removal
+d2cf4f9 2026-07-19 Remove local Docker PostgreSQL container management
+e997f40 2026-07-19 feat(ui): add Tooltip component, use import.meta.env.DEV in Login
+6e42317 2026-07-19 Merge pull request #81 from AshikNesin/feat/sidebar-improvements
+cb81a54 2026-07-19 Merge pull request #80 from AshikNesin/changeset-release/main
+dce1d87 2026-07-19 chore: version packages
+986c902 2026-07-19 chore: add changeset for honker completed jobs + job types fix
+3ab463e 2026-07-19 chore: commit save point
+c96fe5c 2026-07-17 fix: exclude CHANGELOG.md from Oxfmt formatting
+93fb3b8 2026-07-17 Merge pull request #79 from AshikNesin/changeset-release/main
+497d516 2026-07-17 chore: version packages
+e0d78f5 2026-07-17 Merge pull request #77 from AshikNesin/feat/sqlite-migration
+ebe614e 2026-07-17 Merge pull request #78 from AshikNesin/changeset-release/main
+225ae44 2026-07-17 chore: version packages
+8959929 2026-07-17 fix(core): pin `pg` to single workspace version via pnpm override
+038ad40 2026-07-16 Merge pull request #76 from AshikNesin/changeset-release/main
+b7d1cf8 2026-07-16 chore: version packages
+389527c 2026-07-16 fix(e2e): fix dev server startup, Prisma v7 import, and login selectors
+c469821 2026-07-16 Merge pull request #75 from AshikNesin/changeset-release/main
+beea074 2026-07-16 chore: version packages
+4512ecd 2026-07-16 Merge pull request #73 from AshikNesin/fix/memory-optimization
+6745b67 2026-07-16 Merge pull request #74 from AshikNesin/chore/nesins-finance-features
+40eb1ec 2026-07-16 chore: add changesets for memory optimization
+57b8548 2026-07-16 revert: restore eager Sentry init in instrument.ts
+b1489a2 2026-07-16 perf: deep memory audit — eliminate module load overhead and lazy-load heavy deps
+4ffcafc 2026-07-16 perf: reduce memory consumption across the stack
+225280b 2026-07-14 feat(shell): add header/padded/mainClassName/className slots to Layout
+1e85141 2026-07-14 feat(shell): add loginWithPasskey to auth store
+f13641f 2026-07-14 Merge pull request #72 from AshikNesin/changeset-release/main
+79d6d16 2026-07-13 chore: version packages
+036de20 2026-07-14 Merge pull request #71 from AshikNesin/chore/refactor-api
+b1b9499 2026-07-13 fix(settings): unwrap app settings from stored value envelope
+db55e89 2026-07-13 address code reviews
+86c1657 2026-07-13 Flatten API feature modules across core and app
+42b8ca8 2026-07-13 Merge pull request #70 from AshikNesin/changeset-release/main
+af16024 2026-07-13 chore: version packages
+623d0e7 2026-07-13 Merge pull request #69 from AshikNesin/chore/backend-validation
+0c47508 2026-07-13 refactor: move request validation from route middleware into controllers
+8450014 2026-07-13 Merge pull request #68 from AshikNesin/changeset-release/main
+735242c 2026-07-13 chore: version packages
+f19e10f 2026-07-13 Merge branch 'main' of github.com:AshikNesin/groot
+5f9eddd 2026-07-13 refactor: unify cross-package imports on @groot/* aliases
+98d8335 2026-07-13 Merge pull request #67 from AshikNesin/changeset-release/main
+de2f661 2026-07-13 chore: version packages
+83b3a6f 2026-07-13 Add changeset for API client, forms, and server response refactor
+0a275b6 2026-07-13 Merge pull request #66 from AshikNesin/chore/refactor-express-app
+4c0a471 2026-07-13 fix: address code-review findings across the refactor
+e8dc92f 2026-07-12 Refactor API client, forms, and server response handling
+a8e6cb3 2026-07-12 Merge pull request #65 from AshikNesin/changeset-release/main
+8262f76 2026-07-12 chore: version packages
+ae54b49 2026-07-12 Merge pull request #64 from AshikNesin/feat/reorganize-codebase
+c116dc7 2026-07-11 Merge pull request #63 from AshikNesin/fix/ide-type-errors
+0f62536 2026-07-11 fix: harden parseLimit and preserve JWT expiry precision
+e9a492e 2026-07-11 fix: resolve TypeScript IDE errors across monorepo
+87d449d 2026-07-11 Merge branch 'main' of github.com:AshikNesin/groot
+1c14af9 2026-07-11 Squash AI and file-share table drops into baseline migration
+8bd24f7 2026-07-11 Merge pull request #62 from AshikNesin/changeset-release/main
+f817be3 2026-07-11 chore: version packages
+07de4af 2026-07-11 Add @groot/logger package scaffold and changeset
+0a41a31 2026-07-11 Extract logger into @groot/logger package
+b4dafdc 2026-07-11 chore: version packages (#61)
+6551d9a 2026-07-11 chore: version packages
+0473401 2026-07-11 Refactor jobs (#60)
+906efff 2026-07-11 chore: version packages (#59)
+b9c4357 2026-07-11 Add changeset for pnpm workspace restructure
+ef3e793 2026-07-11 Remove stale changeset blocking release workflow
+36fb9f1 2026-07-11 Merge branch 'feat/revamp-groot' of github.com:AshikNesin/groot
+2dc7932 2026-07-11 delete stale file
+b8a377d 2026-07-11 Split boilerplate into pnpm workspace packages and apps (#58)
+2fb3fc2 2026-07-11 Harden layout migration to abort on uncommitted file collisions
+a909b3d 2026-07-11 Migrate layout, harden sync baseline, code-split CodeMirror
+2e55b76 2026-07-11 docs: update paths for pnpm workspace layout
+cb22ec7 2026-07-11 docs: update paths for pnpm workspace layout
+e1344ce 2026-07-11 Rename Vite HMR config to ws in dev server
+f92b6ae 2026-07-11 add packages/database/generated/*/** in gitignore
+aa6b501 2026-07-11 Split boilerplate into pnpm workspace packages and apps
+bea24d3 2026-07-07 Merge pull request #57 from AshikNesin/changeset-release/main
+bcde9e4 2026-07-07 chore: version packages
+f23a88b 2026-07-07 fix(sync): restore phantom-deleted synced files instead of dropping them
+bf67e2f 2026-07-07 Merge pull request #56 from AshikNesin/changeset-release/main
+07db96c 2026-07-06 chore: version packages
+a468278 2026-07-06 React Doctor: 164 → 101 findings, verified (#55)
+6370beb 2026-07-05 Add queue search filter to jobs queue dropdown
+d571ef4 2026-07-05 update command code taste
+33c39ee 2026-07-05 chore: version packages (#53)
+24d4895 2026-07-05 added changeet
+5ecd67e 2026-07-05 update nodejs engine
+1685847 2026-07-05 fix e2e
+1b3ed77 2026-07-05 Merge branch 'main' of github.com:AshikNesin/groot
+93c23e3 2026-07-04 fix broken test cases
+7a88699 2026-07-04 chore: version packages (#52)
+feba7dc 2026-07-04 Port pending boilerplate improvements from downstream consumers (#51)
+37fa5a6 2026-07-03 chore: version packages (#50)
+dcddda6 2026-07-03 chore(deps): upgrade packages, migrate to Vite+ 0.2, Tailwind v4, and TypeScript 6 (#49)
+54bf39d 2026-07-03 chore: version packages (#48)
+a35cc82 2026-07-03 chore: downgrade changeset from major to minor
+1b069c0 2026-07-03 Merge branch 'main' of github.com:AshikNesin/groot
+2c894e6 2026-07-03 Revamp groot sync
+8658c69 2026-07-02 chore: version packages (#47)
+b7aa065 2026-07-02 suppress package.json sync markers for non-managed keys
+e81b375 2026-07-02 chore: version packages (#46)
+470b730 2026-07-02 Merge branch 'main' of github.com:AshikNesin/groot
+e07a425 2026-07-02 feat(groot): resolve sync conflicts with Cline SDK + GLM Coding Plan
+936ad18 2026-07-02 chore: version packages (#45)
+a7e8d26 2026-07-02 docs(changeset): add changeset for setup script ordering fix
+6339894 2026-07-02 fix: correct setup script ordering + add git repo guard
+8346573 2026-07-02 fix: update stale boilerplate setup script + add pnpm groot:setup
+e3db226 2026-07-02 chore: remove stale planning docs and dead config
+f378f46 2026-07-02 chore: remove TODO.md
+879225c 2026-07-02 chore: version packages (#44)
+61dd115 2026-07-01 refactor(sync): rename conflict marker labels for clarity
+c92cfd5 2026-07-01 feat(sync): resolve package.json conflicts deterministically
+8c6fb5d 2026-06-30 docs(changeset): add changeset for groot sync v4
+eb85b36 2026-06-30 Groot sync v4
+d74c484 2026-06-30 chore: version packages (#43)
+ad97754 2026-06-30 feat(core): pooled DB support, db:baseline recovery, SNS body-parsing
+16de7e3 2026-06-30 fix(core): reduce request logger noise and merge to single line per request
+3493a4c 2026-06-30 chore: version packages (#42)
+4b49c1b 2026-06-29 refactor: simplify boilerplate — remove AI, file-sharing, and dead config
+d024397 2026-06-28 fix(db): remove the prisma:push footgun — migrate is the only schema path
+eb70d0b 2026-06-28 fix(sync): correct sync paths for ui/core/app layering [v1.3.1]
+ebe446d 2026-06-28 chore: version packages (#41)
+f9cfe7c 2026-06-28 chore(changeset): demote varlock-doppler from major to minor
+3af10d7 2026-06-28 fix(ci): install ripgrep in check-design-tokens workflow
+4ab5b8b 2026-06-28 fix(ci): drop explicit pnpm version to fix ERR_PNPM_BAD_PM_VERSION
+8873856 2026-06-28 fix(ci): correct invalid pnpm/action-setup SHA in two workflows
+daa8ec6 2026-06-28 refactor(ai): remove Gemini provider, leaving OpenAI as the sole built-in
+f001b66 2026-06-28 refactor(ai): trim built-in AI providers to OpenAI and Google (Gemini)
+8483133 2026-06-28 feat(env): upgrade varlock to 1.9.0 and switch secrets plugin to Doppler
+1e5cee2 2026-06-28 chore: version packages (#40)
+d9b038e 2026-06-28 Add changeset for admin auth header rename
+7908593 2026-06-28 Rename admin auth header from X-Admin-Auth to X-Admin-Auth-Key
+0bc47c9 2026-06-28 docs: make AGENTS.md the single source of truth, slim CLAUDE.md to a pointer
+aa543e5 2026-06-28 chore: version packages (#39)
+7b15a3a 2026-06-28 feat(build,sync): copy server/public to dist + self-sync tooling
+dd3fb39 2026-06-27 update readme
+0a8bbfe 2026-06-27 chore: version packages (#38)
+65f3d9a 2026-06-27 feat(sync): reuse local boilerplate checkout instead of re-cloning
+5feeafe 2026-06-27 fix(ci): resilient changelog wrapper — graceful degradation on GraphQL failure
+475a31c 2026-06-27 fix(ci): increase changeset version retry to 7 attempts with exp backoff
+0a8050a 2026-06-27 docs(changelog): document the CI workflow fixes shipped in v1.0.1
+0d96902 2026-06-27 fix(ci): retry changeset version on GitHub GraphQL truncation
+81e10b2 2026-06-27 fix(ci): skip Vite+ pre-commit hook on changesets bot commit
+e97ecc8 2026-06-27 chore(changeset): record Sentry release prefix refactor
+226e350 2026-06-27 refactor(core): use config.app.name for Sentry release prefix
+84ac7b7 2026-06-27 chore(release): version packages
+f9cc070 2026-06-27 fix(ci): read pnpm version from packageManager field
+7f414be 2026-06-27 fix(ci): pin pnpm/action-setup to a valid SHA (v4.0.0)
+1a8affb 2026-06-27 Update change log
+f3a4cef 2026-06-27 chore(changeset): record tooling & release-workflow fixes
+97d27ca 2026-06-27 docs(changelog): backfill v1.0.0 release notes
+d286b33 2026-06-27 feat: implement boilerplate sync v3 and upstream tool (#37)
+29ac0f4 2026-06-27 delete plan.md
+958f613 2026-06-27 docs(plan): record visual smoke test results
+fa5dd6b 2026-06-27 ci: wire design-token check into pre-commit hook + CI
+dfab5f7 2026-06-27 ui: remove dead Separator component, fixing the production build
+f4011a3 2026-06-27 ui: Phases 1-5 — consolidate onto the CSS-variable design system
+63b7d08 2026-06-27 ui: Phase 0 — delete dead design-system code, add ui/ barrel
+0dc7032 2026-06-27 chore: remove dead code
+3bb4c39 2026-06-21 Refactor storage core onto files-sdk (#36)
+535390e 2026-06-21 Prefer OrbStack for Docker daemon, fall back to Docker Desktop
+5b38d6f 2026-06-07 fix potential build issue
+dae8141 2026-05-28 Refactor cmdk ui
+e7d045f 2026-05-28 Feat/revamp jobs UI (#35)
+bf2ac36 2026-05-28 Fix docker
+4e2384a 2026-05-28 update sentry dsn
+82b9142 2026-05-28 Merge branch 'main' of github.com:AshikNesin/groot
+9394a0a 2026-05-28 Create taste.md
+7c562ad 2026-05-08 Rename JWT_SECRET to JWT_SECRET_KEY (#34)
+15af2d7 2026-04-26 Improve backend codebase architecture (#33)
+64fa24c 2026-04-25 Added mattpocock-skills
+b373373 2026-04-14 Chore/organize frontend (#31)
+eb46641 2026-04-14 Update the seed data password
+62ece2e 2026-04-14 Add broken packages
+36c72fe 2026-04-12 Add PORT and Pushover env vars to config schema
+66ea71c 2026-04-12 feat: Add YAML config system and migrate non-secret env vars (#30)
+d3820e5 2026-04-12 fix: set environment in Sentry.init for proper log filtering (#29)
+416e11c 2026-04-12 fix: upgrade pino 9.14.0 → 10.3.1 to enable Sentry log ingestion
+1367d54 2026-04-12 fix: restore missing embed() method and return queueName in rerun response
+54028cf 2026-04-12 fix sentry sourcemap upload
+cf97214 2026-04-12 Add Sentry organization slug to environment schema and update plugins to use it.
+3ae38f1 2026-04-12 Bump sentry version
+b960534 2026-04-11 Add pinoIntegration to forward Pino logs to Sentry structured logs (#28)
+012dc87 2026-04-11 Enable Sentry logs
+5173bb4 2026-04-11 Upload source maps to Sentry for readable stack traces (#27)
+26f944f 2026-04-11 Fix 8 security and reliability bugs from Detail OSS scan (#26)
+383c3f5 2026-04-11 Fix code smells across backend and frontend (#25)
+283a4d5 2026-04-08 Feat/bump prisma (#24)
+5c97b59 2026-04-07 Reorganized backend codebase (#23)
+3f5dfa5 2026-04-03 Fix the dist issue
+108538d 2026-04-02 Restrcture again
+13dca41 2026-04-02 update sync logic
+e73263e 2026-04-02 Chore/code organize (#21)
+996e670 2026-04-01 refactor: replace pnpm dev:localhost with PORTLESS=0 and unify database docker commands
+ed704ec 2026-04-01 refactor: move dist cleanup to build script and consolidate npm build commands
+95300bf 2026-04-01 refactor: consolidate seed logic into prisma/seed.ts and remove redundant seed-user script
+521d082 2026-04-01 feat: implement Prisma database seeding and update local development credentials
+a70ce68 2026-04-01 chore: wrap dev scripts with varlock and explicitly create queues for pg-boss v12 compatibility
+a749afe 2026-04-01 chore: clear default DATABASE_URL schema and update test environment port
+2d8febe 2026-04-01 refactor: migrate database URL configuration to use ENV from varlock
+e45bb97 2026-04-01 refactor: simplify shouldUseDocker to default to true when DATABASE_URL is unset
+077bea1 2026-04-01 refactor: replace custom prisma env helper with process.env and remove dotenv import
+8110d10 2026-04-01 feat: add automated varlock installation to setup script and comment out Infisical configuration in schema
+7e4cb47 2026-03-31 docs: update project structure directory tree for better readability
+4f89983 2026-03-31 docs: refactor and simplify README documentation and rename SETUP_GUIDE.md to setup-guide.md
+412d31e 2026-03-31 chore: add support for portless in local development (#20)
+d555116 2026-03-30 refactor: replace custom error factory with Boom for standardized HTTP error handling
+e0aa0c6 2026-03-23 Refactor ErrorCode (#19)
+3284c3b 2026-03-22 refactor: simplify server codebase for consistency (#18)
+9af8a62 2026-03-21 Database url condition check (#17)
+b3005c7 2026-03-21 refactor: standardize code patterns for consistency (#16)
+70c352d 2026-03-21 feat: add varlock env management, zed debugging, and command palette (#15)
+d83bc68 2026-03-15 Merge branch 'main' of github.com:AshikNesin/groot
+f9bf5b9 2026-03-15 Revamp Groot Sync (#14)
+eb94d6c 2026-03-15 rename aws path
+abcdc76 2026-03-15 Update groot-sync prompt
+7b50ef1 2026-03-15 Migrate to dayjs
+49cefb5 2026-03-15 Refactor baseline_models
+8eb1457 2026-03-15 Use GLM 4.7 for Groot Sync job
+b2e0240 2026-03-15 Update groot-sync.yml
+e86e6fd 2026-03-15 Add AI-powered package.json sync to boilerplate sync
+aa49b11 2026-03-15 Remove PGlite mode - simplify to Docker-only local development
+390c0b2 2026-03-15 Add Prisma migration-based deployment with baseline migration
+b79efa8 2026-03-15 Update .env.example
+d3ce767 2026-03-15 Use glm 5 for groot sync
+c36f392 2026-03-15 Update groot-sync.yml
+efd6250 2026-03-15 Add glm 4.7 and remove last_sync from boilerplate sync so full sync is triggered first time
+af553d0 2026-03-15 Added opencode.json
+beccaec 2026-03-15 fix(setup): preserve GitHub username in repository URL
+7b0b706 2026-03-15 refactor(setup): move setup script to .groot and add DATABASE_URL update
+455157b 2026-03-15 feat(groot-sync): AI-powered sync with exclude-only model
+5423324 2026-03-15 Merge pull request #13 from AshikNesin/github-opencode-groot-sync
+64ff269 2026-03-15 feat(ci): add groot-sync workflow with OpenCode and Z.ai GLM 5
+e8b614c 2026-03-15 refactor: consolidate boilerplate sync into groot-sync skill
+b8a641d 2026-03-15 feat(deps): add close-with-grace and p-limit dependencies
+8fc10e2 2026-03-15 Merge remote-tracking branch 'origin/main'
+9cedb98 2026-03-15 Added node skill by mcollina
+c281e21 2026-03-15 chore: commit save point
+8a03632 2026-03-15 Merge pull request #12 from AshikNesin/add-workflow-cleanup
+a93dce5 2026-03-15 Add cleanup merged branches workflow
+a73254a 2026-03-14 Show toast notification on login failure
+d16db61 2026-03-14 Show demo user credentials when seeding default user
+2db8cc7 2026-03-14 Bump packages
+e2e9984 2026-03-14 update packages
+f597460 2026-03-14 chore: commit save point
+54e5516 2026-03-14 Merge pull request #10 from AshikNesin/feat/add-ai-inference
+1d65260 2026-03-14 merge: resolve conflicts with origin/main
+d4f8916 2026-03-14 fix: address all cubic code review issues for AI inference PR
+6454747 2026-03-14 Merge pull request #11 from AshikNesin/migrate-to-vite-plus
+419ba8c 2026-03-14 fix: correct code fence structure in boilerplate-sync-prompt.md
+9733fa8 2026-03-14 fix: address PR review comments
+1592624 2026-03-14 feat: migrate to Vite+ unified toolchain
+273bd41 2026-03-14 feat: Implement AI inference capabilities using `@mariozechner/pi-ai` for text completion, streaming, and structured output with Zod validation.
+0b09e7c 2026-03-01 feat: add boilerplate sync tooling
+f9ff64d 2026-03-01 fix: add Coolify/Nixpacks deployment fixes for Prisma
+192b354 2026-02-28 Add pre-commit hooks to setup script
+893e016 2026-02-28 chore: commit save point
+10a3be1 2026-02-28 Update biome-format pre-commit hook to stage files
+42a964b 2026-02-28 Update project branding to Groot
+3784eb8 2026-02-28 chore: commit save point
+cc9c056 2026-02-28 test: gitleaks detection
+7007398 2026-02-28 chore: commit save point
+94733d1 2026-02-28 chore: commit save point
+8767340 2026-02-28 Merge pull request #9 from AshikNesin/AshikNesin/consolidate-tests
+44cb795 2026-02-28 feat: consolidate tests to centralized directory
+5e4a28d 2026-02-28 Merge pull request #8 from AshikNesin/AshikNesin/precommit-gitleaks
+10d9875 2026-02-28 feat: add precommit hooks and gitleaks for secret detection
+f8541e3 2026-02-28 Merge pull request #7 from AshikNesin/AshikNesin/fix-lint-issues
+1d26e18 2026-02-28 fix: resolve all linting and formatting issues
+a520b8a 2026-02-28 Configure Claude permissions and ignore pnpm store
+b916134 2026-02-28 fix: use pnpm exec instead of npx for Prisma schema push
+25043f6 2026-02-28 feat: migrate Prisma from v6 to v7.4.2
+10af4ac 2026-02-27 docs: Update documentation to match current codebase
+524e631 2026-02-27  Add playwright-report and test-results to .gitignore
+0922e64 2026-02-27 Add testing infrastructure and code organization plan
+17848b5 2026-02-27 fix: Update E2E tests to match actual UI selectors
+3f0dd25 2026-02-27 feat: Add testing infrastructure with Vitest and Playwright
+c851741 2026-02-26 Add TODO.md with template sync references
+2559b93 2026-02-26 Added seed user
+11272d5 2026-02-26 feat: Implement flexible local database management with Docker PostgreSQL auto-detection and PGlite fallback.
+4463cb9 2026-02-26 chore: improve `dev:studio` script robustness by adding a `.dev-db-url` file existence check.
+6110bce 2026-02-26 feat: write local dev database URL to a file for Prisma Studio access and clean it up on exit.
+250ca4b 2026-02-26 feat: Add `ENABLE_JOB_QUEUE` environment variable to control job queue initialization and include a `dev:studio` script.
+0d4d334 2026-02-25 chore: configure Vite HMR port and improve local database connection logging output.
+6af333a 2026-02-25 feat: Add PGlite compatibility by dynamically limiting job concurrency, connection pool, and monitor interval to a single connection.
+35fe2fa 2026-02-25 feat: Automate local database setup and server startup for development via `pnpm dev`.
+8f61324 2026-02-25  Move .env rules above .DS_Store in .gitignore
+8254464 2026-02-25 Automate dependency and Prisma client installation
+84a5f9e 2026-02-25 Add automated setup script and update documentation
+5edc155 2026-02-16 fix prisma bundling issue
+9f3761b 2026-02-16 chore: commit save point
+ae81dad 2026-02-05 Added push notification logic
+388658f 2026-02-02 fix toast
+e70366b 2026-02-02 fix logger
+8c33f58 2026-02-02 Added job logger feature
+dd5d052 2026-02-01 feat: add app settings management feature
+c4b8f87 2026-02-01 fix(auth): persist auth state on page refresh
+4273587 2026-02-01 Update storage ui
+28aac53 2026-02-01 Added Jobs frontend and backend
+bd9bb0e 2026-02-01 Remove Basic Auth and fix auth issue
+c8672a9 2025-12-01 Fix Prisma and bcryptjs imports for ESM compatibility
+3de6bd0 2025-12-01 Migrate all relative imports to @/ path aliases
+24936be 2025-12-01 Port features from nesins-finance-app
+eb194f1 2025-11-15 Add storage feature with S3 integration and public sharing
+b1feff5 2025-11-15 Add Keyv-based key-value storage system
+4db9b60 2025-11-15 Add initial documentation hub with guides and API examples
+c6948bd 2025-11-15 Implement job queue system with pg-boss
+a4426d6 2025-11-15 Update TypeScript path mapping for client tsconfig
+db0b0d6 2025-11-15 Revamp based on nesin's finance app
+18ecd64 2025-05-31 fix: remove unused postbuild script and update build configuration for ESM compatibility
+5161fa6 2025-05-31 feat: add Procfile and enhance build script with additional external dependencies
+f092efb 2025-05-31 fix: remove unused sourcemaps script from package.json
+b9eb2a7 2025-05-31 chore: commit save point
+ff1de36 2025-05-31 fix: Add postinstall script to run generate after installation
+06aff60 2025-05-31 Added sentry dsn
+bc05fba 2025-05-31 Added sentry
+b8189c6 2025-05-31 chore: add Sentry for error tracking and profiling
+3693cd5 2025-05-31 feat: Add logging middleware and integrate pino for structured logging
+3dec39e 2025-05-31 fix: Standardize quotation marks and improve formatting across multiple files
+3ae2e2d 2025-05-31 Feat/todo api (#5)
+f701524 2025-05-31 fix: Remove unnecessary TypeScript file extensions in imports and delete empty .gitkeep file
+351c695 2025-05-31 feat: Add @types/cors for TypeScript support and update basicAuth import path
+f4337be 2025-05-31 fix: Update module and moduleResolution options in tsconfig for compatibility
+4c40f28 2025-05-31 feat: Enable importing TypeScript extensions in tsconfig
+88dfbf0 2025-05-31 Fix: Resolve TS2307 error for aliased paths in IDE (#4)
+915e024 2025-05-31 feat: Add Basic Auth, CORS, and .env loading (#3)
+94007e5 2025-05-31 feat: Implement path aliases for imports (#2)
+306c6e7 2025-05-31 feat: Use tsx for development server

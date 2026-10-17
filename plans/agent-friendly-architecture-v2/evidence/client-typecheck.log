@@ -1,0 +1,17 @@
+packages/jobs/src/client/components/AddJobDialog.tsx(12,42): error TS2307: Cannot find module '@groot/jobs/client/constants' or its corresponding type declarations.
+packages/jobs/src/client/components/JobActions.tsx(2,26): error TS2307: Cannot find module '@groot/jobs/client/types' or its corresponding type declarations.
+packages/jobs/src/client/components/JobLogs.tsx(3,29): error TS2307: Cannot find module '@groot/jobs/client/types' or its corresponding type declarations.
+packages/jobs/src/client/components/JobOverview.tsx(4,26): error TS2307: Cannot find module '@groot/jobs/client/types' or its corresponding type declarations.
+packages/jobs/src/client/components/JobTypeSelect.tsx(10,30): error TS2307: Cannot find module '@groot/jobs/client/types' or its corresponding type declarations.
+packages/jobs/src/client/components/JobsFilters.tsx(17,8): error TS2307: Cannot find module '@groot/jobs/client/constants' or its corresponding type declarations.
+packages/jobs/src/client/components/JobsFilters.tsx(58,32): error TS7006: Parameter 'option' implicitly has an 'any' type.
+packages/jobs/src/client/components/JobsFilters.tsx(81,38): error TS7006: Parameter 'option' implicitly has an 'any' type.
+packages/jobs/src/client/components/JobsStats.tsx(3,31): error TS2307: Cannot find module '@groot/jobs/client/types' or its corresponding type declarations.
+packages/jobs/src/client/components/JobsTable.tsx(17,29): error TS2307: Cannot find module '@groot/jobs/client/utils' or its corresponding type declarations.
+packages/jobs/src/client/components/JobsTable.tsx(18,26): error TS2307: Cannot find module '@groot/jobs/client/types' or its corresponding type declarations.
+packages/jobs/src/client/components/JobsTable.tsx(19,37): error TS2307: Cannot find module '@groot/jobs/client/constants' or its corresponding type declarations.
+packages/jobs/src/client/components/JobsTable.tsx(20,28): error TS2307: Cannot find module '@groot/jobs/client/constants' or its corresponding type declarations.
+packages/jobs/src/client/components/JobsTable.tsx(25,27): error TS7006: Parameter 't' implicitly has an 'any' type.
+packages/jobs/src/client/components/ScheduleJobDialog.tsx(14,42): error TS2307: Cannot find module '@groot/jobs/client/constants' or its corresponding type declarations.
+packages/jobs/src/client/components/ScheduledJobsPanel.tsx(7,35): error TS2307: Cannot find module '@groot/jobs/client/types' or its corresponding type declarations.
+packages/jobs/src/client/types.ts(9,72): error TS2307: Cannot find module '../../server/adapter' or its corresponding type declarations.

@@ -1,0 +1,6 @@
+packages/jobs/src/server/worker.ts sync
+tests/server/server/job/worker.test.ts drift
+tests/server/prisma/schema-parity.test.ts drift
+tests/server/server/job/adapter-parity.test.ts drift
+tests/server/api/jobs/job.validation.test.ts drift
+tests/server/ai/client.test.ts sync

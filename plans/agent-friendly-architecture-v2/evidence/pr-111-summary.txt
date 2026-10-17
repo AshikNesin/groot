@@ -1,0 +1,259 @@
+111 Prevent row navigation on job checkbox selection comments 2 reviews 8
+comment google-labs-jules 2026-08-01T04:35:16Z 
+👋 Jules, reporting for duty! I'm here to lend a hand with this pull request.
+
+When you start a review, I'll add a 👀 emoji to each comment to let you know I've read it. I'll focus on feedback directed at me and will do my best to stay out of conversations between you and other bots or reviewers to keep the noise down.
+
+I'll push a commit with your requested changes shortly after. Please note there might be a delay between these steps, but rest assured I'm on the job!
+
+For more direct control, you can switch me to **Reactive Mode**. When this mode is on, I will only act on comments where you specifically mention me with `@jules`. You can find this option in the **Pull Request** section of your [global Jules UI settings](https://jules.google.com/settings). You can always switch back!
+
+New to Jules? Learn more at [jules.google/docs](https://jules.google/docs).
+
+---
+*_For security, I will only act on instructions from the user who triggered this task._*
+comment github-actions 2026-08-01T04:35:36Z 
+<!-- react-doctor:summary -->
+
+**React Doctor** found no new issues. 🎉
+
+<sub>Reviewed by [React Doctor](https://react.doctor) for commit `9fae663`.</sub>
+review cubic-dev-ai 2026-08-01T04:39:30Z 
+<!-- cubic:review-summary:start -->
+**2 issues found** across 2 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:29">
+P1: The final submit click targets an ambiguous locator: when the Add-Job dialog is open there are two buttons matching /^add job$/i — the toolbar DialogTrigger ("Add Job") and the dialog's submit button ("Add Job") — so strict mode will fail with "resolved to 2 elements" and the test cannot pass. Scope the locator to the dialog, e.g. page.getByRole("dialog").getByRole("button", { name: "Add Job" }).first().</violation>
+
+<violation number="2" location="tests/e2e/verify-job-selection.spec.ts:43">
+P3: The test uses a hard-coded `page.waitForTimeout(1000)` to "make sure no navigation happens" before asserting the URL is still `/jobs`. Fixed sleeps are a flaky anti-pattern in Playwright: on slower environments the window may be too short to actually catch a navigation, so the test can pass even when the bug it guards against is present, and it adds ~1s of latency to every run. Since the goal is simply to confirm the checkbox toggle works without navigating, prefer waiting on a stable assertion such as `await expect(checkbox).toBeChecked()` (the click's `onCheckedChange` actually updating state) rather than sleeping, and keep the URL assertions as immediate post-condition checks.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785558926466_aca7c8fb-905f-47b3-b1fb-7827a8dda54f?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785558926466_aca7c8fb-905f-47b3-b1fb-7827a8dda54f:c650d9344e1f0719b7287f72ebd55181e5360a04:96fed3c2-55c1-4344-a140-f02af0599638 -->
+review cubic-dev-ai 2026-08-01T05:07:38Z 
+<!-- cubic:review-summary:start -->
+**3 issues found** across 3 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:29">
+P2: The test steps to submit a new job will fail: once the Add Job dialog is open there are two buttons named "Add Job" — the table's trigger button (mounted outside the dialog) and the dialog's submit button — so `getByRole("button", { name: /^add job$/i })` resolves to two elements and Playwright throws a strict-mode violation. Scope the locator to the dialog (e.g. `page.getByRole("dialog").getByRole("button", ...)`) or pick `.last()` so the submit click is unambiguous.</violation>
+
+<violation number="2" location="tests/e2e/verify-job-selection.spec.ts:32">
+P3: The CSS selector `.divide-y > .group` couples the test to Tailwind utility classes, so minor markup class changes silently break it. Prefer a role/text-based row locator (e.g. matching the job row by its name/URL) for stability.</violation>
+
+<violation number="3" location="tests/e2e/verify-job-selection.spec.ts:43">
+P3: The fixed 1000 ms sleep is a Playwright anti-pattern (slow and flaky). Assert the no-navigation/no-double-clicks outcome with an assertion-based poll on the URL instead of a hard sleep.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785560482455_bd3b6dcf-5896-4c71-a843-08d683fa54a8?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785560482455_bd3b6dcf-5896-4c71-a843-08d683fa54a8:19a086c832c9a009ecef2ff3eaf905f24d54f2a7:3f56c508-9f59-4708-955e-85fab9a395de -->
+review cubic-dev-ai 2026-08-01T05:31:06Z 
+<!-- cubic:review-summary:start -->
+**1 issue found** across 3 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:32">
+P2: This test mutates shared DB state on every run (creates a todo-summary job) and never cleans it up, and the job's name is just its type, so `.first()` will pick an arbitrary pre-existing todo-summary job once duplicates accumulate across CI retries or repeated local runs — the assertion then doesn't exercise the row it just created. Consider deleting the created job in an `afterEach` (or filtering to the specific created row) so the test is isolated and deterministic.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785562000726_0d4161d9-a7bd-4dac-af46-1b7cacbed072?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785562000726_0d4161d9-a7bd-4dac-af46-1b7cacbed072:33d3b67c1eccdc9b0f705a6bd8b916b8ed820267:ae7afcac-5b3c-4fc6-b93b-66bc9ebf20b5 -->
+review cubic-dev-ai 2026-08-01T05:57:21Z 
+<!-- cubic:review-summary:start -->
+**2 issues found** across 3 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:56">
+P2: Job cleanup only runs if the test reaches the end; any assertion failure before it (e.g. toBeChecked, toHaveURL) leaves the created job behind. On the next run that orphan row can match the locator or bloat the table, making the suite non-deterministic despite the PR's isolation goal. Move deletion into test.afterEach (keyed off the captured jobId) so cleanup runs on failure too.</violation>
+</file>
+
+<file name="packages/jobs/src/client/components/JobsTable.tsx">
+
+<violation number="1" location="packages/jobs/src/client/components/JobsTable.tsx:166">
+P2: The fix correctly adds `e.preventDefault()` (which was the actual missing piece — `stopPropagation()` alone never stopped the browser's native anchor navigation). One thing to keep in mind: the wrap still leaves an interactive control — the Radix `Checkbox`, which renders a `<button>` — nested inside the row's react-router `Link` (an `<a>`). Interactive content inside an anchor is invalid HTML and gives screen readers conflicting semantics, so activating the checkbox can also activate the row link for assistive tech users and keyboard navigation. Since the entire purpose of this change is the checkbox/link interaction, consider restructuring so the checkbox is not nested inside the link (e.g., move the selection column out of the `<Link>`), which would also make the JS stopPropagation/preventDefault workaround unnecessary.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785563378798_9abb7d7a-89a6-4919-8f14-b8bedd3f01ee?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785563378798_9abb7d7a-89a6-4919-8f14-b8bedd3f01ee:f204b79a402cb013ddc2211f2cecd6c2f268532c:871d70c4-0bb6-413f-a742-efca8e782eed -->
+review cubic-dev-ai 2026-08-01T06:35:37Z 
+<!-- cubic:review-summary:start -->
+**1 issue found** across 3 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:23">
+P1: The row locator filters by the full `createdJobId`, but the table renders only `formatJobId(id)` (first 6 chars for UUID ids). For pg-boss/Postgres the full id never appears in the row, so `expect(jobRow).toBeVisible()` times out and the afterEach cleanup silently skips deletion, leaving orphaned jobs. Filter on the display-truncated id (e.g. `createdJobId.substring(0, 6)`) in both the main test and the teardown.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785565770531_6ccd989e-7792-4bca-bb7d-8bc7847439e6?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785565770531_6ccd989e-7792-4bca-bb7d-8bc7847439e6:0a14c890ece8960da835277b0c7fd950b4109a92:b3a90e21-6ec9-4615-b47f-63fd256898ed -->
+review cubic-dev-ai 2026-08-01T07:35:27Z 
+<!-- cubic:review-summary:start -->
+**4 issues found** across 3 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="packages/jobs/src/client/components/JobsTable.tsx">
+
+<violation number="1" location="packages/jobs/src/client/components/JobsTable.tsx:167">
+P3: The stretched link's accessible name only includes the job's queue name `job.name`, which is identical for every job in that queue. As a result, all rows for the same queue announce the exact same "View details for job <queue>" label, and screen-reader users can't tell one row from another — the rendered (truncated) job id isn't part of any accessible name. Consider adding the displayed id to the aria-label (or associating the row content) so each row's accessible name is unique, e.g. `aria-label={`View details for job ${job.name} (${formatJobId(job.id)})`}`.</violation>
+
+<violation number="2" location="packages/jobs/src/client/components/JobsTable.tsx:202">
+P2: Clicking the chevron or empty space in the final action column no longer opens job details because this entire cell sits above the full-row link. Keep only the dropdown trigger interactive above the overlay, while allowing the rest of this cell to hit the row link.</violation>
+</file>
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:35">
+P3: Locating the job row by a 6-char truncated id with substring `hasText` + `.first()` is fragile: if another (leftover) job shares the same UUID prefix, or a numeric id is a substring of a longer id, the test and the cleanup can match the wrong row and click/delete it. Consider filtering on a more unique signal (e.g. combine the row's job-name text with the truncated id) or asserting the matched row is the expected one before acting.</violation>
+
+<violation number="2" location="tests/e2e/verify-job-selection.spec.ts:37">
+P3: The cleanup only deletes the job when the hardcoded `.hidden.md:block .divide-y > div` layout selector happens to match a visible row; if that coupling breaks, cleanup silently no-ops and leaves the created job behind. Prefer a role/label-based locator (e.g. getByRole('checkbox') within the name+id row) so teardown stays effective even if the layout classes change, and consider failing loudly when the created row cannot be found.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785569280266_ea1d6f44-b650-47da-95b0-b603452113ea?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785569280266_ea1d6f44-b650-47da-95b0-b603452113ea:4f1cfb26193d2783da2a1bfcd4bb55d28a53f17a:d8481229-1ed1-4fef-8e37-97bde2f569a8 -->
+review cubic-dev-ai 2026-08-01T07:50:47Z 
+<!-- cubic:review-summary:start -->
+**2 issues found** across 3 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:97">
+P2: The teardown's 'robust cleanup' guarantee has a gap: `createdJobId` is only captured after the 'View Job' toast is read, but the job is created server-side the moment 'Add Job' is submitted. A failure between the submit and the href read (e.g. the toast never appears) leaves `createdJobId` null, so `afterEach` skips deletion and the job is orphaned — exactly the accumulation the comment says it prevents. Consider capturing/handling the id immediately after creation or cleaning the newest `todo-summary` row when the id isn't yet known.</violation>
+</file>
+
+<file name="packages/jobs/src/client/components/JobsTable.tsx">
+
+<violation number="1" location="packages/jobs/src/client/components/JobsTable.tsx:166">
+P3: The invisible full-row `<Link>` overlay (`absolute inset-0`) now sits on top of all the row's visible text. In the previous layout the visible text (job name, the truncated job id, and the created/started timestamps) was selectable/copyable; now a pointer drag or right-click on that text is captured by the transparent link overlay, so users can no longer select and copy the job id or other row values. This is a usability regression for a table where copying an id or opening the context menu on a value is a plausibly common action. If selection of the row text matters, consider scoping the overlay (e.g. wrap only the name/id area in the link) or adding `select-none` only where appropriate rather than overlaying the entire row.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785570286961_c9a2063e-7cdf-428c-9792-3c1194f981bf?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785570286961_c9a2063e-7cdf-428c-9792-3c1194f981bf:92d4705993dac3930161dc513ac1133a9a9ce124:d9bddb7c-6935-47fe-8576-ddabd80bfb35 -->
+review cubic-dev-ai 2026-08-01T08:05:03Z 
+<!-- cubic:review-summary:start -->
+**2 issues found** across 3 files
+<!-- cubic:review-summary:end -->
+
+<details>
+<summary>Prompt for AI agents (unresolved issues)</summary>
+
+```text
+
+Check if these issues are valid — if so, understand the root cause of each and fix them. If appropriate, use sub-agents to investigate and fix each issue separately.
+
+
+<file name="packages/jobs/src/client/components/JobsTable.tsx">
+
+<violation number="1" location="packages/jobs/src/client/components/JobsTable.tsx:160">
+P2: Desktop job navigation now works only on the job name/ID; clicking the status, timestamps, chevron, or remaining row area does nothing. Preserve the row-level navigation while excluding the checkbox/actions, rather than replacing the row `Link` with this non-interactive wrapper.</violation>
+</file>
+
+<file name="tests/e2e/verify-job-selection.spec.ts">
+
+<violation number="1" location="tests/e2e/verify-job-selection.spec.ts:38">
+P2: Teardown identifies tie jobs by the 6-char truncated display id plus '.first()', and the fallback relies on rows being rendered newest-first. UUID prefix collisions among todo-summary jobs (or unverified server ordering) can make the locator resolve to an unrelated older row, so afterEach would delete the wrong job instead of the one this test created. Consider narrowing by the full raw id (e.g., filter the row's monospace text or read the row's delete href) or asserting the row/id relationship before deleting so cleanup can't target a stranger.</violation>
+</file>
+```
+
+</details>
+
+<sub>Reply with feedback, questions, or to request a fix.<br /><br />[Re-trigger cubic](https://www.cubic.dev/action/re-review/pr/AshikNesin/groot/111/ai_pr_review_1785571130892_ffb01b5e-667f-4828-9f24-0b82eb383fc4?returnTo=https%3A%2F%2Fgithub.com%2FAshikNesin%2Fgroot%2Fpull%2F111)</sub>
+
+<!-- cubic:review-post:ai_pr_review_1785571130892_ffb01b5e-667f-4828-9f24-0b82eb383fc4:4cf9cefd87a7d272bc5de2b13a1a3636dc9a0181:1d3c09d8-d8c0-4f2b-bc00-d88bde5d296b -->

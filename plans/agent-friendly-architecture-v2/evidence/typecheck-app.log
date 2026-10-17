@@ -1,0 +1,2 @@
+packages/jobs/src/client/types.ts(9,72): error TS2307: Cannot find module '../../server/adapter' or its corresponding type declarations.
+packages/shell/src/components/PasskeyManager.tsx(222,47): error TS2304: Cannot find name 'cn'.

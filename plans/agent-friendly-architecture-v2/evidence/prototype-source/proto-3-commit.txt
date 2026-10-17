@@ -1,0 +1,12 @@
+commit 4071c0fc850320d7c36833e2d0cf880783f7ca57
+Author:     Ashik Nesin <github@ashiknesin.com>
+AuthorDate: Sat Oct 17 13:27:50 2026 +0000
+Commit:     Ashik Nesin <github@ashiknesin.com>
+CommitDate: Sat Oct 17 13:27:50 2026 +0000
+
+    prototype: check emitted production dependency ownership
+    
+    Co-authored-by: Shelley <shelley@exe.dev>
+
+ prototype/check-runtime-closure.mjs | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)

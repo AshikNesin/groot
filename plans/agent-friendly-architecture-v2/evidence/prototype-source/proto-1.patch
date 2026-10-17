@@ -1,0 +1,37 @@
+From 3249e2dd6c60b1bd2c12516029c7ea444fc843ec Mon Sep 17 00:00:00 2001
+From: Ashik Nesin <github@ashiknesin.com>
+Date: Sat, 17 Oct 2026 13:26:14 +0000
+Subject: [PATCH] prototype: compile downstream public-kit consumer
+
+Co-authored-by: Shelley <shelley@exe.dev>
+---
+ prototype/consumer.tsx  | 8 ++++++++
+ prototype/tsconfig.json | 1 +
+ 2 files changed, 9 insertions(+)
+ create mode 100644 prototype/consumer.tsx
+ create mode 100644 prototype/tsconfig.json
+
+diff --git a/prototype/consumer.tsx b/prototype/consumer.tsx
+new file mode 100644
+index 0000000..6667af9
+--- /dev/null
++++ b/prototype/consumer.tsx
+@@ -0,0 +1,8 @@
++import { Alert } from '@groot/ui/alert';
++import { Pagination } from '@groot/ui/pagination';
++import { Select } from '@groot/ui/select';
++import { Tooltip } from '@groot/ui/tooltip';
++import { addBreadcrumb, logPerformance } from '@groot/core/logger';
++import { copyFile } from '@groot/core/storage/storage.service';
++// Representative retained child-project capabilities; imports are the contract.
++export const kit = { Alert, Pagination, Select, Tooltip, addBreadcrumb, logPerformance, copyFile };
+diff --git a/prototype/tsconfig.json b/prototype/tsconfig.json
+new file mode 100644
+index 0000000..255d3ad
+--- /dev/null
++++ b/prototype/tsconfig.json
+@@ -0,0 +1 @@
++{"extends":"../tsconfig.json","compilerOptions":{"jsx":"react-jsx","lib":["DOM","DOM.Iterable","ESNext"],"paths":{"@groot/ui/*":["../packages/ui/src/*"],"@groot/core/*":["../packages/core/src/*"]}},"include":["./consumer.tsx","../env.d.ts"]}
+-- 
+2.43.0
+

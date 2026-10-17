@@ -1,0 +1,22 @@
+diff --git a/packages/jobs/src/client/types.ts b/packages/jobs/src/client/types.ts
+index 7e26df0..e1f3191 100644
+--- a/packages/jobs/src/client/types.ts
++++ b/packages/jobs/src/client/types.ts
+@@ -6,7 +6,7 @@ export type JobName = string;
+ 
+ // The dashboard Job shape is defined once, by the server adapter contract
+ // (QueueJob). Type-only import — erased in the client bundle, no runtime coupling.
+-export type { QueueJob as Job, ScheduledJobInfo as ScheduledJob } from "../../server/adapter";
++export type { QueueJob as Job, ScheduledJobInfo as ScheduledJob } from "../server/adapter";
+ 
+ export interface JobStats {
+   active: number;
+diff --git a/packages/shell/src/components/PasskeyManager.tsx b/packages/shell/src/components/PasskeyManager.tsx
+index c4bcf43..51b09ab 100644
+--- a/packages/shell/src/components/PasskeyManager.tsx
++++ b/packages/shell/src/components/PasskeyManager.tsx
+@@ -1,3 +1,4 @@
++import { cn } from "@groot/ui/lib/utils";
+ import { Button } from "@groot/ui/button";
+ import { listRowClass } from "@groot/ui/list-row";
+ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";

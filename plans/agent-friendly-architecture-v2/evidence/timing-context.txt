@@ -1,0 +1,7 @@
+Claim: one-run local cost of complete browser typecheck, not a speedup/CI p95.
+Clock: /usr/bin/time -p around pnpm exec tsc --noEmit -p apps/web.
+Errors checked: original exit2 exactly two diagnostics; corrected worktree exit0.
+Work checked: no incremental/composite flags, normal tsc noEmit parses app transitive graph.
+Host: 2 cores; Node v24.18.1; pnpm10.32.1; load0.47/0.39/0.27 sampled between runs.
+Original4.80s, corrected5.04s: different runs/checkouts, not paired comparison; no speed claim.
+No profiler: budget estimate only, limiter unestablished.

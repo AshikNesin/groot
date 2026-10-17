@@ -1,0 +1,2578 @@
+{
+  "inputs": {
+    "packages/core/src/env.ts": {
+      "bytes": 88,
+      "imports": [
+        {
+          "path": "varlock/auto-load",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/errors/http-error.ts": {
+      "bytes": 3387,
+      "imports": [],
+      "format": "esm"
+    },
+    "packages/core/src/errors/boom.ts": {
+      "bytes": 4324,
+      "imports": [
+        {
+          "path": "packages/core/src/errors/http-error.ts",
+          "kind": "import-statement",
+          "original": "./http-error"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/errors/error-codes.ts": {
+      "bytes": 2316,
+      "imports": [],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/packages/core/generated/prisma/enums.ts": {
+      "bytes": 336,
+      "imports": [],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/packages/core/generated/prisma/internal/class.ts": {
+      "bytes": 28494,
+      "imports": [
+        {
+          "path": "@prisma/client/runtime/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:buffer",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/query_compiler_fast_bg.sqlite.mjs",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/query_compiler_fast_bg.sqlite.wasm-base64.mjs",
+          "kind": "dynamic-import",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/packages/core/generated/prisma/internal/prismaNamespace.ts": {
+      "bytes": 33887,
+      "imports": [
+        {
+          "path": "@prisma/client/runtime/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/internal/class.ts",
+          "kind": "import-statement",
+          "original": "./class.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/packages/core/generated/prisma/client.ts": {
+      "bytes": 1907,
+      "imports": [
+        {
+          "path": "node:process",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/enums.ts",
+          "kind": "import-statement",
+          "original": "./enums.js"
+        },
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/internal/class.ts",
+          "kind": "import-statement",
+          "original": "./internal/class.js"
+        },
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/internal/prismaNamespace.ts",
+          "kind": "import-statement",
+          "original": "./internal/prismaNamespace.js"
+        },
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/enums.ts",
+          "kind": "import-statement",
+          "original": "./enums.js"
+        },
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/enums.ts",
+          "kind": "import-statement",
+          "original": "./enums.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+debug@7.10.0/node_modules/@prisma/debug/dist/index.mjs": {
+      "bytes": 6199,
+      "imports": [],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+driver-adapter-utils@7.10.0/node_modules/@prisma/driver-adapter-utils/dist/index.mjs": {
+      "bytes": 7507,
+      "imports": [
+        {
+          "path": "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+debug@7.10.0/node_modules/@prisma/debug/dist/index.mjs",
+          "kind": "import-statement",
+          "original": "@prisma/debug"
+        }
+      ],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+adapter-better-sqlite3@7.10.0/node_modules/@prisma/adapter-better-sqlite3/dist/index.mjs": {
+      "bytes": 19465,
+      "imports": [
+        {
+          "path": "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+driver-adapter-utils@7.10.0/node_modules/@prisma/driver-adapter-utils/dist/index.mjs",
+          "kind": "import-statement",
+          "original": "@prisma/driver-adapter-utils"
+        },
+        {
+          "path": "better-sqlite3",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+driver-adapter-utils@7.10.0/node_modules/@prisma/driver-adapter-utils/dist/index.mjs",
+          "kind": "import-statement",
+          "original": "@prisma/driver-adapter-utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/database/engine.ts": {
+      "bytes": 1479,
+      "imports": [
+        {
+          "path": "varlock/auto-load",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/database/client.ts": {
+      "bytes": 2958,
+      "imports": [
+        {
+          "path": "varlock/auto-load",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/client.ts",
+          "kind": "import-statement",
+          "original": "../../generated/prisma/client"
+        },
+        {
+          "path": "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+adapter-better-sqlite3@7.10.0/node_modules/@prisma/adapter-better-sqlite3/dist/index.mjs",
+          "kind": "import-statement",
+          "original": "@prisma/adapter-better-sqlite3"
+        },
+        {
+          "path": "@prisma/adapter-pg",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pg",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/database/engine.ts",
+          "kind": "import-statement",
+          "original": "./engine"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/logger/core.ts": {
+      "bytes": 2455,
+      "imports": [
+        {
+          "path": "pino",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/logger/factories.ts": {
+      "bytes": 1845,
+      "imports": [
+        {
+          "path": "node:crypto",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/logger/core.ts",
+          "kind": "import-statement",
+          "original": "./core"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/logger/context.ts": {
+      "bytes": 799,
+      "imports": [
+        {
+          "path": "node:async_hooks",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/logger/trace-context.ts": {
+      "bytes": 864,
+      "imports": [
+        {
+          "path": "node:crypto",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/logger/context.ts",
+          "kind": "import-statement",
+          "original": "./context"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/logger/breadcrumbs.ts": {
+      "bytes": 1645,
+      "imports": [
+        {
+          "path": "packages/core/src/logger/context.ts",
+          "kind": "import-statement",
+          "original": "./context"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/logger/utils.ts": {
+      "bytes": 1170,
+      "imports": [],
+      "format": "esm"
+    },
+    "packages/core/src/logger/index.ts": {
+      "bytes": 323,
+      "imports": [
+        {
+          "path": "packages/core/src/logger/core.ts",
+          "kind": "import-statement",
+          "original": "./core"
+        },
+        {
+          "path": "packages/core/src/logger/core.ts",
+          "kind": "import-statement",
+          "original": "./core"
+        },
+        {
+          "path": "packages/core/src/logger/factories.ts",
+          "kind": "import-statement",
+          "original": "./factories"
+        },
+        {
+          "path": "packages/core/src/logger/context.ts",
+          "kind": "import-statement",
+          "original": "./context"
+        },
+        {
+          "path": "packages/core/src/logger/trace-context.ts",
+          "kind": "import-statement",
+          "original": "./trace-context"
+        },
+        {
+          "path": "packages/core/src/logger/breadcrumbs.ts",
+          "kind": "import-statement",
+          "original": "./breadcrumbs"
+        },
+        {
+          "path": "packages/core/src/logger/utils.ts",
+          "kind": "import-statement",
+          "original": "./utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/database/types.ts": {
+      "bytes": 146,
+      "imports": [
+        {
+          "path": "../../home/exedev/Code/groot/packages/core/generated/prisma/client.ts",
+          "kind": "import-statement",
+          "original": "../../generated/prisma/client"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/database/index.ts": {
+      "bytes": 801,
+      "imports": [
+        {
+          "path": "packages/core/src/database/client.ts",
+          "kind": "import-statement",
+          "original": "./client"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/database/types.ts",
+          "kind": "import-statement",
+          "original": "./types"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/errors/prisma-error-handler.ts": {
+      "bytes": 2334,
+      "imports": [
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/core/src/errors/boom.ts",
+          "kind": "import-statement",
+          "original": "./boom"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/errors/index.ts": {
+      "bytes": 341,
+      "imports": [
+        {
+          "path": "packages/core/src/errors/http-error.ts",
+          "kind": "import-statement",
+          "original": "./http-error"
+        },
+        {
+          "path": "packages/core/src/errors/boom.ts",
+          "kind": "import-statement",
+          "original": "./boom"
+        },
+        {
+          "path": "packages/core/src/errors/error-codes.ts",
+          "kind": "import-statement",
+          "original": "./error-codes"
+        },
+        {
+          "path": "packages/core/src/errors/prisma-error-handler.ts",
+          "kind": "import-statement",
+          "original": "./prisma-error-handler"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/utils/object.utils.ts": {
+      "bytes": 1817,
+      "imports": [],
+      "format": "esm"
+    },
+    "packages/core/src/config/config.schema.ts": {
+      "bytes": 3420,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/config/config.loader.ts": {
+      "bytes": 4133,
+      "imports": [
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "js-yaml",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/utils/object.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/object.utils"
+        },
+        {
+          "path": "packages/core/src/config/config.schema.ts",
+          "kind": "import-statement",
+          "original": "./config.schema"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/config/index.ts": {
+      "bytes": 468,
+      "imports": [
+        {
+          "path": "packages/core/src/config/config.loader.ts",
+          "kind": "import-statement",
+          "original": "./config.loader"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/instrument.ts": {
+      "bytes": 1850,
+      "imports": [
+        {
+          "path": "@sentry/node",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "./env"
+        },
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/cors.middleware.ts": {
+      "bytes": 204,
+      "imports": [
+        {
+          "path": "cors",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/config"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/request-logger.middleware.ts": {
+      "bytes": 2380,
+      "imports": [
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/error-context.ts": {
+      "bytes": 1425,
+      "imports": [
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/utils/api-response.utils.ts": {
+      "bytes": 771,
+      "imports": [],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/error-response.ts": {
+      "bytes": 1248,
+      "imports": [
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "packages/core/src/utils/api-response.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/api-response.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/error-handler.middleware.ts": {
+      "bytes": 3007,
+      "imports": [
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/middlewares/request-logger.middleware.ts",
+          "kind": "import-statement",
+          "original": "./request-logger.middleware"
+        },
+        {
+          "path": "packages/core/src/middlewares/error-context.ts",
+          "kind": "import-statement",
+          "original": "./error-context"
+        },
+        {
+          "path": "packages/core/src/middlewares/error-response.ts",
+          "kind": "import-statement",
+          "original": "./error-response"
+        },
+        {
+          "path": "packages/core/src/utils/api-response.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/api-response.utils"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/server.ts": {
+      "bytes": 6691,
+      "imports": [
+        {
+          "path": "node:fs/promises",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:http",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "express",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "compression",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "cookie-parser",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "close-with-grace",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/instrument.ts",
+          "kind": "import-statement",
+          "original": "./instrument"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "./env"
+        },
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/middlewares/cors.middleware.ts",
+          "kind": "import-statement",
+          "original": "./middlewares/cors.middleware"
+        },
+        {
+          "path": "packages/core/src/middlewares/request-logger.middleware.ts",
+          "kind": "import-statement",
+          "original": "./middlewares/request-logger.middleware"
+        },
+        {
+          "path": "packages/core/src/middlewares/error-handler.middleware.ts",
+          "kind": "import-statement",
+          "original": "./middlewares/error-handler.middleware"
+        },
+        {
+          "path": "vite-plus",
+          "kind": "dynamic-import",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/utils/jwt.utils.ts": {
+      "bytes": 1422,
+      "imports": [
+        {
+          "path": "jsonwebtoken",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "ms",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/config"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/utils/auth-cookie.utils.ts": {
+      "bytes": 994,
+      "imports": [
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "packages/core/src/utils/jwt.utils.ts",
+          "kind": "import-statement",
+          "original": "./jwt.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/jwt-auth.middleware.ts": {
+      "bytes": 636,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/jwt.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/jwt.utils"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/utils/auth-cookie.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/auth-cookie.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/route-handler.middleware.ts": {
+      "bytes": 1499,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/api-response.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/api-response.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/utils/router.utils.ts": {
+      "bytes": 2342,
+      "imports": [
+        {
+          "path": "express",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/middlewares/route-handler.middleware.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/middlewares/route-handler.middleware"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/admin-auth.middleware.ts": {
+      "bytes": 601,
+      "imports": [
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/utils/controller.utils.ts": {
+      "bytes": 3594,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/auth/auth.service.ts": {
+      "bytes": 2351,
+      "imports": [
+        {
+          "path": "bcryptjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/core/src/utils/jwt.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/jwt.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/auth/auth.schema.ts": {
+      "bytes": 778,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/auth/auth.routes.ts": {
+      "bytes": 1406,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/router.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/router.utils"
+        },
+        {
+          "path": "packages/core/src/middlewares/jwt-auth.middleware.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/middlewares/jwt-auth.middleware"
+        },
+        {
+          "path": "packages/core/src/middlewares/admin-auth.middleware.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/middlewares/admin-auth.middleware"
+        },
+        {
+          "path": "packages/core/src/utils/controller.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/controller.utils"
+        },
+        {
+          "path": "packages/core/src/utils/auth-cookie.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/auth-cookie.utils"
+        },
+        {
+          "path": "packages/core/src/auth/auth.service.ts",
+          "kind": "import-statement",
+          "original": "./auth.service"
+        },
+        {
+          "path": "packages/core/src/auth/auth.schema.ts",
+          "kind": "import-statement",
+          "original": "./auth.schema"
+        }
+      ],
+      "format": "esm"
+    },
+    "../../home/exedev/Code/groot/node_modules/.pnpm/@keyv+sqlite@4.0.8_keyv@5.6.0/node_modules/@keyv/sqlite/dist/index.js": {
+      "bytes": 5273,
+      "imports": [
+        {
+          "path": "events",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "util",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "keyv",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "sqlite3",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/kv/store.ts": {
+      "bytes": 1972,
+      "imports": [
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "keyv",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@keyv/postgres",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "../../home/exedev/Code/groot/node_modules/.pnpm/@keyv+sqlite@4.0.8_keyv@5.6.0/node_modules/@keyv/sqlite/dist/index.js",
+          "kind": "import-statement",
+          "original": "@keyv/sqlite"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "packages/core/src/database/engine.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database/engine"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/kv/index.ts": {
+      "bytes": 123,
+      "imports": [
+        {
+          "path": "packages/core/src/kv/store.ts",
+          "kind": "import-statement",
+          "original": "./store"
+        },
+        {
+          "path": "packages/core/src/kv/store.ts",
+          "kind": "import-statement",
+          "original": "./store"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/passkey/webauthn.utils.ts": {
+      "bytes": 4418,
+      "imports": [
+        {
+          "path": "@simplewebauthn/server",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/config"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/passkey/passkey.service.ts": {
+      "bytes": 9113,
+      "imports": [
+        {
+          "path": "dayjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/core/src/auth/auth.service.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/auth/auth.service"
+        },
+        {
+          "path": "packages/core/src/utils/jwt.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/jwt.utils"
+        },
+        {
+          "path": "packages/core/src/kv/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/kv"
+        },
+        {
+          "path": "packages/core/src/passkey/webauthn.utils.ts",
+          "kind": "import-statement",
+          "original": "./webauthn.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/passkey/passkey.schema.ts": {
+      "bytes": 1291,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/passkey/passkey.routes.ts": {
+      "bytes": 2385,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/router.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/router.utils"
+        },
+        {
+          "path": "packages/core/src/middlewares/jwt-auth.middleware.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/middlewares/jwt-auth.middleware"
+        },
+        {
+          "path": "packages/core/src/utils/controller.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/controller.utils"
+        },
+        {
+          "path": "packages/core/src/utils/auth-cookie.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/auth-cookie.utils"
+        },
+        {
+          "path": "packages/core/src/passkey/passkey.service.ts",
+          "kind": "import-statement",
+          "original": "./passkey.service"
+        },
+        {
+          "path": "packages/core/src/passkey/passkey.schema.ts",
+          "kind": "import-statement",
+          "original": "./passkey.schema"
+        }
+      ],
+      "format": "esm"
+    },
+    "apps/web/src/server/api/todo/todo.service.ts": {
+      "bytes": 871,
+      "imports": [
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        }
+      ],
+      "format": "esm"
+    },
+    "apps/web/src/server/api/todo/todo.schema.ts": {
+      "bytes": 360,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "apps/web/src/server/api/todo/todo.routes.ts": {
+      "bytes": 1084,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/router.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/router.utils"
+        },
+        {
+          "path": "packages/core/src/utils/controller.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/controller.utils"
+        },
+        {
+          "path": "apps/web/src/server/api/todo/todo.service.ts",
+          "kind": "import-statement",
+          "original": "./todo.service"
+        },
+        {
+          "path": "apps/web/src/server/api/todo/todo.schema.ts",
+          "kind": "import-statement",
+          "original": "./todo.schema"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/config.ts": {
+      "bytes": 755,
+      "imports": [
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/config"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/constants.ts": {
+      "bytes": 637,
+      "imports": [],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/pgboss-adapter.ts": {
+      "bytes": 11506,
+      "imports": [
+        {
+          "path": "pg-boss",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/jobs/src/server/config.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        },
+        {
+          "path": "packages/jobs/src/server/config.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        },
+        {
+          "path": "packages/jobs/src/server/constants.ts",
+          "kind": "import-statement",
+          "original": "./constants"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/honker-adapter.ts": {
+      "bytes": 20171,
+      "imports": [
+        {
+          "path": "@russellthehippo/honker-node",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/database/client.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database/client"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/jobs/src/server/config.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        },
+        {
+          "path": "packages/jobs/src/server/constants.ts",
+          "kind": "import-statement",
+          "original": "./constants"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/logger.ts": {
+      "bytes": 7174,
+      "imports": [
+        {
+          "path": "node:stream",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pino",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pino-pretty",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/error-handler.ts": {
+      "bytes": 857,
+      "imports": [
+        {
+          "path": "packages/core/src/instrument.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/instrument"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/worker.ts": {
+      "bytes": 4655,
+      "imports": [
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/jobs/src/server/logger.ts",
+          "kind": "import-statement",
+          "original": "./logger"
+        },
+        {
+          "path": "packages/jobs/src/server/config.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        },
+        {
+          "path": "packages/jobs/src/server/error-handler.ts",
+          "kind": "import-statement",
+          "original": "./error-handler"
+        },
+        {
+          "path": "packages/jobs/src/server/client.ts",
+          "kind": "import-statement",
+          "original": "./client"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/client.ts": {
+      "bytes": 1254,
+      "imports": [
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/database/engine.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database/engine"
+        },
+        {
+          "path": "packages/jobs/src/server/config.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        },
+        {
+          "path": "packages/jobs/src/server/pgboss-adapter.ts",
+          "kind": "import-statement",
+          "original": "./pgboss-adapter"
+        },
+        {
+          "path": "packages/jobs/src/server/honker-adapter.ts",
+          "kind": "import-statement",
+          "original": "./honker-adapter"
+        },
+        {
+          "path": "packages/jobs/src/server/worker.ts",
+          "kind": "dynamic-import",
+          "original": "./worker"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/queue.ts": {
+      "bytes": 4107,
+      "imports": [
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/jobs/src/server/config.ts",
+          "kind": "import-statement",
+          "original": "./config"
+        },
+        {
+          "path": "packages/jobs/src/server/client.ts",
+          "kind": "import-statement",
+          "original": "./client"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/queries.ts": {
+      "bytes": 4211,
+      "imports": [
+        {
+          "path": "dayjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/jobs/src/server/constants.ts",
+          "kind": "import-statement",
+          "original": "./constants"
+        },
+        {
+          "path": "packages/jobs/src/server/client.ts",
+          "kind": "import-statement",
+          "original": "./client"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/jobs/src/server/worker.ts",
+          "kind": "import-statement",
+          "original": "./worker"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/validation.ts": {
+      "bytes": 1421,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/controller.ts": {
+      "bytes": 5382,
+      "imports": [
+        {
+          "path": "packages/jobs/src/server/queue.ts",
+          "kind": "import-statement",
+          "original": "./queue"
+        },
+        {
+          "path": "packages/jobs/src/server/queries.ts",
+          "kind": "import-statement",
+          "original": "./queries"
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/jobs/src/server/validation.ts",
+          "kind": "import-statement",
+          "original": "./validation"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/utils/controller.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/controller.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/jobs/src/server/routes.ts": {
+      "bytes": 1396,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/router.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/router.utils"
+        },
+        {
+          "path": "packages/jobs/src/server/controller.ts",
+          "kind": "import-statement",
+          "original": "./controller"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/middlewares/rate-limit.middleware.ts": {
+      "bytes": 1101,
+      "imports": [
+        {
+          "path": "express-rate-limit",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/config"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/storage/files.ts": {
+      "bytes": 3291,
+      "imports": [
+        {
+          "path": "files-sdk",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "files-sdk/fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "files-sdk/s3",
+          "kind": "dynamic-import",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/storage/storage.utils.ts": {
+      "bytes": 1062,
+      "imports": [],
+      "format": "esm"
+    },
+    "packages/core/src/storage/storage.service.ts": {
+      "bytes": 7122,
+      "imports": [
+        {
+          "path": "files-sdk",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/storage/files.ts",
+          "kind": "import-statement",
+          "original": "./files"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/storage/storage.utils.ts",
+          "kind": "import-statement",
+          "original": "./storage.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/storage/storage.schema.ts": {
+      "bytes": 839,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/storage/storage.routes.ts": {
+      "bytes": 3508,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/router.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/router.utils"
+        },
+        {
+          "path": "multer",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/middlewares/rate-limit.middleware.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/middlewares/rate-limit.middleware"
+        },
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/utils/controller.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/controller.utils"
+        },
+        {
+          "path": "packages/core/src/storage/storage.service.ts",
+          "kind": "import-statement",
+          "original": "./storage.service"
+        },
+        {
+          "path": "packages/core/src/storage/storage.schema.ts",
+          "kind": "import-statement",
+          "original": "./storage.schema"
+        },
+        {
+          "path": "packages/core/src/storage/storage.utils.ts",
+          "kind": "import-statement",
+          "original": "./storage.utils"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/settings/app-settings.service.ts": {
+      "bytes": 3857,
+      "imports": [
+        {
+          "path": "packages/core/src/errors/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/errors"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/core/src/kv/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/kv"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/settings/app-settings.schema.ts": {
+      "bytes": 270,
+      "imports": [
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/settings/app-settings.routes.ts": {
+      "bytes": 1124,
+      "imports": [
+        {
+          "path": "packages/core/src/utils/router.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/router.utils"
+        },
+        {
+          "path": "packages/core/src/middlewares/admin-auth.middleware.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/middlewares/admin-auth.middleware"
+        },
+        {
+          "path": "packages/core/src/utils/controller.utils.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/utils/controller.utils"
+        },
+        {
+          "path": "packages/core/src/settings/app-settings.service.ts",
+          "kind": "import-statement",
+          "original": "./app-settings.service"
+        },
+        {
+          "path": "packages/core/src/settings/app-settings.schema.ts",
+          "kind": "import-statement",
+          "original": "./app-settings.schema"
+        }
+      ],
+      "format": "esm"
+    },
+    "apps/web/src/server/api/todo/todo.jobs.ts": {
+      "bytes": 1883,
+      "imports": [
+        {
+          "path": "dayjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/database/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/database"
+        },
+        {
+          "path": "packages/jobs/src/server/logger.ts",
+          "kind": "import-statement",
+          "original": "@groot/jobs/server/logger"
+        },
+        {
+          "path": "packages/jobs/src/server/worker.ts",
+          "kind": "import-statement",
+          "original": "@groot/jobs/server/worker"
+        }
+      ],
+      "format": "esm"
+    },
+    "apps/web/src/server/routes.ts": {
+      "bytes": 1373,
+      "imports": [
+        {
+          "path": "express",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/middlewares/jwt-auth.middleware.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/middlewares/jwt-auth.middleware"
+        },
+        {
+          "path": "packages/core/src/auth/auth.routes.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/auth/auth.routes"
+        },
+        {
+          "path": "packages/core/src/passkey/passkey.routes.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/passkey/passkey.routes"
+        },
+        {
+          "path": "apps/web/src/server/api/todo/todo.routes.ts",
+          "kind": "import-statement",
+          "original": "./api/todo/todo.routes"
+        },
+        {
+          "path": "packages/jobs/src/server/routes.ts",
+          "kind": "import-statement",
+          "original": "@groot/jobs/server/routes"
+        },
+        {
+          "path": "packages/core/src/storage/storage.routes.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/storage/storage.routes"
+        },
+        {
+          "path": "packages/core/src/settings/app-settings.routes.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/settings/app-settings.routes"
+        },
+        {
+          "path": "apps/web/src/server/api/todo/todo.jobs.ts",
+          "kind": "import-statement",
+          "original": "./api/todo/todo.jobs"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/notification/notification.service.ts": {
+      "bytes": 2219,
+      "imports": [
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "send-push-notification",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        }
+      ],
+      "format": "esm"
+    },
+    "packages/core/src/storage/index.ts": {
+      "bytes": 533,
+      "imports": [
+        {
+          "path": "packages/core/src/storage/storage.routes.ts",
+          "kind": "import-statement",
+          "original": "./storage.routes"
+        },
+        {
+          "path": "packages/core/src/storage/storage.service.ts",
+          "kind": "import-statement",
+          "original": "./storage.service"
+        },
+        {
+          "path": "packages/core/src/storage/storage.schema.ts",
+          "kind": "import-statement",
+          "original": "./storage.schema"
+        },
+        {
+          "path": "packages/core/src/storage/files.ts",
+          "kind": "import-statement",
+          "original": "./files"
+        },
+        {
+          "path": "files-sdk",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "apps/web/src/server/index.ts": {
+      "bytes": 3004,
+      "imports": [
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "packages/core/src/server.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/server"
+        },
+        {
+          "path": "packages/core/src/env.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/env"
+        },
+        {
+          "path": "packages/core/src/config/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/config"
+        },
+        {
+          "path": "packages/core/src/logger/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/logger"
+        },
+        {
+          "path": "apps/web/src/server/routes.ts",
+          "kind": "import-statement",
+          "original": "./routes"
+        },
+        {
+          "path": "packages/core/src/notification/notification.service.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/notification/notification.service"
+        },
+        {
+          "path": "packages/jobs/src/server/client.ts",
+          "kind": "import-statement",
+          "original": "@groot/jobs/server/client"
+        },
+        {
+          "path": "packages/jobs/src/server/worker.ts",
+          "kind": "import-statement",
+          "original": "@groot/jobs/server/worker"
+        },
+        {
+          "path": "packages/core/src/storage/index.ts",
+          "kind": "import-statement",
+          "original": "@groot/core/storage"
+        }
+      ],
+      "format": "esm"
+    }
+  },
+  "outputs": {
+    "prototype/bundle.js": {
+      "imports": [
+        {
+          "path": "varlock/auto-load",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:buffer",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/query_compiler_fast_bg.sqlite.mjs",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/query_compiler_fast_bg.sqlite.wasm-base64.mjs",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@prisma/client/runtime/client",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "better-sqlite3",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/auto-load",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/auto-load",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@prisma/adapter-pg",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pg",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pino",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:crypto",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:async_hooks",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:crypto",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "varlock/env",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "js-yaml",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@sentry/node",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pg-boss",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@russellthehippo/honker-node",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:stream",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pino",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "pino-pretty",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs/promises",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:http",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "express",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "compression",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "cookie-parser",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "close-with-grace",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "cors",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "vite-plus",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "express",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "jsonwebtoken",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "ms",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "express",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "bcryptjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "dayjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "keyv",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@keyv/postgres",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "events",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "util",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "keyv",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "sqlite3",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "@simplewebauthn/server",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "dayjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "multer",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "express-rate-limit",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "files-sdk",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "files-sdk",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "files-sdk/fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "files-sdk/s3",
+          "kind": "dynamic-import",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "zod",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "dayjs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "send-push-notification",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "files-sdk",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "exports": [],
+      "entryPoint": "apps/web/src/server/index.ts",
+      "inputs": {
+        "packages/core/src/env.ts": {
+          "bytesInOutput": 169
+        },
+        "packages/core/src/errors/http-error.ts": {
+          "bytesInOutput": 2873
+        },
+        "packages/core/src/errors/boom.ts": {
+          "bytesInOutput": 3449
+        },
+        "packages/core/src/errors/error-codes.ts": {
+          "bytesInOutput": 1678
+        },
+        "../../home/exedev/Code/groot/packages/core/generated/prisma/enums.ts": {
+          "bytesInOutput": 128
+        },
+        "../../home/exedev/Code/groot/packages/core/generated/prisma/internal/class.ts": {
+          "bytesInOutput": 21197
+        },
+        "../../home/exedev/Code/groot/packages/core/generated/prisma/internal/prismaNamespace.ts": {
+          "bytesInOutput": 4774
+        },
+        "../../home/exedev/Code/groot/packages/core/generated/prisma/client.ts": {
+          "bytesInOutput": 484
+        },
+        "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+debug@7.10.0/node_modules/@prisma/debug/dist/index.mjs": {
+          "bytesInOutput": 6400
+        },
+        "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+driver-adapter-utils@7.10.0/node_modules/@prisma/driver-adapter-utils/dist/index.mjs": {
+          "bytesInOutput": 1632
+        },
+        "../../home/exedev/Code/groot/node_modules/.pnpm/@prisma+adapter-better-sqlite3@7.10.0/node_modules/@prisma/adapter-better-sqlite3/dist/index.mjs": {
+          "bytesInOutput": 21031
+        },
+        "packages/core/src/database/engine.ts": {
+          "bytesInOutput": 416
+        },
+        "packages/core/src/database/client.ts": {
+          "bytesInOutput": 2096
+        },
+        "packages/core/src/logger/core.ts": {
+          "bytesInOutput": 1579
+        },
+        "packages/core/src/logger/factories.ts": {
+          "bytesInOutput": 1156
+        },
+        "packages/core/src/logger/context.ts": {
+          "bytesInOutput": 446
+        },
+        "packages/core/src/logger/trace-context.ts": {
+          "bytesInOutput": 534
+        },
+        "packages/core/src/logger/breadcrumbs.ts": {
+          "bytesInOutput": 255
+        },
+        "packages/core/src/logger/utils.ts": {
+          "bytesInOutput": 1056
+        },
+        "packages/core/src/logger/index.ts": {
+          "bytesInOutput": 273
+        },
+        "packages/core/src/database/types.ts": {
+          "bytesInOutput": 114
+        },
+        "packages/core/src/database/index.ts": {
+          "bytesInOutput": 388
+        },
+        "packages/core/src/errors/prisma-error-handler.ts": {
+          "bytesInOutput": 2256
+        },
+        "packages/core/src/errors/index.ts": {
+          "bytesInOutput": 191
+        },
+        "packages/core/src/utils/object.utils.ts": {
+          "bytesInOutput": 1060
+        },
+        "packages/core/src/config/config.schema.ts": {
+          "bytesInOutput": 2687
+        },
+        "packages/core/src/config/config.loader.ts": {
+          "bytesInOutput": 3076
+        },
+        "packages/core/src/config/index.ts": {
+          "bytesInOutput": 161
+        },
+        "packages/core/src/instrument.ts": {
+          "bytesInOutput": 1839
+        },
+        "packages/jobs/src/server/config.ts": {
+          "bytesInOutput": 706
+        },
+        "packages/jobs/src/server/constants.ts": {
+          "bytesInOutput": 471
+        },
+        "packages/jobs/src/server/pgboss-adapter.ts": {
+          "bytesInOutput": 8514
+        },
+        "packages/jobs/src/server/honker-adapter.ts": {
+          "bytesInOutput": 14310
+        },
+        "packages/jobs/src/server/logger.ts": {
+          "bytesInOutput": 4843
+        },
+        "packages/jobs/src/server/error-handler.ts": {
+          "bytesInOutput": 858
+        },
+        "packages/jobs/src/server/worker.ts": {
+          "bytesInOutput": 3965
+        },
+        "packages/jobs/src/server/client.ts": {
+          "bytesInOutput": 1199
+        },
+        "apps/web/src/server/index.ts": {
+          "bytesInOutput": 1809
+        },
+        "packages/core/src/server.ts": {
+          "bytesInOutput": 5213
+        },
+        "packages/core/src/middlewares/cors.middleware.ts": {
+          "bytesInOutput": 186
+        },
+        "packages/core/src/middlewares/request-logger.middleware.ts": {
+          "bytesInOutput": 1364
+        },
+        "packages/core/src/middlewares/error-handler.middleware.ts": {
+          "bytesInOutput": 1865
+        },
+        "packages/core/src/middlewares/error-context.ts": {
+          "bytesInOutput": 1166
+        },
+        "packages/core/src/middlewares/error-response.ts": {
+          "bytesInOutput": 915
+        },
+        "packages/core/src/utils/api-response.utils.ts": {
+          "bytesInOutput": 199
+        },
+        "apps/web/src/server/routes.ts": {
+          "bytesInOutput": 553
+        },
+        "packages/core/src/utils/jwt.utils.ts": {
+          "bytesInOutput": 902
+        },
+        "packages/core/src/middlewares/jwt-auth.middleware.ts": {
+          "bytesInOutput": 361
+        },
+        "packages/core/src/utils/auth-cookie.utils.ts": {
+          "bytesInOutput": 743
+        },
+        "packages/core/src/utils/router.utils.ts": {
+          "bytesInOutput": 559
+        },
+        "packages/core/src/middlewares/route-handler.middleware.ts": {
+          "bytesInOutput": 385
+        },
+        "packages/core/src/middlewares/admin-auth.middleware.ts": {
+          "bytesInOutput": 333
+        },
+        "packages/core/src/utils/controller.utils.ts": {
+          "bytesInOutput": 1644
+        },
+        "packages/core/src/auth/auth.service.ts": {
+          "bytesInOutput": 1744
+        },
+        "packages/core/src/auth/auth.schema.ts": {
+          "bytesInOutput": 391
+        },
+        "packages/core/src/auth/auth.routes.ts": {
+          "bytesInOutput": 752
+        },
+        "packages/core/src/passkey/passkey.service.ts": {
+          "bytesInOutput": 6859
+        },
+        "packages/core/src/kv/store.ts": {
+          "bytesInOutput": 894
+        },
+        "../../home/exedev/Code/groot/node_modules/.pnpm/@keyv+sqlite@4.0.8_keyv@5.6.0/node_modules/@keyv/sqlite/dist/index.js": {
+          "bytesInOutput": 5082
+        },
+        "packages/core/src/kv/index.ts": {
+          "bytesInOutput": 0
+        },
+        "packages/core/src/passkey/webauthn.utils.ts": {
+          "bytesInOutput": 2432
+        },
+        "packages/core/src/passkey/passkey.schema.ts": {
+          "bytesInOutput": 679
+        },
+        "packages/core/src/passkey/passkey.routes.ts": {
+          "bytesInOutput": 1656
+        },
+        "apps/web/src/server/api/todo/todo.service.ts": {
+          "bytesInOutput": 612
+        },
+        "apps/web/src/server/api/todo/todo.schema.ts": {
+          "bytesInOutput": 223
+        },
+        "apps/web/src/server/api/todo/todo.routes.ts": {
+          "bytesInOutput": 686
+        },
+        "packages/jobs/src/server/queue.ts": {
+          "bytesInOutput": 2892
+        },
+        "packages/jobs/src/server/queries.ts": {
+          "bytesInOutput": 2139
+        },
+        "packages/jobs/src/server/controller.ts": {
+          "bytesInOutput": 3793
+        },
+        "packages/jobs/src/server/validation.ts": {
+          "bytesInOutput": 1171
+        },
+        "packages/jobs/src/server/routes.ts": {
+          "bytesInOutput": 885
+        },
+        "packages/core/src/storage/storage.routes.ts": {
+          "bytesInOutput": 2636
+        },
+        "packages/core/src/middlewares/rate-limit.middleware.ts": {
+          "bytesInOutput": 880
+        },
+        "packages/core/src/storage/storage.service.ts": {
+          "bytesInOutput": 4591
+        },
+        "packages/core/src/storage/files.ts": {
+          "bytesInOutput": 1046
+        },
+        "packages/core/src/storage/storage.utils.ts": {
+          "bytesInOutput": 826
+        },
+        "packages/core/src/storage/storage.schema.ts": {
+          "bytesInOutput": 779
+        },
+        "packages/core/src/settings/app-settings.service.ts": {
+          "bytesInOutput": 2482
+        },
+        "packages/core/src/settings/app-settings.schema.ts": {
+          "bytesInOutput": 179
+        },
+        "packages/core/src/settings/app-settings.routes.ts": {
+          "bytesInOutput": 643
+        },
+        "apps/web/src/server/api/todo/todo.jobs.ts": {
+          "bytesInOutput": 1356
+        },
+        "packages/core/src/notification/notification.service.ts": {
+          "bytesInOutput": 1706
+        },
+        "packages/core/src/storage/index.ts": {
+          "bytesInOutput": 72
+        }
+      },
+      "bytes": 191953
+    }
+  }
+}

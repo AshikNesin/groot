@@ -1,0 +1,13 @@
+commit 3249e2dd6c60b1bd2c12516029c7ea444fc843ec
+Author:     Ashik Nesin <github@ashiknesin.com>
+AuthorDate: Sat Oct 17 13:26:14 2026 +0000
+Commit:     Ashik Nesin <github@ashiknesin.com>
+CommitDate: Sat Oct 17 13:26:14 2026 +0000
+
+    prototype: compile downstream public-kit consumer
+    
+    Co-authored-by: Shelley <shelley@exe.dev>
+
+ prototype/consumer.tsx  | 8 ++++++++
+ prototype/tsconfig.json | 1 +
+ 2 files changed, 9 insertions(+)

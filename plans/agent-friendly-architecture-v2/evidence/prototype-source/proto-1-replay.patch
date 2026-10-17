@@ -1,0 +1,626 @@
+diff --git a/packages/core/src/logger/breadcrumbs.ts b/packages/core/src/logger/breadcrumbs.ts
+deleted file mode 100644
+index 4bf9da5..0000000
+--- a/packages/core/src/logger/breadcrumbs.ts
++++ /dev/null
+@@ -1,68 +0,0 @@
+-/**
+- * Breadcrumb tracking for debugging
+- * Stores a trail of actions leading up to errors
+- *
+- * Exported as core infrastructure for child projects (webhook ingestion,
+- * sync pipelines) even where groot's own demo app has no callers — see the
+- * barrel note in packages/ui/src/index.ts. Breadcrumbs ride the request's
+- * logger context and are attached verbatim to `buildErrorContext` records
+- * when a request fails.
+- */
+-
+-export interface Breadcrumb {
+-  timestamp: string;
+-  category: string;
+-  message: string;
+-  level: "debug" | "info" | "warn" | "error";
+-  data?: Record<string, unknown>;
+-}
+-
+-import { getLoggerContext } from "./context";
+-
+-const MAX_BREADCRUMBS = 50;
+-
+-/**
+- * Add a breadcrumb to the trail
+- */
+-export function addBreadcrumb(
+-  category: string,
+-  message: string,
+-  level: Breadcrumb["level"] = "info",
+-  data?: Record<string, unknown>,
+-): void {
+-  const breadcrumb: Breadcrumb = {
+-    timestamp: new Date().toISOString(),
+-    category,
+-    message,
+-    level,
+-    data,
+-  };
+-
+-  const context = getLoggerContext();
+-  if (!context) return; // If we aren't in a request context, simply drop it
+-
+-  context.breadcrumbs.push(breadcrumb);
+-
+-  // Keep only the last N breadcrumbs
+-  if (context.breadcrumbs.length > MAX_BREADCRUMBS) {
+-    context.breadcrumbs.shift();
+-  }
+-}
+-
+-/**
+- * Get all breadcrumbs
+- */
+-export function getBreadcrumbs(): Breadcrumb[] {
+-  const context = getLoggerContext();
+-  if (!context) return [];
+-  return [...context.breadcrumbs];
+-}
+-
+-/**
+- * Clear all breadcrumbs
+- */
+-export function clearBreadcrumbs(): void {
+-  const context = getLoggerContext();
+-  if (!context) return;
+-  context.breadcrumbs.length = 0;
+-}
+diff --git a/packages/core/src/logger/context.ts b/packages/core/src/logger/context.ts
+index 3dd3d2b..10e9c35 100644
+--- a/packages/core/src/logger/context.ts
++++ b/packages/core/src/logger/context.ts
+@@ -1,11 +1,8 @@
+ import { AsyncLocalStorage } from "node:async_hooks";
+-import type { Breadcrumb } from "./breadcrumbs";
+ import type { TraceContext } from "./trace-context";
+ 
+ export interface LoggerContextData {
+   trace: TraceContext | null;
+-  /** Rolling action trail attached to error contexts (see breadcrumbs.ts). */
+-  breadcrumbs: Breadcrumb[];
+ }
+ 
+ const loggerContextStore = new AsyncLocalStorage<LoggerContextData>();
+@@ -14,13 +11,7 @@ const loggerContextStore = new AsyncLocalStorage<LoggerContextData>();
+  * Run a function with a newly isolated logger context.
+  */
+ export function runWithLoggerContext<T>(callback: () => T): T {
+-  return loggerContextStore.run(
+-    {
+-      trace: null,
+-      breadcrumbs: [],
+-    },
+-    callback,
+-  );
++  return loggerContextStore.run({ trace: null }, callback);
+ }
+ 
+ /**
+diff --git a/packages/core/src/logger/factories.ts b/packages/core/src/logger/factories.ts
+index 744e810..5e555d1 100644
+--- a/packages/core/src/logger/factories.ts
++++ b/packages/core/src/logger/factories.ts
+@@ -14,12 +14,6 @@ export interface LogBusinessEventOptions {
+   level?: "info" | "warn" | "error";
+ }
+ 
+-export interface LogPerformanceOptions {
+-  operation: string;
+-  duration: number;
+-  data?: Record<string, unknown>;
+-}
+-
+ // Request-aware logger factory
+ export function createRequestLogger(options: CreateRequestLoggerOptions): Logger {
+   const { req, additionalContext = {} } = options;
+@@ -48,20 +42,3 @@ export function logBusinessEvent(options: LogBusinessEventOptions): void {
+     `Business event: ${event}`,
+   );
+ }
+-
+-// Performance logger — child projects instrument long-running jobs with it;
+-// the level escalates with duration (debug < 1s, info < 5s, warn beyond).
+-export function logPerformance(options: LogPerformanceOptions): void {
+-  const { operation, duration, data = {} } = options;
+-  const level = duration > 5000 ? "warn" : duration > 1000 ? "info" : "debug";
+-
+-  logger[level](
+-    {
+-      type: "performance",
+-      operation,
+-      duration: `${duration}ms`,
+-      ...data,
+-    },
+-    `Performance: ${operation} completed in ${duration}ms`,
+-  );
+-}
+diff --git a/packages/core/src/logger/index.ts b/packages/core/src/logger/index.ts
+index 738c060..84d2335 100644
+--- a/packages/core/src/logger/index.ts
++++ b/packages/core/src/logger/index.ts
+@@ -9,5 +9,4 @@ export * from "./core";
+ export * from "./factories";
+ export * from "./context";
+ export * from "./trace-context";
+-export * from "./breadcrumbs";
+ export * from "./utils";
+diff --git a/packages/core/src/storage/storage.service.ts b/packages/core/src/storage/storage.service.ts
+index a47526a..2db971e 100644
+--- a/packages/core/src/storage/storage.service.ts
++++ b/packages/core/src/storage/storage.service.ts
+@@ -228,21 +228,3 @@ export async function renameFile(params: {
+ 
+   return { newPath: params.newPath };
+ }
+-
+-/**
+- * Copy a storage object (workflow/template-style duplication in child
+- * projects). Errors with 404 when the source path does not exist.
+- */
+-export async function copyFile(params: {
+-  oldPath: string;
+-  newPath: string;
+-}): Promise<{ newPath: string }> {
+-  const exists = await files.exists(params.oldPath);
+-  if (!exists) {
+-    throw Boom.notFound(`Source file not found: ${params.oldPath}`);
+-  }
+-
+-  await files.copy(params.oldPath, params.newPath);
+-
+-  return { newPath: params.newPath };
+-}
+diff --git a/packages/ui/src/alert.tsx b/packages/ui/src/alert.tsx
+deleted file mode 100644
+index 219cd8f..0000000
+--- a/packages/ui/src/alert.tsx
++++ /dev/null
+@@ -1,69 +0,0 @@
+-import * as React from "react";
+-import { cva, type VariantProps } from "class-variance-authority";
+-
+-import { cn } from "./lib/utils";
+-
+-const alertVariants = cva(
+-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+-  {
+-    variants: {
+-      variant: {
+-        default: "bg-card text-card-foreground",
+-        destructive:
+-          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
+-      },
+-    },
+-    defaultVariants: {
+-      variant: "default",
+-    },
+-  },
+-);
+-
+-function Alert({
+-  className,
+-  variant,
+-  ...props
+-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+-  return (
+-    <div
+-      data-slot="alert"
+-      role="alert"
+-      className={cn(alertVariants({ variant }), className)}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
+-  return (
+-    <div
+-      data-slot="alert-title"
+-      className={cn(
+-        "font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
+-        className,
+-      )}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
+-  return (
+-    <div
+-      data-slot="alert-description"
+-      className={cn(
+-        "text-sm text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
+-        className,
+-      )}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
+-  return (
+-    <div data-slot="alert-action" className={cn("absolute top-2 right-2", className)} {...props} />
+-  );
+-}
+-
+-export { Alert, AlertTitle, AlertDescription, AlertAction };
+diff --git a/packages/ui/src/pagination.tsx b/packages/ui/src/pagination.tsx
+deleted file mode 100644
+index 7c3970d..0000000
+--- a/packages/ui/src/pagination.tsx
++++ /dev/null
+@@ -1,111 +0,0 @@
+-import * as React from "react";
+-
+-import { cn } from "./lib/utils";
+-import { Button } from "./button";
+-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
+-
+-function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
+-  return (
+-    <nav
+-      aria-label="pagination"
+-      data-slot="pagination"
+-      className={cn("mx-auto flex w-full justify-center", className)}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function PaginationContent({ className, ...props }: React.ComponentProps<"ul">) {
+-  return (
+-    <ul
+-      data-slot="pagination-content"
+-      className={cn("flex items-center gap-0.5", className)}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function PaginationItem({ ...props }: React.ComponentProps<"li">) {
+-  return <li data-slot="pagination-item" {...props} />;
+-}
+-
+-type PaginationLinkProps = {
+-  isActive?: boolean;
+-} & Pick<React.ComponentProps<typeof Button>, "size"> &
+-  React.ComponentProps<"a">;
+-
+-function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
+-  return (
+-    <Button asChild variant={isActive ? "outline" : "ghost"} size={size} className={cn(className)}>
+-      <a
+-        aria-current={isActive ? "page" : undefined}
+-        data-slot="pagination-link"
+-        data-active={isActive}
+-        {...props}
+-      />
+-    </Button>
+-  );
+-}
+-
+-function PaginationPrevious({
+-  className,
+-  text = "Previous",
+-  ...props
+-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+-  return (
+-    <PaginationLink
+-      aria-label="Go to previous page"
+-      size="default"
+-      className={cn("pl-1.5!", className)}
+-      {...props}
+-    >
+-      <ChevronLeftIcon data-icon="inline-start" />
+-      <span className="hidden sm:block">{text}</span>
+-    </PaginationLink>
+-  );
+-}
+-
+-function PaginationNext({
+-  className,
+-  text = "Next",
+-  ...props
+-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+-  return (
+-    <PaginationLink
+-      aria-label="Go to next page"
+-      size="default"
+-      className={cn("pr-1.5!", className)}
+-      {...props}
+-    >
+-      <span className="hidden sm:block">{text}</span>
+-      <ChevronRightIcon data-icon="inline-end" />
+-    </PaginationLink>
+-  );
+-}
+-
+-function PaginationEllipsis({ className, ...props }: React.ComponentProps<"span">) {
+-  return (
+-    <span
+-      aria-hidden
+-      data-slot="pagination-ellipsis"
+-      className={cn(
+-        "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
+-        className,
+-      )}
+-      {...props}
+-    >
+-      <MoreHorizontalIcon />
+-      <span className="sr-only">More pages</span>
+-    </span>
+-  );
+-}
+-
+-export {
+-  Pagination,
+-  PaginationContent,
+-  PaginationEllipsis,
+-  PaginationItem,
+-  PaginationLink,
+-  PaginationNext,
+-  PaginationPrevious,
+-};
+diff --git a/packages/ui/src/select.tsx b/packages/ui/src/select.tsx
+deleted file mode 100644
+index fb3eb07..0000000
+--- a/packages/ui/src/select.tsx
++++ /dev/null
+@@ -1,185 +0,0 @@
+-"use client";
+-
+-import * as React from "react";
+-import { Select as SelectPrimitive } from "radix-ui";
+-
+-import { cn } from "./lib/utils";
+-import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react";
+-
+-function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+-}
+-
+-function SelectGroup({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Group>) {
+-  return (
+-    <SelectPrimitive.Group
+-      data-slot="select-group"
+-      className={cn("scroll-my-1 p-1", className)}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
+-  return <SelectPrimitive.Value data-slot="select-value" {...props} />;
+-}
+-
+-function SelectTrigger({
+-  className,
+-  size = "default",
+-  children,
+-  ...props
+-}: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
+-  size?: "sm" | "default";
+-}) {
+-  return (
+-    <SelectPrimitive.Trigger
+-      data-slot="select-trigger"
+-      data-size={size}
+-      className={cn(
+-        "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+-        className,
+-      )}
+-      {...props}
+-    >
+-      {children}
+-      <SelectPrimitive.Icon asChild>
+-        <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
+-      </SelectPrimitive.Icon>
+-    </SelectPrimitive.Trigger>
+-  );
+-}
+-
+-function SelectContent({
+-  className,
+-  children,
+-  position = "item-aligned",
+-  align = "center",
+-  ...props
+-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+-  return (
+-    <SelectPrimitive.Portal>
+-      <SelectPrimitive.Content
+-        data-slot="select-content"
+-        data-align-trigger={position === "item-aligned"}
+-        className={cn(
+-          "relative z-50 max-h-(--radix-select-content-available-height) min-w-36 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+-          position === "popper" &&
+-            "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+-          className,
+-        )}
+-        position={position}
+-        align={align}
+-        {...props}
+-      >
+-        <SelectScrollUpButton />
+-        <SelectPrimitive.Viewport
+-          data-position={position}
+-          className={cn(
+-            "data-[position=popper]:h-(--radix-select-trigger-height) data-[position=popper]:w-full data-[position=popper]:min-w-(--radix-select-trigger-width)",
+-            position === "popper" && "",
+-          )}
+-        >
+-          {children}
+-        </SelectPrimitive.Viewport>
+-        <SelectScrollDownButton />
+-      </SelectPrimitive.Content>
+-    </SelectPrimitive.Portal>
+-  );
+-}
+-
+-function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) {
+-  return (
+-    <SelectPrimitive.Label
+-      data-slot="select-label"
+-      className={cn("px-1.5 py-1 text-xs text-muted-foreground", className)}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function SelectItem({
+-  className,
+-  children,
+-  ...props
+-}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+-  return (
+-    <SelectPrimitive.Item
+-      data-slot="select-item"
+-      className={cn(
+-        "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+-        className,
+-      )}
+-      {...props}
+-    >
+-      <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+-        <SelectPrimitive.ItemIndicator>
+-          <CheckIcon className="pointer-events-none" />
+-        </SelectPrimitive.ItemIndicator>
+-      </span>
+-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+-    </SelectPrimitive.Item>
+-  );
+-}
+-
+-function SelectSeparator({
+-  className,
+-  ...props
+-}: React.ComponentProps<typeof SelectPrimitive.Separator>) {
+-  return (
+-    <SelectPrimitive.Separator
+-      data-slot="select-separator"
+-      className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}
+-      {...props}
+-    />
+-  );
+-}
+-
+-function SelectScrollUpButton({
+-  className,
+-  ...props
+-}: React.ComponentProps<typeof SelectPrimitive.ScrollUpButton>) {
+-  return (
+-    <SelectPrimitive.ScrollUpButton
+-      data-slot="select-scroll-up-button"
+-      className={cn(
+-        "z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+-        className,
+-      )}
+-      {...props}
+-    >
+-      <ChevronUpIcon />
+-    </SelectPrimitive.ScrollUpButton>
+-  );
+-}
+-
+-function SelectScrollDownButton({
+-  className,
+-  ...props
+-}: React.ComponentProps<typeof SelectPrimitive.ScrollDownButton>) {
+-  return (
+-    <SelectPrimitive.ScrollDownButton
+-      data-slot="select-scroll-down-button"
+-      className={cn(
+-        "z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+-        className,
+-      )}
+-      {...props}
+-    >
+-      <ChevronDownIcon />
+-    </SelectPrimitive.ScrollDownButton>
+-  );
+-}
+-
+-export {
+-  Select,
+-  SelectContent,
+-  SelectGroup,
+-  SelectItem,
+-  SelectLabel,
+-  SelectScrollDownButton,
+-  SelectScrollUpButton,
+-  SelectSeparator,
+-  SelectTrigger,
+-  SelectValue,
+-};
+diff --git a/packages/ui/src/tooltip.tsx b/packages/ui/src/tooltip.tsx
+deleted file mode 100644
+index f9c84a4..0000000
+--- a/packages/ui/src/tooltip.tsx
++++ /dev/null
+@@ -1,58 +0,0 @@
+-import * as React from "react";
+-import { Tooltip as TooltipPrimitive } from "radix-ui";
+-import { cn } from "./lib/utils";
+-
+-/**
+- * Minimal tooltip provider. Mount once near the app root; required for any
+- * `Tooltip` below it to function.
+- */
+-function TooltipProvider({
+-  delayDuration = 300,
+-  ...props
+-}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
+-  return <TooltipPrimitive.Provider delayDuration={delayDuration} {...props} />;
+-}
+-
+-/**
+- * Convenience wrapper: `Provider` + `Root` + `Trigger` + `Content` in one
+- * component for the common single-anchor case. For multi-trigger or controlled
+- * usage, compose the primitives directly.
+- *
+- * @example
+- * <Tooltip content="Save">
+- *   <Button>Save</Button>
+- * </Tooltip>
+- */
+-function Tooltip({
+-  children,
+-  content,
+-  side = "right",
+-  className,
+-  ...props
+-}: {
+-  children: React.ReactNode;
+-  content: React.ReactNode;
+-  side?: "top" | "right" | "bottom" | "left";
+-} & Omit<React.ComponentProps<typeof TooltipPrimitive.Root>, "children"> &
+-  Omit<React.ComponentProps<typeof TooltipPrimitive.Content>, "content" | "side">) {
+-  return (
+-    <TooltipPrimitive.Root {...props}>
+-      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+-      <TooltipPrimitive.Portal>
+-        <TooltipPrimitive.Content
+-          side={side}
+-          sideOffset={6}
+-          className={cn(
+-            "z-50 overflow-hidden rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground shadow-md",
+-            "animate-in fade-in-0 zoom-in-95 data-[side=right]:slide-in-from-left-1",
+-            className,
+-          )}
+-        >
+-          {content}
+-        </TooltipPrimitive.Content>
+-      </TooltipPrimitive.Portal>
+-    </TooltipPrimitive.Root>
+-  );
+-}
+-
+-export { Tooltip, TooltipProvider };

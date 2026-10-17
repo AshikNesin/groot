@@ -1,0 +1,1 @@
+No pnpm install or dependency resolution performed. Worktrees reused read-only node_modules/env.d.ts/generated-Prisma symlinks to ecf8399 main checkout; no shared generated files were changed. Commits contain only prototype checks.

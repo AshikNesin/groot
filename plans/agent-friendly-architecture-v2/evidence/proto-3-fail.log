@@ -1,0 +1,6 @@
+DEVELOPMENT-ONLY vite-plus (dynamic-import)
+RUNTIME_DEPENDENCY better-sqlite3 (import-statement) absent from root dependencies; declare it in the production owner or deploy that workspace's closure.
+RUNTIME_DEPENDENCY pg (import-statement) absent from root dependencies; declare it in the production owner or deploy that workspace's closure.
+RUNTIME_DEPENDENCY @russellthehippo/honker-node (import-statement) absent from root dependencies; declare it in the production owner or deploy that workspace's closure.
+RUNTIME_DEPENDENCY sqlite3 (import-statement) absent from root dependencies; declare it in the production owner or deploy that workspace's closure.
+checked 80 emitted external edges; 4 ownership errors

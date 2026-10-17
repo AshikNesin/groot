@@ -1,0 +1,13 @@
+packages/ui/src/dialog.tsx(65,32): error TS2345: Argument of type 'PointerEvent<Element>' is not assignable to parameter of type 'PointerDownOutsideEvent'.
+  Type 'PointerEvent<Element>' is missing the following properties from type 'CustomEvent<{ originalEvent: PointerEvent; }>': initCustomEvent, cancelBubble, composed, returnValue, and 8 more.
+packages/ui/src/dialog.tsx(72,29): error TS2345: Argument of type 'PointerEvent<Element>' is not assignable to parameter of type 'PointerDownOutsideEvent | FocusOutsideEvent'.
+  Type 'PointerEvent<Element>' is missing the following properties from type 'CustomEvent<{ originalEvent: FocusEvent; }>': initCustomEvent, cancelBubble, composed, returnValue, and 8 more.
+packages/ui/src/dialog.tsx(80,9): error TS2322: Type '((event: PointerDownOutsideEvent) => void) | ((e: PointerEvent<Element>) => void) | undefined' is not assignable to type '((event: PointerDownOutsideEvent) => void) | undefined'.
+  Type '(e: React.PointerEvent) => void' is not assignable to type '(event: PointerDownOutsideEvent) => void'.
+    Types of parameters 'e' and 'event' are incompatible.
+      Type 'CustomEvent<{ originalEvent: PointerEvent; }>' is missing the following properties from type 'PointerEvent<Element>': pointerId, pressure, tangentialPressure, tiltX, and 27 more.
+packages/ui/src/dialog.tsx(81,9): error TS2322: Type '((event: PointerDownOutsideEvent | FocusOutsideEvent) => void) | ((e: PointerEvent<Element>) => void) | undefined' is not assignable to type '((event: PointerDownOutsideEvent | FocusOutsideEvent) => void) | undefined'.
+  Type '(e: React.PointerEvent) => void' is not assignable to type '(event: PointerDownOutsideEvent | FocusOutsideEvent) => void'.
+    Types of parameters 'e' and 'event' are incompatible.
+      Type 'PointerDownOutsideEvent | FocusOutsideEvent' is not assignable to type 'PointerEvent<Element>'.
+        Type 'CustomEvent<{ originalEvent: PointerEvent; }>' is missing the following properties from type 'PointerEvent<Element>': pointerId, pressure, tangentialPressure, tiltX, and 27 more.

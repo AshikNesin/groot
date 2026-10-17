@@ -1,0 +1,24 @@
+RUNTIME_SCHEMA_DRIFT table _honker_notifications was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_notifications; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT index _honker_notifications_recent was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+RUNTIME_SCHEMA_DRIFT table _honker_live was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_live; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT index _honker_live_claim was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+RUNTIME_SCHEMA_DRIFT index _honker_live_pending_deadline was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+RUNTIME_SCHEMA_DRIFT index _honker_live_processing_deadline was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+RUNTIME_SCHEMA_DRIFT table _honker_dead was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_dead; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT table _honker_locks was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_locks; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT table _honker_rate_limits was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_rate_limits; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT table _honker_scheduler_tasks was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_scheduler_tasks; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT table _honker_results was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_results; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT table _honker_stream was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_stream; model runtime-managed tables explicitly with @@ignore.
+RUNTIME_SCHEMA_DRIFT index _honker_stream_topic was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+RUNTIME_SCHEMA_DRIFT table _honker_stream_consumers was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.
+PRISMA_MODEL_MISSING _honker_stream_consumers; model runtime-managed tables explicitly with @@ignore.
+checked 14 tables and 10 indexes; 23 ownership errors; scratch DB /tmp/groot-schema-proof-l3gBqb/test.db

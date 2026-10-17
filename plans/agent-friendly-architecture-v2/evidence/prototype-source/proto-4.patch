@@ -1,0 +1,45 @@
+From 2b1bd1de419f49541e482e052c0305616d19dffc Mon Sep 17 00:00:00 2001
+From: Ashik Nesin <github@ashiknesin.com>
+Date: Sat, 17 Oct 2026 13:28:25 +0000
+Subject: [PATCH] prototype: compare migrated SQLite ownership with live honker
+ bootstrap
+
+Co-authored-by: Shelley <shelley@exe.dev>
+---
+ prototype/check-runtime-schema.mjs | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+ create mode 100644 prototype/check-runtime-schema.mjs
+
+diff --git a/prototype/check-runtime-schema.mjs b/prototype/check-runtime-schema.mjs
+new file mode 100644
+index 0000000..52b973b
+--- /dev/null
++++ b/prototype/check-runtime-schema.mjs
+@@ -0,0 +1,24 @@
++import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import path from 'node:path';
++import Database from 'better-sqlite3';
++import honker from '@russellthehippo/honker-node';
++const dir = mkdtempSync(path.join(tmpdir(),'groot-schema-proof-'));
++const filename=path.join(dir,'test.db');
++const db = new Database(filename);
++const migrations='apps/web/prisma/migrations-sqlite';
++for(const d of readdirSync(migrations).sort()) if(d!=='migration_lock.toml') db.exec(readFileSync(path.join(migrations,d,'migration.sql'),'utf8'));
++const entries=()=>db.prepare("SELECT type,name FROM sqlite_master WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%'").all();
++const before = new Set(entries().map(e=>e.type+':'+e.name));
++const runtime=honker.open(filename);
++const after=entries();
++const schema=readFileSync('apps/web/prisma/schema.sqlite.prisma','utf8');
++const declared=new Set([...schema.matchAll(/@@map\("([^"]+)"\)/g)].map(m=>m[1]));
++let failures=0;
++for(const e of after){
++ if(!before.has(e.type+':'+e.name)){console.error(`RUNTIME_SCHEMA_DRIFT ${e.type} ${e.name} was created at runtime, absent from migrations; use the Prisma migration workflow before shipping.`);failures++;}
++ if(e.type==='table'&&!declared.has(e.name)){console.error(`PRISMA_MODEL_MISSING ${e.name}; model runtime-managed tables explicitly with @@ignore.`);failures++;}
++}
++runtime.close();db.close();
++console.log(`checked ${after.filter(e=>e.type==='table').length} tables and ${after.filter(e=>e.type==='index').length} indexes; ${failures} ownership errors; scratch DB ${filename}`);
++process.exitCode=failures?1:0;
+-- 
+2.43.0
+

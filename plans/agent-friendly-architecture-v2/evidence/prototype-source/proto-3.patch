@@ -1,0 +1,45 @@
+From 4071c0fc850320d7c36833e2d0cf880783f7ca57 Mon Sep 17 00:00:00 2001
+From: Ashik Nesin <github@ashiknesin.com>
+Date: Sat, 17 Oct 2026 13:27:50 +0000
+Subject: [PATCH] prototype: check emitted production dependency ownership
+
+Co-authored-by: Shelley <shelley@exe.dev>
+---
+ prototype/check-runtime-closure.mjs | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+ create mode 100644 prototype/check-runtime-closure.mjs
+
+diff --git a/prototype/check-runtime-closure.mjs b/prototype/check-runtime-closure.mjs
+new file mode 100644
+index 0000000..21a0ef9
+--- /dev/null
++++ b/prototype/check-runtime-closure.mjs
+@@ -0,0 +1,25 @@
++import { readFileSync, writeFileSync } from 'node:fs';
++import { builtinModules } from 'node:module';
++import path from 'node:path';
++import esbuild from 'esbuild';
++const root = process.cwd();
++const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
++const source = readFileSync('scripts/build.mjs', 'utf8');
++const externalBlock = source.match(/external:\s*\[([\s\S]*?)\],/)[1];
++const explicit = [...externalBlock.matchAll(/"([^"]+)"/g)].map(m => m[1]);
++const result = await esbuild.build({entryPoints:['apps/web/src/server/index.ts'], outfile:'prototype/bundle.js',bundle:true, platform:'node', format:'esm', target:'node18', external:[...Object.keys(pkg.dependencies), ...explicit], alias:{'@groot/core':path.join(root,'packages/core/src'),'@groot/jobs/server':path.join(root,'packages/jobs/src/server')},tsconfig:'tsconfig.json',metafile:true,write:false,logLevel:'silent'});
++writeFileSync('prototype/metafile.json',JSON.stringify(result.metafile,null,2));
++const imports = Object.values(result.metafile.outputs).flatMap(x => x.imports).filter(x=>x.external);
++const rootName = spec => spec.startsWith('@') ? spec.split('/').slice(0,2).join('/') : spec.split('/')[0];
++const devOnlyDynamic = new Set(['vite-plus']); // explicitly supported lazy dev server
++const failures=[];
++for(const edge of imports){
++ const name=rootName(edge.path);
++ if(edge.path.startsWith('node:') || builtinModules.includes(edge.path)) continue;
++ if(pkg.dependencies[name]) continue;
++ if(edge.kind==='dynamic-import' && devOnlyDynamic.has(name)){console.log(`DEVELOPMENT-ONLY ${edge.path} (${edge.kind})`);continue;}
++ failures.push(`RUNTIME_DEPENDENCY ${edge.path} (${edge.kind}) absent from root dependencies; declare it in the production owner or deploy that workspace's closure.`);
++}
++for(const failure of [...new Set(failures)]) console.error(failure);
++console.log(`checked ${imports.length} emitted external edges; ${new Set(failures).size} ownership errors`);
++process.exitCode=failures.length?1:0;
+-- 
+2.43.0
+

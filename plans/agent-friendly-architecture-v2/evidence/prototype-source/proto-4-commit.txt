@@ -1,0 +1,12 @@
+commit 2b1bd1de419f49541e482e052c0305616d19dffc
+Author:     Ashik Nesin <github@ashiknesin.com>
+AuthorDate: Sat Oct 17 13:28:25 2026 +0000
+Commit:     Ashik Nesin <github@ashiknesin.com>
+CommitDate: Sat Oct 17 13:28:25 2026 +0000
+
+    prototype: compare migrated SQLite ownership with live honker bootstrap
+    
+    Co-authored-by: Shelley <shelley@exe.dev>
+
+ prototype/check-runtime-schema.mjs | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)

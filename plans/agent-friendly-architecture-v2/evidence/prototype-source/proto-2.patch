@@ -1,0 +1,21 @@
+From eb01c2f442acc2e419c84e1615901ea5d69058c4 Mon Sep 17 00:00:00 2001
+From: Ashik Nesin <github@ashiknesin.com>
+Date: Sat, 17 Oct 2026 13:26:37 +0000
+Subject: [PATCH] prototype: typecheck the entire browser module graph
+
+Co-authored-by: Shelley <shelley@exe.dev>
+---
+ prototype/tsconfig.client.json | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 prototype/tsconfig.client.json
+
+diff --git a/prototype/tsconfig.client.json b/prototype/tsconfig.client.json
+new file mode 100644
+index 0000000..aa17cbd
+--- /dev/null
++++ b/prototype/tsconfig.client.json
+@@ -0,0 +1 @@
++{"extends":"../tsconfig.base.json","compilerOptions":{"jsx":"react-jsx","lib":["DOM","DOM.Iterable","ESNext"],"types":["vite/client"],"paths":{"@/*":["../apps/web/src/client/*"],"@groot/ui":["../packages/ui/src/index.ts"],"@groot/ui/*":["../packages/ui/src/*"],"@groot/shell/*":["../packages/shell/src/*"],"@groot/jobs/client":["../packages/jobs/src/client/index.ts"],"@groot/jobs/client/*":["../packages/jobs/src/client/*"]}},"include":["../apps/web/src/client/**/*","../packages/ui/src/**/*","../packages/shell/src/**/*","../packages/jobs/src/client/**/*"]}
+-- 
+2.43.0
+

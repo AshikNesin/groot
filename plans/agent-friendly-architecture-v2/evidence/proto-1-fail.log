@@ -1,0 +1,7 @@
+prototype/consumer.tsx(1,23): error TS2307: Cannot find module '@groot/ui/alert' or its corresponding type declarations.
+prototype/consumer.tsx(2,28): error TS2307: Cannot find module '@groot/ui/pagination' or its corresponding type declarations.
+prototype/consumer.tsx(3,24): error TS2307: Cannot find module '@groot/ui/select' or its corresponding type declarations.
+prototype/consumer.tsx(4,25): error TS2307: Cannot find module '@groot/ui/tooltip' or its corresponding type declarations.
+prototype/consumer.tsx(5,10): error TS2614: Module '"@groot/core/logger"' has no exported member 'addBreadcrumb'. Did you mean to use 'import addBreadcrumb from "@groot/core/logger"' instead?
+prototype/consumer.tsx(5,25): error TS2614: Module '"@groot/core/logger"' has no exported member 'logPerformance'. Did you mean to use 'import logPerformance from "@groot/core/logger"' instead?
+prototype/consumer.tsx(6,10): error TS2305: Module '"@groot/core/storage/storage.service"' has no exported member 'copyFile'.
