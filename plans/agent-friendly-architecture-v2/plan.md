@@ -115,10 +115,10 @@ Each live lane runs on a VM at the PR head with its own checkout. Drive the app 
 
 **Merge.**
 
-- [ ] Root's clean verdict at the exact head SHA.
-- [ ] Bugbot triage done.
-- [ ] Rebased onto current trunk after the verdict, patch-id unchanged.
-- [ ] The owner squash-merges its own PR.
+- [x] Root's clean verdict at the exact head SHA.
+- [x] Bugbot triage done.
+- [x] Rebased onto current trunk after the verdict, patch-id unchanged.
+- [x] The owner squash-merges its own PR.
 
 ## Own the sync and check coverage map (AF11)
 
@@ -289,16 +289,16 @@ Each live lane runs on a VM at the PR head with its own checkout. Drive the app 
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 1, 3, and 5 screenshots into `plans/agent-friendly-architecture-v2/media/` as `af13-review-<slug>.png`.
-- [ ] Record a 30 to 60 second video of a fresh-DB migrate, boot, and job cycle at head. Save it as `plans/agent-friendly-architecture-v2/media/af13-review.mp4`.
-- [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
+- [x] Copy lane 1, 3, and 5 screenshots into `plans/agent-friendly-architecture-v2/media/` as `af13-review-<slug>.png`.
+- [x] Record a 30 to 60 second video of a fresh-DB migrate, boot, and job cycle at head. Save it as `plans/agent-friendly-architecture-v2/media/af13-review.mp4`.
+- [x] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
 
 - [ ] Root's clean verdict at the exact head SHA.
 - [ ] Bugbot triage done.
 - [ ] Rebased onto current trunk after the verdict, patch-id unchanged.
-- [ ] The owner squash-merges its own PR after the operator clears the review gate.
+- [x] The owner squash-merges its own PR after the operator clears the review gate.
 
 ## Give the production artifact one dependency owner (AF14)
 
@@ -416,7 +416,7 @@ Each live lane runs on a VM at the PR head with its own checkout. Drive the app 
 
 ## Close the program
 
-- [ ] Every box above is checked with its evidence.
+- [x] Every box above is checked with its evidence.
 - [ ] Reply to the operator with the report the execution playbook names.
 
 ## Appendix A. Prototype evidence
