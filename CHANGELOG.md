@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.6.2
+
+### Patch Changes
+
+- [#123](https://github.com/AshikNesin/groot/pull/123) [`297f957`](https://github.com/AshikNesin/groot/commit/297f957bc0fcda60dcb63deb770bda7860e92b7e) Thanks [@exe-dev-github-integration](https://github.com/apps/exe-dev-github-integration)! - Complete the typecheck graph: add a client typecheck script and CI step, and a coverage guard that fails when a source file belongs to no checked project. Repo-owned `.d.ts` files under the covered roots are typechecked in a dedicated skipLibCheck:false pass instead of counting toward coverage unchecked. The two live fixes touch kit source: the jobs client re-export path in `packages/jobs/src/client/types.ts`, the `cn` import in `packages/shell/src/components/PasskeyManager.tsx`, and the tooltip entry added to the `packages/ui/src/index.ts` barrel (tooltip.tsx existed since e997f40 but was never exported from the barrel before this PR), so the three kit packages carry the same patch as the root.
+
+- [#122](https://github.com/AshikNesin/groot/pull/122) [`40de95e`](https://github.com/AshikNesin/groot/commit/40de95ede088848a6fd3e625cbc188e1dcf8e140) Thanks [@exe-dev-github-integration](https://github.com/apps/exe-dev-github-integration)! - fix(sync): derive kit-test sync classification from a declared ownership map
+
+  Sync classification used directory-name pattern lists that encoded an obsolete layout: `tests/server/core` and `shared` no longer exist, while the real suites (`tests/server/server`, `api`, `prisma`) fell through to drift, so a kit bug fix could sync without its regression test. Test paths now classify from a declared area→owned-source map (`TEST_AREA_OWNERSHIP` in `.groot/lib/patterns.ts`); the three recorded paths (worker, adapter-parity, schema-parity) classify as sync again, and child-owned `apps/web/src` stays out.
+
+  The ownership classifier also changes what `check:tokens` scans: its UI source roots now derive from the same map as a `packages/*/src` glob, so **server-side package source (`packages/ai/src`, `packages/core/src`, `packages/jobs/src`) is now linted for raw palette classes and shared-primitive rules that previously applied only to client-side dirs**. This is deliberate — the explicit four-dir list let a brand-new `packages/charts/src` escape the check entirely — but it widens the blast radius: an unrelated server-side PR can now be blocked by a styling rule, and a raw palette color in a package the old list never scanned will fail `check:tokens` for the first time.
+
+  A new `check:coverage` script (run on every PR in test.yml, because the token workflow is itself path-filtered and cannot guard its own filters) fails when: a workflow path filter references a directory or file that no longer exists; a UI or owned source root matches no directory on disk; or a declared ownership area is missing on disk or holds no test files. What it does not catch: a renamed test area is caught only through the ownership map (the guard pins the map to disk, it does not watch the workflow filters for test areas, which they never list), so moving a suite out of a declared area still needs the map edit the failure message names.
+
+  `groot:sync` no longer resurrects a file a child deliberately deleted on the first sync after that path becomes kit-owned. The baseline ref is written from groot's tree with the current classifier, so a newly-owned path had no base entry and reconcile treated it as a new upstream file (auto-apply) even when the child's own history recorded a committed deletion. The first-adoption guard in the engine now consults the child's history (`wasEverTracked`) on that branch too, routing it to `keptLocalDeletions` — the same signal that already distinguished real deletions from phantoms. A committed deletion now wins on first adoption exactly as it does on every later sync.
+
+- [#126](https://github.com/AshikNesin/groot/pull/126) [`09fea32`](https://github.com/AshikNesin/groot/commit/09fea322f9fa0c12397d8dccbc88638612dd99ca) Thanks [@exe-dev-github-integration](https://github.com/apps/exe-dev-github-integration)! - Make migration ownership checkable: add `pnpm check:schema` (SQLite honker diff and Postgres pg-boss containment), a boot-time provider assertion in `@groot/core` that fails fast when the generated Prisma client's engine contradicts `DATABASE_URL`, and remove the dead `DATABASE_ENGINE` selectors in favor of `DATABASE_URL` plus `pnpm prisma generate`.
+
+- [#125](https://github.com/AshikNesin/groot/pull/125) [`975530b`](https://github.com/AshikNesin/groot/commit/975530b70a71aafc11ae786c3f8fcfc14a71d81c) Thanks [@exe-dev-github-integration](https://github.com/apps/exe-dev-github-integration)! - fix(build): give the production artifact one dependency owner
+
+  The emitted server bundle imported `@prisma/client` runtime subpaths while `@prisma/client` sat in devDependencies, so a production-pruned install had no owner for the code the bundle loads at boot. The client is now a root dependency, and a new `check:closure` script asserts every external bare import in the real build's esbuild metafile resolves to a root production dependency, a Node builtin, or a tested exemption (the dev-only vite-plus dynamic import). CI builds then boots a production-pruned copy of the artifact and requires the `/health` endpoint to answer.
+
 ## 2.6.1
 
 ### Patch Changes
