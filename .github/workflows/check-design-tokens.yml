@@ -19,8 +19,7 @@ on:
       # fails CI when a root here is missing or references a directory that
       # no longer exists, so this list cannot silently drift from the scanner.
       - "apps/*/src/client/**"
-      - "packages/ui/src/**"
-      - "packages/shell/src/**"
+      - "packages/*/src/**"
       - "packages/jobs/src/client/**"
       - "scripts/check-design-tokens.ts"
       - ".groot/lib/patterns.ts"
@@ -29,8 +28,7 @@ on:
   pull_request:
     paths:
       - "apps/*/src/client/**"
-      - "packages/ui/src/**"
-      - "packages/shell/src/**"
+      - "packages/*/src/**"
       - "packages/jobs/src/client/**"
       - "scripts/check-design-tokens.ts"
       - ".groot/lib/patterns.ts"

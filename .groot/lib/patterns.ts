@@ -104,18 +104,19 @@ function ownedTestPath(filePath: string): boolean {
  * filters, replacing the hand-synced copies (audit: check-design-tokens.ts
  * SRC_DIRS vs the check-design-tokens.yml paths could drift separately).
  *
- * Derived from the packages workspace + the app's client tree. A new package
- * with client UI is picked up by creating `packages/<name>/src` (the coverage
- * script asserts the roots exist on disk); a new app UI page is picked up
- * automatically under the app client glob below.
+ * Both sides are globs, so a new UI root is created, never listed: a new
+ * package UI root is `packages/<name>/src`, a new app UI tree is any
+ * `apps/<name>/src/client`. scripts/check-checks-coverage.ts maps these
+ * globs onto concrete directories and fails when the workflow path filters
+ * do not carry the same globs.
  */
-const PACKAGE_UI_ROOTS = ["packages/ui/src", "packages/shell/src", "packages/jobs/src/client"];
+const PACKAGE_UI_ROOT_GLOBS = ["packages/*/src", "packages/jobs/src/client"];
 
 /** Glob covering every app's client UI directory. */
 const APP_UI_ROOT_GLOBS = ["apps/*/src/client"];
 
 export function uiSourceRoots(): string[] {
-  return [...PACKAGE_UI_ROOTS, ...APP_UI_ROOT_GLOBS];
+  return [...PACKAGE_UI_ROOT_GLOBS, ...APP_UI_ROOT_GLOBS];
 }
 
 // ============================================================
