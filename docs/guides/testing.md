@@ -15,14 +15,18 @@ pnpm test:e2e     # Playwright E2E tests
 ## Running on both database engines
 
 The suite is engine-agnostic and must pass on **both** SQLite and PostgreSQL.
-Convenience scripts run each engine (and both together):
+The engine is selected by `DATABASE_URL` — a `file:` path (the default) runs
+SQLite, a `postgresql://` URL runs Postgres:
 
 ```bash
-pnpm test:sqlite      # DATABASE_ENGINE=sqlite  → ./tmp/test.db
-pnpm test:postgres    # DATABASE_ENGINE=postgres → isolated *_test DB
-pnpm test:all         # both, sequentially
+pnpm test            # DATABASE_URL=file:./tmp/test.db → SQLite
+DATABASE_URL=postgresql://user:pass@localhost:5432/myapp_test \
+  TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/myapp_test pnpm test
 ```
 
+CI runs both engines as matrix legs. To check the other engine locally, point
+`DATABASE_URL` and `TEST_DATABASE_URL` at it and re-run `pnpm test` (the
+`pretest` hook regenerates the Prisma client for that engine).
 The `pretest` hook (`scripts/ensure-test-db.ts`) provisions the right test DB
 for the active engine: it migrates a Postgres test DB reached via `DATABASE_URL`
 (a pre-provisioned Postgres in CI, or your own local Postgres) and ensures the
@@ -58,7 +62,7 @@ tests/
 ```
 
 Server tests run with `pnpm test`; client tests with `pnpm test:client`
-(and `pnpm test:all` runs both engines plus the client suite).
+(and `pnpm test:all` runs both suites).
 
 ## Server Testing Patterns
 

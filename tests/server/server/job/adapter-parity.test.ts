@@ -4,7 +4,7 @@
  * The whole point of {@link JobQueueAdapter} is that engine-agnostic code
  * (handlers, the dashboard, queries.ts) never branches on SQLite vs Postgres.
  * This suite proves that contract by driving the *active* adapter — selected
- * by DATABASE_ENGINE exactly as in production — through the normalized
+ * by the DATABASE_URL scheme exactly as in production — through the normalized
  * surface and asserting the same observable behavior either engine must
  * provide:
  *

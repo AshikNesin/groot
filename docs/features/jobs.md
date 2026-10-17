@@ -2,7 +2,7 @@
 
 The job system powers asynchronous work with a modularized, dynamically-registered handler model. Jobs are registered at boot time and executed by dedicated workers.
 
-The queue itself runs on an **adapter selected by `DATABASE_ENGINE`** — [pg-boss](https://github.com/timgit/pg-boss) on PostgreSQL, [honker](https://github.com/russellromney/honker) on SQLite. Application code (handlers, enqueue API, the dashboard) is engine-agnostic and talks to a normalized `JobQueueAdapter` interface; see [Database Engines](../database-engines.md#job-queue-adapter) for the adapter design.
+The queue itself runs on an **adapter selected by the `DATABASE_URL` scheme** — [pg-boss](https://github.com/timgit/pg-boss) on PostgreSQL, [honker](https://github.com/russellromney/honker) on SQLite. Application code (handlers, enqueue API, the dashboard) is engine-agnostic and talks to a normalized `JobQueueAdapter` interface; see [Database Engines](../database-engines.md#job-queue-adapter) for the adapter design.
 
 The entire jobs vertical — backend infrastructure + HTTP admin API + job logger + the dashboard UI + client types/api — lives in the **`@groot/jobs`** package:
 

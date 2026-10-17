@@ -23,8 +23,10 @@ push`. Use `pnpm db:migrate:create` → `pnpm prisma migrate dev`, and edit
   enforces parity).
 - **Only `packages/core/src/database/client.ts` may create the Prisma client.**
   Import the singleton from `@groot/core/database`.
-- **Switching `DATABASE_ENGINE` requires regenerating the client** (`pnpm prisma
-generate`) — the generated client embeds the datasource provider.
+- **The `DATABASE_URL` scheme is the engine switch** (`file:` → SQLite,
+  `postgresql://` → Postgres). Switching engines requires regenerating the
+  client (`pnpm prisma generate`) — the generated client embeds the datasource
+  provider, and boot fails fast on a mismatch.
 - **A change to a managed surface needs a changeset.** Edits under
   `packages/*/src`, `apps/web/prisma`, or `.groot/` must carry a changeset
   naming the affected package (`pnpm changeset`) or a reviewed no-release

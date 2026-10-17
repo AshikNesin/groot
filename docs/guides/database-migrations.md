@@ -2,8 +2,8 @@
 
 How schema changes flow from a local Prisma edit to a production deployment, using Prisma Migrate.
 
-> **Engine note:** The default database is **SQLite** (`DATABASE_ENGINE=sqlite`).
-> Set `DATABASE_ENGINE=postgres` to use PostgreSQL. The schema is split into
+> **Engine note:** The default database is **SQLite** (a `file:`
+> `DATABASE_URL`). Set a `postgresql://` `DATABASE_URL` to use PostgreSQL. The schema is split into
 > `schema.sqlite.prisma` / `schema.postgres.prisma`; migrations are shared.
 > See [Database Engines](../database-engines.md) for the full matrix. The
 > `DATABASE_URL_DIRECT` / pooler guidance later in this guide is

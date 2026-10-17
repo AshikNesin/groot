@@ -12,7 +12,7 @@ locally and in production.
 - **SQLite** (default engine): nothing to install — `better-sqlite3` ships a
   prebuilt native binary.
 - **PostgreSQL** (optional): a reachable instance via `DATABASE_URL`. Opt in
-  with `DATABASE_ENGINE=postgres` — see [Database Engines](./database-engines.md).
+  with a `postgresql://` URL — see [Database Engines](./database-engines.md).
 
 ## Quick setup
 
@@ -37,13 +37,12 @@ Copy `.env.schema` to `.env` and configure the keys below (validated in
 
 #### Core
 
-| Variable          | Description                                                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`        | `development`, `production`, or `test`                                                                                                         |
-| `PORT`            | HTTP port for Express (default `3000`; set automatically by hosts like Coolify/Railway)                                                        |
-| `DATABASE_ENGINE` | `sqlite` (default) or `postgres`. Selects the Prisma driver adapter, KV backend, and job queue. See [Database Engines](./database-engines.md). |
-| `DATABASE_URL`    | SQLite file path (e.g. `file:./data/dev.db`) or a Postgres connection string, depending on `DATABASE_ENGINE`. Used by Prisma, KV, and jobs.    |
-| `DOPPLER_TOKEN`   | (Production) varlock uses this to fetch secrets from Doppler. Optional in dev.                                                                 |
+| Variable        | Description                                                                                                                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`      | `development`, `production`, or `test`                                                                                                                                                                                     |
+| `PORT`          | HTTP port for Express (default `3000`; set automatically by hosts like Coolify/Railway)                                                                                                                                    |
+| `DATABASE_URL`  | SQLite file path (e.g. `file:./data/dev.db`) or a Postgres connection string (`postgresql://...`). Its scheme selects the Prisma driver adapter, KV backend, and job queue. See [Database Engines](./database-engines.md). |
+| `DOPPLER_TOKEN` | (Production) varlock uses this to fetch secrets from Doppler. Optional in dev.                                                                                                                                             |
 
 #### Authentication
 
@@ -130,8 +129,8 @@ In production the server:
 
 ## Database & Prisma
 
-- The engine defaults to **SQLite** (`DATABASE_ENGINE=sqlite`); set
-  `DATABASE_ENGINE=postgres` for PostgreSQL. See
+- The engine defaults to **SQLite** (a `file:` `DATABASE_URL`); set a
+  `postgresql://` URL for PostgreSQL. See
   [Database Engines](./database-engines.md) for the full matrix.
 - The Prisma client is generated automatically via `pnpm install` (`postinstall`
   runs `prisma generate`). The generated client embeds the datasource provider,
@@ -149,7 +148,7 @@ generate`, or any `pnpm dev`/`pnpm test`).
 - Configuration comes from `config.yml` (`jobs:` section) — see
   [Config](./config.md).
 - Workers register when `startWorkers()` runs in `apps/web/src/server/index.ts`.
-- The adapter is chosen by `DATABASE_ENGINE`: pg-boss on Postgres, honker on
+- The adapter is chosen by the `DATABASE_URL` scheme: pg-boss on Postgres, honker on
   SQLite. Application code is engine-agnostic — handlers receive a normalized
   `JobContext`.
 - On Postgres, ensure your role can create the `pgboss` schema (pg-boss
