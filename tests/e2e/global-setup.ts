@@ -10,7 +10,7 @@ const SEED_USER = {
 async function globalSetup() {
   // Reuse the app's Prisma singleton (constructed in
   // packages/core/src/database/client.ts), which already selects the right
-  // adapter for DATABASE_ENGINE. The dev server (started separately by
+  // adapter for the DATABASE_URL scheme. The dev server (started separately by
   // Playwright's webServer) points at the same DATABASE_URL, so the seed user
   // is visible to it.
   const hashedPassword = await bcrypt.hash(SEED_USER.password, 10);

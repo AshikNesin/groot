@@ -211,7 +211,7 @@ log.debug("Processing todo", { todoId });
 
 ## Key-Value Store
 
-Keyv, backed by SQLite or PostgreSQL depending on `DATABASE_ENGINE`:
+Keyv, backed by SQLite or PostgreSQL depending on the `DATABASE_URL` scheme:
 
 ```typescript
 import kv, { createNamespaceKv } from "@groot/core/kv";

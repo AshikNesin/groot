@@ -1,8 +1,8 @@
 # Database engines
 
 groot runs on **either** SQLite (default) or PostgreSQL, selected by the
-`DATABASE_ENGINE` env var. SQLite gives you zero-infra local dev; set
-`DATABASE_ENGINE=postgres` to opt into Postgres.
+`DATABASE_URL` scheme. SQLite gives you zero-infra local dev; set a
+`postgresql://` URL to opt into Postgres.
 
 The job queue runs on both engines: pg-boss on Postgres, honker on SQLite
 (see [Jobs](#jobs-dual-engine-pg-boss-on-postgres-honker-on-sqlite)).
@@ -14,15 +14,12 @@ The job queue runs on both engines: pg-boss on Postgres, honker on SQLite
 pnpm dev
 
 # Opt into Postgres. Provide your own Postgres via DATABASE_URL.
-DATABASE_URL=postgresql://user:pass@host:5432/db DATABASE_ENGINE=postgres pnpm dev
+DATABASE_URL=postgresql://user:pass@host:5432/db pnpm dev
 
 # Tests: same switch. SQLite → ./tmp/test.db, Postgres → isolated *_test DB.
 pnpm test
-DATABASE_ENGINE=postgres pnpm test
-
-# Or use the engine-specific helpers (run both with `pnpm test:all`):
-pnpm test:sqlite
-pnpm test:postgres
+DATABASE_URL=postgresql://user:pass@localhost:5432/myapp_test \
+  TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/myapp_test pnpm test
 ```
 
 CI runs both engines on every PR and push to main via a matrix workflow
@@ -33,7 +30,8 @@ engine must be exercised independently.
 
 ## How the engine is selected
 
-`DATABASE_ENGINE` (default `sqlite`, values: `sqlite` | `postgres`) is read once
+`DATABASE_URL` (a `file:` path or bare path for SQLite, a `postgresql://` URL
+for Postgres) is read once
 in `packages/core/src/database/engine.ts`, which exports `dbEngine`,
 `isPostgres`, `isSqlite`. Every engine-aware module routes through these:
 
@@ -112,8 +110,9 @@ pnpm db:migrate:reset    # prisma migrate reset
 ```
 
 **To create a migration, switch to the engine you want it for first** (set
-`DATABASE_ENGINE`), because `migrate dev` connects to a real DB. Every schema
-change needs a migration in _both_ histories — generate one per engine.
+`DATABASE_URL` to that engine's URL), because `migrate dev` connects to a real
+DB. Every schema change needs a migration in _both_ histories — generate one
+per engine.
 
 ## Raw SQL: use the `$queryRaw` tagged template
 
@@ -230,15 +229,17 @@ leaves them as runtime requires (it has no `.node` loader).
 ## Verifying your setup
 
 ```bash
-pnpm test:sqlite     # ./tmp/test.db
-pnpm test:postgres   # needs DATABASE_URL pointing at a Postgres instance
-pnpm test:all        # both, sequentially
+pnpm test            # ./tmp/test.db (SQLite default)
+# Postgres: point DATABASE_URL at a local instance
+DATABASE_URL=postgresql://user:pass@localhost:5432/myapp_test \
+  TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/myapp_test pnpm test
+pnpm test:all        # server suite plus the client suite
 ```
 
 CI runs both engines on every PR and push to `main` via a matrix workflow.
 The honker-adapter test is SQLite-only (the adapter opens a SQLite file) and is
 skipped on Postgres. To confirm the generated client is type-identical across
-engines, `DATABASE_ENGINE=postgres prisma generate` produces a client with the
+engines, `DATABASE_URL=postgresql://... prisma generate` produces a client with the
 same `runtime.JsonValue` types for `Json`-backed fields like `transports`.
 
 ## Gotchas

@@ -51,7 +51,6 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_ENGINE: ${{ matrix.engine }}
       # Postgres: point at the service container. The test guard requires a
       # localhost host + a _test database name. SQLite: a file under tmp/
       # (validated by the guard). ensure-test-db.ts runs prisma generate +
@@ -125,6 +124,23 @@ jobs:
 
       - name: Lint & format check
         run: pnpm check
+
+      # Migration ownership checks. Each engine boots its real job-queue
+      # package against a scratch database migrated from the engine's
+      # migration history, then fails when the runtime creates objects no
+      # migration owns (or no @@ignore model declares). SQLite compares
+      # normalized table/index definitions against honker's own bootstrap;
+      # Postgres asserts pg-boss stays inside its dedicated schema and every
+      # migrated public table has a model owner.
+      - name: Check migration ownership (sqlite)
+        if: matrix.engine == 'sqlite'
+        run: pnpm check:schema
+
+      - name: Check migration ownership (postgres)
+        if: matrix.engine == 'postgres'
+        run: pnpm check:schema:postgres
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
       # `pnpm test` runs pretest (ensure-test-db.ts) which creates/migrates the
       # test DB for the active engine, then runs vitest.
