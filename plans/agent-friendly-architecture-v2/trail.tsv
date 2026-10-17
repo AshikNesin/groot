@@ -1,2 +1,3 @@
 timestamp	item	decision	evidence	result
 2026-10-17T00:00Z	program	Execution playbook: autopilot-stack per operator; model glm-5.3-fireworks xhigh for all owners/workers; kit policy: minor-release notice, removal next major, compiled consumer gate AF12	operator chat go	recorded
+2026-10-17T13:58Z	program	Tick 1 audit vs autopilot-stack: AF10/AF11 owners live and working (spawned 13:57Z); AF10 on worktree groot-af10 branch af/10-typecheck-graph, unpushed; AF11 still in read phase; no branches pushed, no PRs, no verdicts; AF12-AF15 blocked on parents per graph; no lane stuck, none stood down	shelley.db agent_working=1 both; git branch -r shows no af/* on origin; gh pr list newest=121 merged; git worktree list	no reportable change; no status message posted
