@@ -50,8 +50,7 @@ const failures: Failure[] = [];
 // path filters of the token check. -----------------------------------------
 const uiRoots = uiSourceRoots();
 for (const root of uiRoots) {
-  const dirs = expandRoot(root);
-  if (dirs.length === 0) {
+  if (expandRoot(root).length === 0) {
     failures.push({
       kind: "root-missing",
       detail: `UI source root "${root}" (from .groot/lib/patterns.ts uiSourceRoots) matches no directory on disk. Update the map or restore the directory.`,
