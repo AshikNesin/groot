@@ -23,7 +23,10 @@ const isDev = ENV.NODE_ENV === "development";
  */
 function assertProviderMatchesUrl(provider: string, dbUrl: string): void {
   const urlProvider = dbUrl.trim().startsWith("postgres") ? "postgres" : "sqlite";
-  if (provider !== urlProvider) {
+  // Prisma reports the postgres datasource as "postgresql"; the URL scheme
+  // reads "postgres". Either spelling means the same engine.
+  const clientProvider = provider === "postgresql" ? "postgres" : provider;
+  if (clientProvider !== urlProvider) {
     throw new Error(
       `Prisma client provider mismatch: the generated client targets ${provider} but DATABASE_URL (${dbUrl}) selects ${urlProvider}. ` +
         `Regenerate the client for this engine with DATABASE_URL set to a ${urlProvider} URL, then run 'pnpm prisma generate'.`,
