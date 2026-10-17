@@ -1,0 +1,2 @@
+timestamp	item	decision	evidence	result
+2026-10-17T00:00Z	program	Execution playbook: autopilot-stack per operator; model glm-5.3-fireworks xhigh for all owners/workers; kit policy: minor-release notice, removal next major, compiled consumer gate AF12	operator chat go	recorded
