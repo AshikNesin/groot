@@ -133,8 +133,6 @@ export function isReleaseBotCommit(commit) {
 
 // The checkable state of one branch, pure over its inputs so the unit test
 // can drive fixture diffs without spawning git for the package mapping.
-// The checkable state of one branch, pure over its inputs so the unit test
-// can drive fixture diffs without spawning git for the package mapping.
 // changedEntries pairs each changed path with its package.json pre-image
 // and post-image so manifest edits are filtered by field; changedFiles
 // alone treats every packages/[pkg]/package.json edit as release-relevant.
