@@ -61,7 +61,11 @@ jobs:
       DATABASE_URL_DIRECT: ${{ matrix.engine == 'postgres' && 'postgresql://postgres:postgres@localhost:5432/groot_test' || '' }}
 
     steps:
+      # The changeset gate needs branch history (merge-base, commit authors),
+      # so fetch the full tree rather than the default depth-1 shallow clone.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
 
@@ -100,6 +104,15 @@ jobs:
 
       - name: Kit export guard
         run: pnpm exec tsx scripts/check-kit-exports.ts
+
+      # Release completeness: a change to a managed surface (packages,
+      # apps/web/prisma, .groot) must carry a changeset or a recorded
+      # no-release reason, or the kit ships unversioned drift to child repos.
+      # The script exempts the release bot's own commits by author. The base
+      # is the PR's own base branch, so a stacked PR is judged on its slice,
+      # not the cumulative diff of the stack below it.
+      - name: Changeset gate
+        run: pnpm check:changesets --base origin/${{ github.base_ref || 'main' }}
 
       - name: Lint & format check
         run: pnpm check
