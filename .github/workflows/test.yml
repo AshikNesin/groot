@@ -135,3 +135,58 @@ jobs:
         env:
           DATABASE_URL: ${{ matrix.engine == 'postgres' && 'postgresql://postgres:postgres@localhost:5432/groot_test' || 'file:./tmp/build.db' }}
         run: pnpm build
+
+      # The build writes the real esbuild metafile to tmp/metafile.json; the
+      # closure check asserts every emitted external bare import has a
+      # production owner (root package.json dependencies, a Node builtin, or
+      # an explicit tested exemption).
+      - name: Runtime dependency closure
+        run: pnpm check:closure
+
+      # Boot the pruned production artifact on the SQLite leg. The prune runs
+      # in a copy of the checkout so later steps in this matrix leg keep a
+      # full dev install. stdin is closed because deploys run without one.
+      # A prod-only install skips lifecycle scripts, so pnpm rebuild builds the
+      # native modules (sqlite3 has no prebuilt for new Node ABIs) and runs the
+      # root postinstall (prisma generate). /health is the server's health
+      # endpoint (packages/core/src/server.ts).
+      - name: Pruned production boot (${{ matrix.engine }})
+        if: matrix.engine == 'sqlite'
+        env:
+          JWT_SECRET_KEY: ci-boot-secret-key-0123456789abcdef0123456789
+          ADMIN_AUTH_KEY: ci-admin-key
+          RP_NAME: Groot
+          RP_ID: localhost
+          ORIGIN: http://localhost:3999
+        run: |
+          set -euo pipefail
+          rm -rf ../pruned-boot && mkdir -p ../pruned-boot
+          # tracked files plus the built artifact; no local/ or tmp/ state
+          tar cf - $(git ls-files) dist | tar xf - -C ../pruned-boot
+          cd ../pruned-boot
+          pnpm install --frozen-lockfile --prod --ignore-scripts
+          pnpm rebuild
+          DATABASE_URL=file:./tmp/boot.db PORT=3999 NODE_ENV=production \
+            node dist/bundle.js > boot.log 2>&1 < /dev/null &
+          server_pid=$!
+          for i in $(seq 1 60); do
+            if curl -fsS -m 5 http://localhost:3999/health; then
+              echo "health endpoint answered"
+              kill -TERM "$server_pid"
+              for j in $(seq 1 15); do
+                kill -0 "$server_pid" 2>/dev/null || exit 0
+                sleep 1
+              done
+              echo "server still up after 15s of TERM"
+              exit 1
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "server exited before answering /health"
+              cat boot.log
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "server did not answer /health within 60s"
+          cat boot.log
+          exit 1
