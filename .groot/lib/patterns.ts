@@ -45,6 +45,81 @@ export const IMMUTABLE_EXCLUSIONS: readonly string[] = [
 ] as const;
 
 // ============================================================
+// TEST AREA OWNERSHIP - Tests sync when the source they own syncs
+// ============================================================
+
+/**
+ * Test areas -> synced source each area exercises. A test under `tests/`
+ * syncs when it is owned by a synced source tree; it stays project-local when
+ * it exercises child-owned code. This replaces directory-name pattern lists,
+ * which drifted (old `tests/server/core/**`/`shared/**` areas no longer exist
+ * while real areas fell through to drift, so kit bug fixes synced without
+ * their regression tests).
+ *
+ * Ownership is declared, not inferred from imports: the source a suite
+ * exercises is a maintenance fact about the suite, and inference breaks where
+ * a suite reads child-owned files on purpose (the schema-parity suite reads
+ * child-owned `apps/web/prisma/schema.*.prisma` while guarding synced engine
+ * parity).
+ */
+export const TEST_AREA_OWNERSHIP: Readonly<Record<string, readonly string[]>> = {
+  // Suites exercising packages/** source.
+  "tests/server/ai": ["packages/ai/src/**"],
+  "tests/server/server": ["packages/core/src/**", "packages/jobs/src/server/**"],
+  "tests/server/api": ["packages/jobs/src/server/**"],
+  "tests/server/prisma": ["packages/core/src/database/**"],
+  "tests/server/groot": [".groot/**"],
+
+  // Shared client-side suites exercise @groot/ui + @groot/jobs browser code.
+  "tests/client/components/ui": ["packages/ui/src/**"],
+  "tests/client/components/jobs": ["packages/jobs/src/client/**"],
+
+  // Shared setup for the client suite lives with the shell's client entry.
+  "tests/client": ["packages/shell/src/**"],
+};
+
+/**
+ * Source roots each owned test area relies on. Derived once so scripts that
+ * need "what source does a synced test cover" (e.g. the checks-coverage
+ * script) never re-encode the list by hand.
+ */
+export function ownedSourceRootsForTests(): string[] {
+  return [...new Set(Object.values(TEST_AREA_OWNERSHIP).flat())].sort();
+}
+
+/** Test path is kit-owned when its deepest declared area contains it. */
+function ownedTestPath(filePath: string): boolean {
+  let bestArea = "";
+  for (const area of Object.keys(TEST_AREA_OWNERSHIP)) {
+    if (filePath === area || filePath.startsWith(`${area}/`)) {
+      if (area.length > bestArea.length) bestArea = area;
+    }
+  }
+  return bestArea !== "";
+}
+
+/**
+ * UI source roots: every directory that ships client-side UI. One list for
+ * the design-token check, the checks-coverage script, and the workflow path
+ * filters, replacing the hand-synced copies (audit: check-design-tokens.ts
+ * SRC_DIRS vs the check-design-tokens.yml paths could drift separately).
+ *
+ * Both sides are globs, so a new UI root is created, never listed: a new
+ * package UI root is `packages/<name>/src`, a new app UI tree is any
+ * `apps/<name>/src/client`. scripts/check-checks-coverage.ts maps these
+ * globs onto concrete directories and fails when the workflow path filters
+ * do not carry the same globs.
+ */
+const PACKAGE_UI_ROOT_GLOBS = ["packages/*/src", "packages/jobs/src/client"];
+
+/** Glob covering every app's client UI directory. */
+const APP_UI_ROOT_GLOBS = ["apps/*/src/client"];
+
+export function uiSourceRoots(): string[] {
+  return [...PACKAGE_UI_ROOT_GLOBS, ...APP_UI_ROOT_GLOBS];
+}
+
+// ============================================================
 // SYNC PATTERNS - Files that should be synced (and upstreamed)
 // ============================================================
 
@@ -57,15 +132,9 @@ export const SYNC_PATTERNS: readonly string[] = [
   "apps/*/package.json",
   "apps/*/tsconfig.json",
 
-  // Tests mirroring synced source (core/shared/ui infra + shared test setup).
+  // Tests mirroring synced source (ownership-declared, see TEST_AREA_OWNERSHIP).
   // App-specific and e2e tests stay project-local.
-  "tests/server/ai/**",
-  "tests/server/core/**",
-  "tests/server/shared/**",
-  "tests/server/groot/**",
   "tests/server/setup.ts",
-  "tests/client/setup.ts",
-  "tests/client/components/ui/**",
 
   // Infrastructure
   "*.config.*",
@@ -191,8 +260,12 @@ export function categorizeFile(
     return { action: "sync" };
   }
 
-  // 4. Sync patterns
+  // 4. Sync patterns, then owned test areas (tests for synced source;
+  //    longest-prefix area wins so nested areas cannot be shadowed).
   if (micromatch.isMatch(filePath, SYNC_PATTERNS as string[])) {
+    return { action: "sync" };
+  }
+  if (filePath.startsWith("tests/") && ownedTestPath(filePath)) {
     return { action: "sync" };
   }
 

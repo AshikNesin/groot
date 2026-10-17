@@ -27,16 +27,35 @@
  * Exit:   0 = clean, 1 = violations found.
  */
 import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { uiSourceRoots } from "../.groot/lib/patterns";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
-/** Every directory that ships client-side UI. Keep in sync with the CI path filters. */
-const SRC_DIRS = [
-  `${ROOT}packages/ui/src`,
-  `${ROOT}packages/shell/src`,
-  `${ROOT}packages/jobs/src/client`,
-  `${ROOT}apps/web/src/client`,
-];
+/**
+ * Directories that ship client-side UI, derived from the one ownership map in
+ * .groot/lib/patterns.ts (packages named there + every app's client tree).
+ * scripts/check-checks-coverage.ts fails when the workflow path filters and
+ * this list disagree, so a new UI root cannot be added to one copy only.
+ */
+const SRC_DIRS = [...new Set(uiSourceRoots().flatMap((root) => expandRoot(root)))].sort();
+
+/** Expand a root pattern (may contain one `*` segment) to existing dirs. */
+function expandRoot(root: string): string[] {
+  if (!root.includes("*")) return [`${ROOT}${root}`];
+  const parts = root.split("/");
+  const starAt = parts.indexOf("*");
+  const base = `${ROOT}${parts.slice(0, starAt).join("/")}`;
+  if (!existsSync(base)) return [];
+  return readdirSync(base)
+    .filter((entry) => statSync(join(base, entry)).isDirectory())
+    .map(
+      (entry) =>
+        `${ROOT}${[...parts.slice(0, starAt), entry, ...parts.slice(starAt + 1)].join("/")}`,
+    )
+    .filter((dir) => existsSync(dir));
+}
 
 const PALETTE =
   "(gray|slate|zinc|neutral|stone|green|red|blue|yellow|orange|purple|pink|indigo|emerald|amber|rose|teal|cyan|sky|lime)";

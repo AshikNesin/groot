@@ -15,19 +15,24 @@ on:
   push:
     branches: [main]
     paths:
-      - "apps/web/src/client/**"
-      - "packages/ui/src/**"
-      - "packages/shell/src/**"
+      # Must mirror uiSourceRoots() in .groot/lib/patterns.ts — scripts/check-checks-coverage.ts
+      # fails CI when a root here is missing or references a directory that
+      # no longer exists, so this list cannot silently drift from the scanner.
+      - "apps/*/src/client/**"
+      - "packages/*/src/**"
       - "packages/jobs/src/client/**"
       - "scripts/check-design-tokens.ts"
+      - ".groot/lib/patterns.ts"
+      - "scripts/check-checks-coverage.ts"
       - ".github/workflows/check-design-tokens.yml"
   pull_request:
     paths:
-      - "apps/web/src/client/**"
-      - "packages/ui/src/**"
-      - "packages/shell/src/**"
+      - "apps/*/src/client/**"
+      - "packages/*/src/**"
       - "packages/jobs/src/client/**"
       - "scripts/check-design-tokens.ts"
+      - ".groot/lib/patterns.ts"
+      - "scripts/check-checks-coverage.ts"
       - ".github/workflows/check-design-tokens.yml"
 
 permissions:

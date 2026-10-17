@@ -114,6 +114,15 @@ jobs:
       - name: Changeset gate
         run: pnpm check:changesets --base origin/${{ github.base_ref || 'main' }}
 
+      # Checks-coverage: the checks that guard UI source and synced tests all
+      # scan the directories they claim, and the token workflow's path filters
+      # reference directories that exist. Runs here (not in the token
+      # workflow) because that workflow is path-filtered and would not run at
+      # all for a change that deletes or renames a filtered directory — which
+      # is exactly this check's subject.
+      - name: Checks coverage
+        run: pnpm check:coverage
+
       - name: Lint & format check
         run: pnpm check
 
