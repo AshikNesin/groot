@@ -164,7 +164,7 @@ Before deploying:
 
 - [ ] Run `pnpm groot:setup` to configure your app
 - [ ] Set `DOPPLER_TOKEN` (or configure secrets on your hosting platform)
-- [ ] Set `DATABASE_ENGINE` (`sqlite`/`postgres`) and `DATABASE_URL` to your production database
+- [ ] Set `DATABASE_URL` to your production database (a `file:` path for SQLite, a `postgresql://` URL for Postgres)
 - [ ] Set `JWT_SECRET_KEY` and `ADMIN_AUTH_KEY` (strong random values)
 - [ ] Configure passkey settings in `config.yml` (`passkey.rpId`, `passkey.rpName`, `passkey.origin`)
 - [ ] Set `SENTRY_DSN` for error tracking (optional)

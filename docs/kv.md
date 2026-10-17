@@ -2,7 +2,7 @@
 
 Simple key-value storage for caching, sessions, and other temporary data, backed by [Keyv](https://github.com/jaredwray/keyv).
 
-The backend is selected by `DATABASE_ENGINE` to match the Prisma adapter:
+The backend is selected by the `DATABASE_URL` scheme to match the Prisma adapter:
 
 | Engine           | Adapter                                                                           |
 | ---------------- | --------------------------------------------------------------------------------- |

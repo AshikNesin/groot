@@ -27,8 +27,8 @@
  * SQLite there is no pooler, so the migrate engine reads DATABASE_URL
  * directly. Run via `pnpm db:baseline` so varlock loads the env.
  *
- * The active schema + migrations directory are selected by DATABASE_ENGINE
- * (sqlite by default, postgres to opt in), mirroring prisma.config.ts.
+ * The active schema + migrations directory are selected by the DATABASE_URL
+ * scheme (sqlite by default, postgres to opt in), mirroring prisma.config.ts.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -36,8 +36,8 @@ const { spawnSync } = require("node:child_process");
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const OUT_SQL = path.join(process.cwd(), "tmp", "db-baseline-sync.sql");
-const ENGINE = (process.env.DATABASE_ENGINE || "sqlite").toLowerCase();
-const isPostgres = ENGINE === "postgres" || ENGINE === "postgresql" || ENGINE === "pg";
+const URL_ = (process.env.DATABASE_URL || "").trim();
+const isPostgres = URL_.startsWith("postgres");
 const SCHEMA_PATH = path.join(
   process.cwd(),
   `apps/web/prisma/schema.${isPostgres ? "postgres" : "sqlite"}.prisma`,

@@ -7,7 +7,7 @@ import { resolve } from "node:path";
  * schema.postgres.prisma) must define identical models, fields, types, and
  * relations — only the `datasource.provider` may differ. This keeps the
  * generated PrismaClient type-identical across engines so app code never
- * branches on DATABASE_ENGINE. This test guards against accidental drift.
+ * branches on the engine. This test guards against accidental drift.
  */
 
 const SCHEMAS_DIR = resolve(process.cwd(), "apps/web/prisma");

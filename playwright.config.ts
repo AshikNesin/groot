@@ -25,7 +25,7 @@ export default defineConfig({
     // Start the dev server directly via tsx (bypassing the `pnpm dev` portless
     // wrapper, which conflicts with Playwright's port-availability check).
     // Migrations + seed run first so the demo user exists. The command inherits
-    // DATABASE_ENGINE/DATABASE_URL from the environment, so e2e runs on the same
+    // DATABASE_URL from the environment, so e2e runs on the same
     // engine as the rest of the suite (SQLite by default).
     command:
       "pnpm exec varlock run -- prisma migrate deploy && " +
