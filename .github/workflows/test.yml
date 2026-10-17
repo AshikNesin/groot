@@ -93,6 +93,14 @@ jobs:
       - name: Typecheck coverage
         run: pnpm exec tsx scripts/check-typecheck-coverage.ts
 
+      # The kit consumer fixture compiles the shipped @groot/* surface as a
+      # child project would import it, so a removed export fails CI.
+      - name: Typecheck kit consumers
+        run: pnpm typecheck:kit
+
+      - name: Kit export guard
+        run: pnpm exec tsx scripts/check-kit-exports.ts
+
       - name: Lint & format check
         run: pnpm check
 
