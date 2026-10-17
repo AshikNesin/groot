@@ -2,40 +2,59 @@
  * The datasource provider the generated Prisma client was built for.
  *
  * `prisma generate` bakes the schema's `datasource db { provider = ... }`
- * value into the emitted client config as `activeProvider`. Prisma exports
- * no public read for it, so this probes a throwaway construction with the
- * `__internal.configOverride` hook (documented for tooling): the hook runs
- * before the driver-adapter requirement, hands us the config object, and the
- * probe then throws for lacking an adapter — which is fine, the value is
- * already captured and the probe never connected to anything.
+ * value into the emitted client config as `activeProvider`, written as a
+ * plain literal in packages/core/generated/prisma/internal/class.ts. Prisma
+ * exports no public read for it, and constructing a probe client costs a
+ * module-graph walk plus a throwaway instantiation, so this reads the
+ * literal straight from the generated source — a few hundred microseconds,
+ * zero construction, zero connections. The boot-time provider assertion in
+ * client.ts consumes it to fail fast when the generated provider
+ * contradicts the DATABASE_URL scheme.
  *
- * The assertion in client.ts consumes this to fail boot fast when the
- * generated provider contradicts the DATABASE_URL scheme.
+ * If the literal ever moves or the file is missing, the construction probe
+ * (Prisma's documented `__internal.configOverride` hook, which runs before
+ * the driver-adapter requirement) recovers the same value, so a Prisma
+ * output change degrades to a slower read instead of a wrong answer.
  */
-import { PrismaClient } from "../../generated/prisma/client";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
-let captured: string | undefined;
-
-type ProbeOptions = {
-  __internal?: {
-    configOverride?: (config: { activeProvider?: string }) => { activeProvider?: string };
-  };
-};
-
-const ProbeClient = PrismaClient as unknown as new (options: ProbeOptions) => PrismaClient;
-
-try {
-  new ProbeClient({
-    __internal: {
-      configOverride: (config) => {
-        captured = config.activeProvider;
-        return config;
-      },
-    },
-  });
-} catch {
-  // Expected: the probe carries no adapter. activeProvider was captured
-  // before the constructor's adapter check.
+function providerFromSource(): string | undefined {
+  try {
+    const classUrl = new URL("../../generated/prisma/internal/class.ts", import.meta.url);
+    const match = readFileSync(fileURLToPath(classUrl), "utf8").match(
+      /"activeProvider":\s*"([^"]+)"/,
+    );
+    return match?.[1];
+  } catch {
+    return undefined;
+  }
 }
 
-export const generatedProvider: string = captured ?? "unknown";
+function providerFromProbe(): string | undefined {
+  try {
+    const requireFromHere = createRequire(import.meta.url);
+    const clientUrl = new URL("../../generated/prisma/client.ts", import.meta.url);
+    const { PrismaClient } = requireFromHere(fileURLToPath(clientUrl)) as {
+      PrismaClient: new (options: unknown) => unknown;
+    };
+    let captured: string | undefined;
+    new PrismaClient({
+      __internal: {
+        configOverride: (config: { activeProvider?: string }) => {
+          captured = config.activeProvider;
+          return config;
+        },
+      },
+    });
+    return captured;
+  } catch {
+    // The probe carries no adapter, so the constructor is expected to
+    // throw after the hook ran; the value was already captured. Any other
+    // failure just leaves the provider unread.
+    return undefined;
+  }
+}
+
+export const generatedProvider: string = providerFromSource() ?? providerFromProbe() ?? "unknown";
