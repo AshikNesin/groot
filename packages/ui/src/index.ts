@@ -52,4 +52,5 @@ export { StatTile } from "./stat-tile";
 export * from "./tabs";
 export * from "./textarea";
 export { Toaster } from "./sonner";
+export * from "./tooltip";
 export { GrootUIProvider } from "./provider";
