@@ -55,6 +55,7 @@
     "groot:resolve": "tsx .groot/resolve.ts",
     "groot:upstream": "tsx .groot/upstream.ts",
     "changeset": "changeset",
+    "check:changesets": "node scripts/check-changesets.mjs",
     "changeset:version": "changeset version",
     "changeset:status": "changeset status",
     "doctor": "npx react-doctor@latest"

@@ -25,6 +25,11 @@ push`. Use `pnpm db:migrate:create` → `pnpm prisma migrate dev`, and edit
   Import the singleton from `@groot/core/database`.
 - **Switching `DATABASE_ENGINE` requires regenerating the client** (`pnpm prisma
 generate`) — the generated client embeds the datasource provider.
+- **A change to a managed surface needs a changeset.** Edits under
+  `packages/*/src`, `apps/web/prisma`, or `.groot/` must carry a changeset
+  naming the affected package (`pnpm changeset`) or a reviewed no-release
+  reason under `.changeset/no-release/` for docs-only or internal changes;
+  `pnpm check:changesets` and CI enforce this, exempting the release bot.
 
 ## Everyday commands
 
