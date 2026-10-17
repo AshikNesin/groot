@@ -250,8 +250,8 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
         // blob). When the file is present locally, every branch of the decision
         // table is a no-op, so skip the reads/merge entirely. When it's MISSING
         // locally we fall through to the reconcile path instead of classifying
-        // here, so the phantom-vs-real-deletion check lives in one place
-        // (the kept-local-deletion case below) instead of being duplicated.
+        // here, so the deletion checks (kept-local-deletion and the
+        // first-adoption guard) live in one place instead of being duplicated.
         if (theirsEntry && baseEntry && theirsEntry.sha === baseEntry.sha) {
           const exists = await readFile(localPath)
             .then(() => true)
@@ -270,9 +270,27 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
           case "identical":
           case "ignore":
             break;
-          case "auto-apply":
-            result.autoApply.push({ file: path, content: outcome.content, executable });
+          case "auto-apply": {
+            // First-adoption guard. Reconcile calls a file "new upstream" when
+            // it has no base entry, but a missing base means "not synced at the
+            // last sync", not "never existed here": the baseline is a snapshot
+            // of groot's tree filtered by whichever classifier ran last, so a
+            // path the kit only just grew to own has no base while the child
+            // may have tracked it all along. When this repo's own history shows
+            // the path was tracked and it is gone now, that is a deliberate
+            // local deletion, not an adoption — honor it instead of
+            // resurrecting a file the child chose to drop. Tracked-and-present
+            // files never reach this branch (reconcile already returned
+            // identical or merged above); this catches ours-missing only.
+            const resurrectingDeletion =
+              ours === null && baseEntry === null && (await wasEverTracked(projectRoot, path));
+            if (resurrectingDeletion) {
+              result.keptLocalDeletions.push(path);
+            } else {
+              result.autoApply.push({ file: path, content: outcome.content, executable });
+            }
             break;
+          }
           case "auto-merged":
             result.autoMerged.push({ file: path, content: outcome.content, executable });
             break;

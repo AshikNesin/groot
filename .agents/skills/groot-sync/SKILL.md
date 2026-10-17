@@ -107,33 +107,57 @@ Groot uses [changesets](https://github.com/changesets/changesets) for automated 
 2. **On merge to main**: GitHub Action creates a "Version Packages" PR
 3. **On version PR merge**: Git tag + GitHub Release created automatically
 
-## Sync Rules (Encoded in sync.ts)
+## Sync Rules (Encoded in .groot/lib/patterns.ts)
 
 ### Always Sync (Reusable Core)
 
-| Category            | Paths                                                                                                 |
-| ------------------- | ----------------------------------------------------------------------------------------------------- |
-| UI Components       | `client/src/ui/**` (design system primitives)                                                         |
-| Client Core         | `client/src/core/**` (layouts, api client, stores, hooks, lib, types, services)                       |
-| Client Styles       | `client/src/index.css`                                                                                |
-| Server Core         | `server/src/core/**` (drop-in infra: errors, middlewares, utils, logger, job, kv, storage, ai, types) |
-| Server Shared       | `server/src/shared/**` (reusable features: auth, passkey, storage, ai, jobs, settings, notification)  |
-| Server Test Helpers | `server/src/test-helpers.ts`                                                                          |
-| Tests (mirrors)     | `tests/server/{core,shared}/**`, `tests/{server,client}/setup.ts`, `tests/client/components/ui/**`    |
-| Infrastructure      | `*.config.*`, `tsconfig.json`, `.github/workflows/**`, `scripts/**`                                   |
-| Agent Skills        | `.agents/skills/**` (groot-sync, node, grill-me, improve-codebase-architecture)                       |
-| Documentation       | `docs/**`                                                                                             |
-| Env Template        | `.env.schema`                                                                                         |
+| Category           | Paths                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| Workspace Packages | `packages/**` (ui, shell, core, jobs, ai — the whole kit ships to children)               |
+| App Config Files   | `apps/*/package.json`, `apps/*/tsconfig.json`                                             |
+| Tests (mirrors)    | Ownership-declared, see the table below — a test syncs when the source it exercises syncs |
+| Test Setup         | `tests/server/setup.ts`                                                                   |
+| Infrastructure     | `*.config.*`, `tsconfig.json`, `.github/workflows/**`, `scripts/**`                       |
+| Sync Tooling       | `.groot/**` (code only — state files are immutable, see below)                            |
+| Agent Skills       | `.agents/skills/**`                                                                       |
+| Documentation      | `docs/**`                                                                                 |
+| Deployment Config  | `railpack.json`, `config.example.yml`                                                     |
+| Env Template       | `.env.schema`                                                                             |
+
+### Test Ownership (TEST_AREA_OWNERSHIP in .groot/lib/patterns.ts)
+
+Tests are not listed by directory-name patterns. Each declared area owns the
+synced source it exercises, and a test under `tests/` syncs when its deepest
+declaring area contains it (longest prefix wins). Ownership is a declared
+maintenance fact, not inferred from imports — a suite may read child-owned
+files on purpose (the schema-parity suite guards synced engine parity while
+reading the child's own schemas).
+
+| Test area                      | Owns (synced source)                                  |
+| ------------------------------ | ----------------------------------------------------- |
+| `tests/server/ai`              | `packages/ai/src/**`                                  |
+| `tests/server/server`          | `packages/core/src/**`, `packages/jobs/src/server/**` |
+| `tests/server/api`             | `packages/jobs/src/server/**`                         |
+| `tests/server/prisma`          | `packages/core/src/database/**`                       |
+| `tests/server/groot`           | `.groot/**`                                           |
+| `tests/client/components/ui`   | `packages/ui/src/**`                                  |
+| `tests/client/components/jobs` | `packages/jobs/src/client/**`                         |
+| `tests/client`                 | `packages/shell/src/**`                               |
+
+Adding a suite for synced source means adding (or extending) its area in
+`TEST_AREA_OWNERSHIP`; an undeclared `tests/` path classifies as drift, which
+is the signal to declare it. `pnpm check:coverage` fails when a declared area
+is missing on disk or holds no test files.
 
 ### Never Sync (App-Specific)
 
 | Category            | Paths                                                           |
 | ------------------- | --------------------------------------------------------------- |
-| App Features        | `server/src/app/**` (project-specific: todo, etc.)              |
-| Route Registration  | `server/src/routes.ts`                                          |
-| App Entry           | `server/src/index.ts`                                           |
-| Client App Layer    | `client/src/app/**` (project features)                          |
+| App Source          | `apps/web/src/**` (project business code, both sides)           |
+| App Prisma          | `apps/web/prisma/**` (schema + migrations are immutable, below) |
+| App Entry           | `apps/web/index.html` (downstream branding)                     |
 | Project-Local Tests | `tests/server/app/**`, `tests/server/routes/**`, `tests/e2e/**` |
+| App Config          | `config.yml` (`config.example.yml` syncs instead)               |
 | Project Docs        | `README.md`                                                     |
 | Lockfile            | `pnpm-lock.yaml`                                                |
 
@@ -141,11 +165,12 @@ Groot uses [changesets](https://github.com/changesets/changesets) for automated 
 
 These files are NEVER synced, even if removed from config:
 
-- `.env`, `.env.local`, `.env.development`, `.env.production`
-- `prisma/schema.prisma`, `prisma/migrations/**`
-- `node_modules/**`, `dist/**`
+- `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.*.local`
+- `apps/web/prisma/schema.prisma`, `apps/web/prisma/migrations/**`
+- `node_modules/**`, `dist/**`, `.git/**`
 - `*.pem`, `*.key`, `secrets/**`
-- `.groot/boilerplate-sync.json`, `.groot/sync-report.json`, `.groot/needs-review/**`
+- `packages/core/generated/**` (regenerated per project)
+- `.groot/boilerplate-sync.json`, `.groot/sync-report.json`, `.groot/needs-review/**`, `.groot/feature-request.md`, `.groot/repo-drift.md`
 
 ## Categorization (per changed file)
 
@@ -222,7 +247,7 @@ To add project-specific exclusions, add patterns to `additional_exclusions` in t
 
 ```json
 {
-  "additional_exclusions": ["server/src/special-service/**", "client/src/custom-component/**"]
+  "additional_exclusions": ["packages/ui/src/button.tsx", "packages/core/src/logger/**"]
 }
 ```
 

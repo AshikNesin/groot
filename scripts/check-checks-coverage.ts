@@ -10,6 +10,12 @@
  *  2. A directory referenced by a workflow `paths` filter stops existing
  *     (renamed or deleted), so the job stops being scheduled for the very
  *     changes it guards, and nobody notices because nothing turns red.
+ *     This covers the `dir/**` filter entries. Plain file-path entries
+ *     (the checker scripts themselves) are guarded separately, in 3.
+ *  3. A declared ownership area (or a checker script referenced by a
+ *     workflow filter) stops existing. A renamed test area silently
+ *     unschedules every suite under it — those tests fall to drift in sync
+ *     — and a deleted checker script leaves filters that never match.
  *
  * The source roots come from one ownership map (`.groot/lib/patterns.ts`):
  * the UI roots the token checker scans, and the source roots the synced test
@@ -22,7 +28,11 @@
  */
 import { readdirSync, existsSync, statSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { uiSourceRoots, ownedSourceRootsForTests } from "../.groot/lib/patterns";
+import {
+  uiSourceRoots,
+  ownedSourceRootsForTests,
+  TEST_AREA_OWNERSHIP,
+} from "../.groot/lib/patterns";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
@@ -40,7 +50,13 @@ function expandRoot(root: string): string[] {
 }
 
 interface Failure {
-  kind: "stale-filter-dir" | "filter-misses-root" | "root-missing";
+  kind:
+    | "stale-filter-dir"
+    | "filter-misses-root"
+    | "root-missing"
+    | "area-missing"
+    | "area-empty"
+    | "checker-script-missing";
   detail: string;
 }
 
@@ -117,6 +133,54 @@ for (const root of ownedSourceRootsForTests()) {
   }
 }
 
+// --- 3. Every declared ownership area exists on disk and holds at least one
+// test. A renamed test area (git mv tests/server/server tests/server/core)
+// otherwise stays invisible to section 1: the workflow filters do not list
+// test areas, so every suite under the renamed dir silently falls to drift in
+// sync while nothing turns red. Counting a test file (not "any file") keeps
+// an area from being kept alive by its setup files alone.
+function countTestFiles(dir: string): number {
+  let count = 0;
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      count += countTestFiles(join(dir, entry.name));
+    } else if (/\.(test|spec)\.[cm]?[jt]sx?$/.test(entry.name)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+for (const area of Object.keys(TEST_AREA_OWNERSHIP)) {
+  if (!existsSync(join(ROOT, area))) {
+    failures.push({
+      kind: "area-missing",
+      detail: `Declared test area "${area}" does not exist on disk. Rename or remove it in .groot/lib/patterns.ts TEST_AREA_OWNERSHIP — until then every suite under it classifies as drift in sync.`,
+    });
+    continue;
+  }
+  const tests = countTestFiles(area);
+  if (tests === 0) {
+    failures.push({
+      kind: "area-empty",
+      detail: `Declared test area "${area}" holds no test files. An area with no tests cannot own synced source; remove it from TEST_AREA_OWNERSHIP or add its suite.`,
+    });
+  }
+}
+
+// --- 4. Plain file-path filter entries (the checker scripts and map the
+// workflows name by file) must exist. Unlike dir/** entries these are not
+// caught by the stale-directory check, yet deleting one leaves a filter that
+// never matches and a guard that stops being scheduled.
+for (const entry of workflowPaths.filter((p) => !p.includes("*"))) {
+  if (!existsSync(join(ROOT, entry))) {
+    failures.push({
+      kind: "checker-script-missing",
+      detail: `Workflow path filter "${entry}" points at a file that does not exist. The guard that runs for changes to this file is no longer scheduled; fix the filter or restore the file.`,
+    });
+  }
+}
+
 // --- Report. --------------------------------------------------------------
 if (failures.length > 0) {
   console.error(
@@ -130,6 +194,7 @@ if (failures.length > 0) {
 
 console.log(
   `✓ Checks covered: ${uiRoots.length} UI roots scanned by the token check, ` +
-    `${workflowPaths.length} workflow path entries, all referencing existing directories.`,
+    `${Object.keys(TEST_AREA_OWNERSHIP).length} declared test areas, ` +
+    `${workflowPaths.length} workflow path entries, all referencing existing paths.`,
 );
 process.exit(0);

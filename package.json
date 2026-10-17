@@ -27,7 +27,6 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web",
     "typecheck:client": "tsc --noEmit -p apps/web",
     "typecheck:kit": "tsc --noEmit -p tests/kit-consumers",
-
     "check:coverage": "tsx scripts/check-checks-coverage.ts",
     "pretest": "NODE_ENV=test tsx scripts/ensure-test-db.ts",
     "test": "NODE_ENV=test varlock run -- vp test run --config vitest.config.server.ts",
