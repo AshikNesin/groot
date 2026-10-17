@@ -1,4 +1,4 @@
-// PostgreSQL schema. Selected when DATABASE_ENGINE=postgres.
+// PostgreSQL schema. Selected when DATABASE_URL is a postgresql:// URL.
 // The model definitions are identical to schema.sqlite.prisma; only the
 // datasource provider differs (plus native @db.* type hints). Keep the two
 // files in sync — a parity test (tests/server/prisma/schema-parity.test.ts)

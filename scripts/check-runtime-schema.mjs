@@ -12,14 +12,20 @@
  *     `@@map` + `@@ignore` has no recorded owner (`PRISMA_MODEL_MISSING`).
  *
  * Beyond the P4 prototype, tables and indexes are compared by normalized
- * definition (column name/type/nullability/default, primary key, and the
- * index column list, order, uniqueness, and partial-index predicate), not
- * only by name, so a migration that ships a near-miss shape of a runtime
- * table still fails. Reports MIGRATION_SCHEMA_MISMATCH in that case. The
- * runtime side of that comparison comes from a second scratch DB honker
- * bootstraps on its own, because CREATE TABLE IF NOT EXISTS leaves an
- * already-migrated table untouched and would otherwise just mirror the
- * migration's own drift back as a pass.
+ * definition (column name/type/default, primary key, and the index column
+ * list, order, uniqueness, and partial-index predicate; nullability is not
+ * compared — see tableShape for why), not only by name, so a migration that
+ * ships a near-miss shape of a runtime table still fails. Reports
+ * MIGRATION_SCHEMA_MISMATCH in that case. The runtime side of that comparison
+ * comes from a second scratch DB honker bootstraps on its own, because
+ * CREATE TABLE IF NOT EXISTS leaves an already-migrated table untouched and
+ * would otherwise just mirror the migration's own drift back as a pass.
+ *
+ * Postgres asymmetry: the companion check-runtime-schema-postgres.mjs is
+ * containment-shaped by design (pg-boss vendors its own schema), so it does
+ * NOT catch the column-level drifts this sqlite check catches (a renamed
+ * column, a changed type, a flipped uniqueness inside the pgboss schema pass
+ * it silently). See that script's header for the full scope line.
  *
  * Scratch files live in a mkdtemp directory; nothing here touches a real
  * application database.

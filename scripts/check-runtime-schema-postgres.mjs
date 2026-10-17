@@ -7,6 +7,15 @@
  * dedicated `pgboss` schema rather than the `public` schema Prisma migrates.
  * The ownership invariants that follow are containment-shaped:
  *
+ * SCOPE vs the sqlite check: this is deliberately narrower. The sqlite twin
+ * fails on column-level drift inside honker's tables (renamed column,
+ * changed type, flipped default, swapped index order); this check cannot see
+ * such drift inside the pgboss schema, because pg-boss migrates its own
+ * tables and no canonical independent shape exists to diff against. What it
+ * does catch: any pgboss object appearing in `public`, any migrated public
+ * table vanishing, and any migrated table with no @@map model owner. Do not
+ * assume parity with the sqlite leg when reasoning about a Postgres change.
+ *
  *  1. Apply every migration in apps/web/prisma/migrations-postgres to a
  *     scratch database, then boot the real pg-boss package against it and
  *     exercise it (create a queue, send a job). pg-boss must not create,

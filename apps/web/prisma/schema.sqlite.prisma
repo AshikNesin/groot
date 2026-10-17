@@ -1,4 +1,4 @@
-// SQLite schema. Selected when DATABASE_ENGINE=sqlite (default).
+// SQLite schema. Selected when DATABASE_URL is a file: path or bare path (default).
 // The model definitions are identical to schema.postgres.prisma; only the
 // datasource provider differs. Keep the two files in sync — a parity test
 // (tests/server/prisma/schema-parity.test.ts) asserts the models match.
@@ -65,7 +65,7 @@ model Keyv {
 }
 
 // Job execution logs for real-time monitoring.
-// NOTE: pg-boss (the job queue) is Postgres-only. When DATABASE_ENGINE=sqlite
+// NOTE: pg-boss (the job queue) is Postgres-only. On a SQLite DATABASE_URL
 // the job queue is disabled, so JobLog rows are never written; the table is
 // kept in the schema so the generated client compiles and existing code that
 // references `prisma.jobLog` stays valid on both engines.
