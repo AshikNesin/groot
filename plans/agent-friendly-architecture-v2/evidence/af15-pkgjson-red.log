@@ -1,0 +1,18 @@
+AF15 red-first for the packages/*/package.json prefix (root countersign round 2):
+Scratch branch off the pre-fix head, exports-map edit only:
+  python: packages/core/package.json exports += "./feature-flags" subpath entry
+  BEFORE fix (watched set = src/prisma/.groot only): gate exit 0  <-- the hole
+  AFTER  fix (watched set includes packages/*/package.json, field filter):
+         "changesets: missing changeset for @groot/core ... packages/core/package.json" exit 1
+  + matching changeset: exit 0 "@groot/core covered"
+Version-only bump (human-authored, no changeset): exit 0 "nothing to cover" (field filter)
+Version-only bump (bot-authored): exit 0 "nothing to cover"
+Bot-authored source edit: exit 0 "skipping release-bot commits"
+Cumulative chain slice vs origin/main at 20dbdec: exit 0
+  "changesets: @groot/jobs, @groot/shell, @groot/ui covered"
+AF-branch self-check with new gate vs origin/main:
+  af/10 bd2a82a: red (its own old metadata; correction lands in AF15)
+  af/11 4229e0b: green "groot covered"
+  af/12 5f23b84: red (@groot/shell from inherited af10 slice)
+  af/13 fbd3d74: red (inherits af10 slice; its own owner fixing)
+  af/14 198871b: green "groot covered"
