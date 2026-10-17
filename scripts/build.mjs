@@ -5,6 +5,62 @@ import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
+/**
+ * Externals shared by every build. Root package.json dependencies stay
+ * external so each runtime package keeps exactly one owner (the root), and
+ * the native and tooling modules below cannot be bundled by esbuild.
+ */
+export const externalPackages = [
+  "@prisma/client",
+  ".prisma/client",
+  "@sentry/profiling-node",
+  "vite",
+  "vite-plus",
+  "@vitejs/plugin-react",
+  "lightningcss",
+  "fsevents",
+  // Native modules + their optional platform packages cannot be bundled
+  // (esbuild has no ".node" loader). Keep them as runtime requires.
+  "better-sqlite3",
+  "sqlite3",
+  "pg",
+  "@russellthehippie/honker-node",
+  "@russellthehippie/honker-node-linux-x64-gnu",
+  "@russellthehippie/honker-node-linux-arm64-gnu",
+  "@russellthehippie/honker-node-darwin-x64",
+  "@russellthehippie/honker-node-darwin-arm64",
+  "@russellthehippie/honker-node-win32-x64-msvc",
+];
+
+/**
+ * The esbuild options the server bundle is built with, so the closure check
+ * (scripts/check-runtime-closure.mjs) inspects the real build instead of
+ * reconstructing it.
+ */
+export function esbuildOptions({ externals, plugins }) {
+  return {
+    entryPoints: ["apps/web/src/server/index.ts"],
+    outfile: "dist/bundle.js",
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node18",
+    external: [...externals, ...externalPackages],
+    plugins,
+    alias: {
+      "@groot/core": path.resolve(process.cwd(), "packages/core/src"),
+      "@groot/jobs/server": path.resolve(process.cwd(), "packages/jobs/src/server"),
+    },
+    banner: {
+      js: 'import { createRequire as __createRequire } from "node:module";const require = __createRequire(import.meta.url);',
+    },
+    sourcemap: true,
+    tsconfig: "tsconfig.json",
+    logLevel: "info",
+    metafile: true,
+  };
+}
+
 async function getExternalDependencies() {
   const packageJsonPath = path.join(process.cwd(), "package.json");
   const packageJson = JSON.parse(await fs.readFile(packageJsonPath, "utf-8"));
@@ -89,60 +145,27 @@ async function build() {
       process.env.SENTRY_RELEASE = release;
     }
 
-    await esbuild.build({
-      entryPoints: ["apps/web/src/server/index.ts"],
-      outfile: "dist/bundle.js",
-      bundle: true,
-      platform: "node",
-      format: "esm",
-      target: "node18",
-      external: [
-        ...externals,
-        "@prisma/client",
-        ".prisma/client",
-        "@sentry/profiling-node",
-        "vite",
-        "vite-plus",
-        "@vitejs/plugin-react",
-        "lightningcss",
-        "fsevents",
-        // Native modules + their optional platform packages cannot be bundled
-        // (esbuild has no ".node" loader). Keep them as runtime requires.
-        "better-sqlite3",
-        "sqlite3",
-        "pg",
-        "@russellthehippo/honker-node",
-        "@russellthehippo/honker-node-linux-x64-gnu",
-        "@russellthehippo/honker-node-linux-arm64-gnu",
-        "@russellthehippo/honker-node-darwin-x64",
-        "@russellthehippo/honker-node-darwin-arm64",
-        "@russellthehippo/honker-node-win32-x64-msvc",
-      ],
-      plugins:
-        release && authToken && process.env.SENTRY_ORG
-          ? [
-              sentryEsbuildPlugin({
-                authToken,
-                org: process.env.SENTRY_ORG,
-                project: process.env.SENTRY_PROJECT || pkgName,
-                release,
-                sourcemaps: {
-                  filesToDeleteAfterUpload: ["dist/bundle.js.map"],
-                },
-              }),
-            ]
-          : [],
-      alias: {
-        "@groot/core": path.resolve(process.cwd(), "packages/core/src"),
-        "@groot/jobs/server": path.resolve(process.cwd(), "packages/jobs/src/server"),
-      },
-      banner: {
-        js: 'import { createRequire as __createRequire } from "node:module";const require = __createRequire(import.meta.url);',
-      },
-      sourcemap: true,
-      tsconfig: "tsconfig.json",
-      logLevel: "info",
-    });
+    const plugins =
+      release && authToken && process.env.SENTRY_ORG
+        ? [
+            sentryEsbuildPlugin({
+              authToken,
+              org: process.env.SENTRY_ORG,
+              project: process.env.SENTRY_PROJECT || pkgName,
+              release,
+              sourcemaps: {
+                filesToDeleteAfterUpload: ["dist/bundle.js.map"],
+              },
+            }),
+          ]
+        : [];
+
+    const result = await esbuild.build(esbuildOptions({ externals, plugins }));
+
+    // The real build's dependency graph, so the closure check inspects what
+    // was actually emitted.
+    await fs.mkdir("tmp", { recursive: true });
+    await fs.writeFile("tmp/metafile.json", JSON.stringify(result.metafile, null, 2));
 
     await assertBundledEngine();
 
