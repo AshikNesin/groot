@@ -1,0 +1,93 @@
+
+> groot@2.6.1 dev /home/exedev/Code/groot-af15
+> NODE_ENV=development PORTLESS_PORT=8888 portless run --name $npm_package_name varlock run -- tsx scripts/dev.ts
+
+
+portless
+
+-- Proxy is running
+-- groot.localhost (auto-resolves to 127.0.0.1)
+-- Name "groot" (from --name flag)
+-- Using port 4180
+
+  -> http://groot.localhost:8888
+
+Running: PORT=4180 HOST=127.0.0.1 PORTLESS_URL=http://groot.localhost:8888 varlock run -- tsx scripts/dev.ts
+
+
+🗄️  Using SQLite database
+
+   Connection: fi▒▒▒▒▒
+
+📦 Applying Prisma migrations...
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from apps/web/prisma/schema.sqlite.prisma.
+Datasource "db": SQLite database "af15-lane.db" at "fi▒▒▒▒▒"
+
+SQLite database af15-lane.db created at fi▒▒▒▒▒
+
+2 migrations found in prisma/migrations
+
+Applying migration `20260315115422_baseline_models`
+Applying migration `20260316000000_honker_tables`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260315115422_baseline_models/
+    └─ migration.sql
+  └─ 20260316000000_honker_tables/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+
+👤 Seeding default user...
+   ✅ Seed user created
+   📧 Email:    demo@example.com
+   🔑 Password: demo@example.com
+   📝 Seeded 3 todos
+
+🚀 Starting dev server...
+
+[2026-10-17 16:42:47 UTC] [33mWARN[39m: [36mPush notification credentials not found, notifications will be disabled[39m [90m{"env":"development","service":"groot"}[39m
+[2026-10-17 16:42:49 UTC] [32mINFO[39m: [36mVite dev middleware enabled[39m [90m{"env":"development","service":"groot"}[39m
+[2026-10-17 16:42:49 UTC] [34mDEBUG[39m: [36mJob handler registered[39m [90m{"env":"development","service":"groot","jobName":"todo-cleanup"}[39m
+[2026-10-17 16:42:49 UTC] [34mDEBUG[39m: [36mJob handler registered[39m [90m{"env":"development","service":"groot","jobName":"todo-summary"}[39m
+[2026-10-17 16:42:49 UTC] [32mINFO[39m: [36mServer is running on http://localhost:4180[39m [90m{"env":"development","service":"groot"}[39m
+[2026-10-17 16:42:49 UTC] [32mINFO[39m: [36mhonker job queue initialized (SQLite)[39m [90m{"env":"development","service":"groot"}[39m
+[2026-10-17 16:42:49 UTC] [32mINFO[39m: [36mJob queue initialized[39m [90m{"env":"development","service":"groot","engine":"sqlite"}[39m
+[2026-10-17 16:42:49 UTC] [32mINFO[39m: [36mJob workers started[39m [90m{"env":"development","service":"groot","workerCount":2}[39m
+[2026-10-17 16:42:49 UTC] [32mINFO[39m: [36mJob queue initialized and workers started[39m [90m{"env":"development","service":"groot"}[39m
+4:42:51 PM [vite+] (client) [optimizer] bundling dependencies...
+[2026-10-17 16:43:47 UTC] [32mINFO[39m: [36mGET /health → 200 in 11ms[39m [90m{"env":"development","service":"groot","reqId":"e5ede711-f78b-476e-a1bf-dee8dcee211f","method":"GET","url":"/health","userAgent":"curl/8.5.0","ip":"::1","statusCode":200,"duration":"11ms"}[39m
+[2026-10-17 16:43:51 UTC] [32mINFO[39m: [36mGET /health → 200 in 5ms[39m [90m{"env":"development","service":"groot","reqId":"44c25bf5-d1b5-48db-8a61-d0721d7b0e7f","method":"GET","url":"/health","userAgent":"curl/8.5.0","ip":"::1","statusCode":200,"duration":"5ms"}[39m
+[2026-10-17 16:43:55 UTC] [32mINFO[39m: [36mGET /health → 200 in 3ms[39m [90m{"env":"development","service":"groot","reqId":"fdab3441-4665-4ff9-b7ef-98d1e57fe3c2","method":"GET","url":"/health","userAgent":"curl/8.5.0","ip":"::1","statusCode":200,"duration":"3ms"}[39m
+[2026-10-17 16:43:55 UTC] [32mINFO[39m: [36mGET / → 200 in 23ms[39m [90m{"env":"development","service":"groot","reqId":"92530154-b86d-4628-8445-dc5a5fd0c908","method":"GET","url":"/","userAgent":"curl/8.5.0","ip":"::1","statusCode":200,"duration":"23ms"}[39m
+
+🛑 Shutting down...
+[2026-10-17 16:43:58 UTC] [32mINFO[39m: [36mSIGTERM received. Shutting down gracefully...[39m [90m{"env":"development","service":"groot"}[39m
+4:43:58 PM [tsx] Previous process hasn't exited yet. Force killing...
+4:43:58 PM [tsx] Previous process hasn't exited yet. Force killing...
+ ELIFECYCLE  Command failed.
+Scope: all 7 workspace projects
+Lockfile is up to date, resolution step is skipped
+Already up to date
+
+. postinstall$ node scripts/varlock.js -- prisma generate
+. postinstall: Loaded Prisma config from prisma.config.ts.
+. postinstall: Prisma schema loaded from apps/web/prisma/schema.sqlite.prisma.
+. postinstall: ✔ Generated Prisma Client (7.10.0) to ./packages/core/generated/prisma in 64ms
+. postinstall: Done
+. prepare$ vp config || [ ! -x node_modules/.bin/vp ]
+. prepare: Done
+╭ Warning ─────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│   Ignored build scripts: @google/genai@1.52.0, @sentry/cli@2.58.6,           │
+│   @sentry/node-cpu-profiler@2.4.2.                                           │
+│   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+│   to run scripts.                                                            │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Done in 3.3s using pnpm v10.32.1

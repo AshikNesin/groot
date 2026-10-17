@@ -1,0 +1,4 @@
+Tests (sqlite)	Changeset gate	﻿2026-10-17T16:37:55.4923822Z ##[group]Run pnpm check:changesets --base origin/af/12-kit-consumers
+Tests (sqlite)	Changeset gate	2026-10-17T16:37:55.7792125Z changesets: no managed package surface changed; nothing to cover
+Tests (postgres)	Changeset gate	﻿2026-10-17T16:40:06.8277016Z ##[group]Run pnpm check:changesets --base origin/af/12-kit-consumers
+Tests (postgres)	Changeset gate	2026-10-17T16:40:07.0887461Z changesets: no managed package surface changed; nothing to cover

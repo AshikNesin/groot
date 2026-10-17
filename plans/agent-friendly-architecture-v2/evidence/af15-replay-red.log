@@ -1,0 +1,39 @@
+changesets: missing changeset for @groot/core, @groot/jobs, @groot/shell, @groot/ui
+  changed managed files:
+    packages/core/src/auth/auth.service.ts
+    packages/core/src/logger/breadcrumbs.ts
+    packages/core/src/logger/context.ts
+    packages/core/src/logger/factories.ts
+    packages/core/src/logger/index.ts
+    packages/core/src/logger/trace-context.ts
+    packages/core/src/logger/utils.ts
+    packages/core/src/middlewares/error-context.ts
+    packages/core/src/notification/notification.service.ts
+    packages/core/src/passkey/passkey.service.ts
+    packages/core/src/storage/storage.schema.ts
+    packages/core/src/storage/storage.service.ts
+    packages/core/src/utils/controller.utils.ts
+    packages/jobs/src/client/types.ts
+    packages/jobs/src/client/useJobDetail.tsx
+    packages/jobs/src/client/useJobs.tsx
+    packages/jobs/src/client/utils.ts
+    packages/jobs/src/server/constants.ts
+    packages/jobs/src/server/logger.ts
+    packages/jobs/src/server/pgboss-adapter.ts
+    packages/jobs/src/server/queries.ts
+    packages/jobs/src/server/types.ts
+    packages/jobs/src/server/validation.ts
+    packages/shell/src/lib/date.utils.ts
+    packages/shell/src/lib/utils.ts
+    packages/shell/src/pages/storage/Storage.tsx
+    packages/shell/src/pages/storage/components/CreateFolderDialog.tsx
+    packages/shell/src/pages/storage/components/RenameDialog.tsx
+    packages/shell/src/pages/storage/components/TextInputDialog.tsx
+    packages/shell/src/pages/storage/hooks/useStorage.ts
+    packages/ui/src/alert.tsx
+    packages/ui/src/index.ts
+    packages/ui/src/pagination.tsx
+    packages/ui/src/select.tsx
+    packages/ui/src/tooltip.tsx
+  run pnpm changeset, or record the reviewed reason under .changeset/no-release/ for a docs-only or internal change
+exit=1

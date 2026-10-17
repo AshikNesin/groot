@@ -1,0 +1,12 @@
+Gate behavior matrix at head 734b946 (scratch branches, all discarded):
+1. no managed surface changed ........ exit 0  "nothing to cover"
+2. core source edit, no changeset .... exit 1  "missing changeset for @groot/core"
+3. + matching changeset .............. exit 0  "@groot/core covered"
+4. docs/ only ........................ exit 0  "nothing to cover"
+5. internal-only change, no reason ... exit 1
+6. + .changeset/no-release/x.md ...... exit 0  "no-release reason accepted"
+7. release-bot-authored commits only . exit 0  "skipping release-bot commits (exempt authors...)"
+8. one human commit touching surface . exit 1  (exemption voided)
+9. multi-package ui edit + own cs .... exit 0  "@groot/ui covered"
+10. historical replay at f191f76 ..... exit 1 naming @groot/core,@groot/jobs,@groot/shell,@groot/ui; 18e3200 backfill overlay -> exit 0
+11. self-check per AF branch (own base vs origin/main noted in trail)
