@@ -32,6 +32,19 @@ export interface StartServerOptions {
 
 let isShuttingDown = false;
 
+/**
+ * SSE responses must stay unbuffered so clients receive events as they are
+ * written. Keep compression's default eligibility checks for all other
+ * response types.
+ */
+export function sseSafeCompressionFilter(req: express.Request, res: express.Response): boolean {
+  const contentType = res.getHeader("Content-Type");
+  return (
+    (typeof contentType !== "string" || !contentType.startsWith("text/event-stream")) &&
+    compression.filter(req, res)
+  );
+}
+
 export async function createServer(options: ServerOptions): Promise<ServerInstance> {
   const { distPath, clientRoot } = options;
   const port = config.app.port;
@@ -44,7 +57,7 @@ export async function createServer(options: ServerOptions): Promise<ServerInstan
   app.use(corsMiddleware);
   // Only compress responses ≥ 1 KB — compressing tiny payloads wastes CPU
   // with no meaningful bandwidth saving.
-  app.use(compression({ threshold: 1024 }));
+  app.use(compression({ threshold: 1024, filter: sseSafeCompressionFilter }));
   // Body parsers. The JSON/URL-encoded limits cover typical API payloads.
   // For large binary uploads use the /storage multipart endpoint (multer).
   // express.text() is required for AWS SNS webhooks (SES inbound email,
