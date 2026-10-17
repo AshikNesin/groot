@@ -240,7 +240,7 @@ pnpm groot:upstream --all
 Only files matching the sync patterns can be upstreamed:
 
 - `packages/core/src/**` — infrastructure fixes
-- `packages/core/src/**` — shared feature fixes
+- `packages/ai/src/**` — inference fixes
 - `packages/ui/src/**` — UI component fixes
 - `packages/shell/src/**` — client infrastructure fixes (layouts, api client, stores, hooks)
 - Config files, scripts, docs

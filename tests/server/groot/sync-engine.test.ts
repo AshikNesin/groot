@@ -82,6 +82,8 @@ interface Fixture {
   bp: string;
   child: string;
   baseCommit: string;
+  /** Unique boilerplate name so acquireBoilerplate never reuses ~/Code/<name>. */
+  name: string;
 }
 
 /** Boilerplate at commit1 + child cloned from it with sync config committed. */
@@ -99,7 +101,6 @@ async function createFixture(): Promise<Fixture> {
 
   await exec("git", ["clone", "-q", bp, child], { env: GIT_ENV });
 
-  // Unique name so acquireBoilerplate never finds a reusable ~/Code/<name>.
   const name = `groot-fixture-${randomBytes(6).toString("hex")}`;
   await write(
     child,
@@ -116,7 +117,7 @@ async function createFixture(): Promise<Fixture> {
   );
   await commitAll(child, "add sync config");
 
-  return { root, bp, child, baseCommit };
+  return { root, bp, child, baseCommit, name };
 }
 
 describe("groot sync engine (integration)", () => {
@@ -320,6 +321,83 @@ describe("groot sync engine (integration)", () => {
       expect(result.reviewDeletions).toEqual([DOC_FILE]);
       expect(result.deleted).toEqual([]);
       expect(await exists(join(fx.child, DOC_FILE))).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "first adoption of a newly kit-owned path does not resurrect a committed deletion",
+    async () => {
+      // Real-world shape (verified against the finance child's
+      // refs/groot/baseline): the baseline ref is written by whichever
+      // classifier ran last, so a path the kit did not own at the last sync
+      // has NO base entry even though the child tracks the file. When the
+      // classifier later grows to own the path, the first sync sees
+      // ours-missing / base-missing / theirs-present, which reconcile reads
+      // as "new upstream file" → auto-apply, resurrecting a file the child
+      // deliberately deleted. The child's own history is the only signal
+      // that survives the classifier change, so the tracked check must run
+      // on first adoption too, not only once a base exists.
+      const TARGET = "tests/server/server/kv/kv.test.ts";
+      const childCfg = join(fx.child, ".groot/boilerplate-sync.json");
+
+      const writeCfg = async (exclusions: string[]): Promise<void> => {
+        await writeFile(
+          childCfg,
+          JSON.stringify(
+            {
+              boilerplate: { name: fx.name, repo: `file://${fx.bp}` },
+              last_sync: { commit: fx.baseCommit, date: new Date().toISOString() },
+              additional_exclusions: exclusions,
+            },
+            null,
+            2,
+          ) + "\n",
+        );
+      };
+
+      // The kit ships the suite.
+      await write(fx.bp, TARGET, "import { test } from 'vitest';\ntest('kv', () => {});\n");
+      const kitCommit = await commitAll(fx.bp, "kit: add kv suite");
+
+      // The child adopts it through any channel the old classifier did not
+      // cover (manual merge, pre-ownership kit surface) — it is tracked.
+      await write(fx.child, TARGET, "import { test } from 'vitest';\ntest('kv', () => {});\n");
+      await commitAll(fx.child, "adopt kit kv suite");
+
+      // Last sync ran with the OLD classifier surface, which did not own
+      // `tests/server/server/**` (trunk owned `tests/server/{ai,core,shared}`
+      // — reproduced here as a project exclusion). That sync writes the
+      // baseline ref WITHOUT the path, exactly like the finance child's.
+      await writeCfg(["tests/server/server/**"]);
+      await runSync(fx.child, { mode: "apply", skipConflicts: false, force: false });
+      await commitAll(fx.child, "sync under old classifier");
+      const oldBaseline = await git(fx.child, "ls-tree", "-r", "--name-only", BASELINE_REF);
+      expect(oldBaseline).not.toContain(TARGET); // the first-adoption window
+
+      // The child deliberately drops the suite.
+      await git(fx.child, "rm", "-q", TARGET);
+      await commitAll(fx.child, "drop kv suite");
+
+      // The kit (this PR) now owns the path. The child's next sync is the
+      // first one where the classifier covers it.
+      await writeCfg([]);
+      await commitAll(fx.child, "adopt ownership classifier");
+
+      const result = await runSync(fx.child, { mode: "apply", skipConflicts: false, force: false });
+
+      // The deletion must win on first adoption, not only on later syncs.
+      expect(result.keptLocalDeletions).toContain(TARGET);
+      expect(result.autoApply.map((f) => f.file)).not.toContain(TARGET);
+      expect(await exists(join(fx.child, TARGET))).toBe(false);
+      expect(kitCommit).toBeTruthy();
+
+      // And it stays dead on the next sync too (baseline now covers the path).
+      await commitAll(fx.child, "after first adoption sync");
+      const again = await runSync(fx.child, { mode: "apply", skipConflicts: false, force: false });
+      expect(again.autoApply.map((f) => f.file)).not.toContain(TARGET);
+      expect(again.keptLocalDeletions).toContain(TARGET);
+      expect(await exists(join(fx.child, TARGET))).toBe(false);
     },
     TIMEOUT,
   );
