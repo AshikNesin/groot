@@ -6,7 +6,7 @@ export type JobName = string;
 
 // The dashboard Job shape is defined once, by the server adapter contract
 // (QueueJob). Type-only import — erased in the client bundle, no runtime coupling.
-export type { QueueJob as Job, ScheduledJobInfo as ScheduledJob } from "../../server/adapter";
+export type { QueueJob as Job, ScheduledJobInfo as ScheduledJob } from "../server/adapter";
 
 export interface JobStats {
   active: number;

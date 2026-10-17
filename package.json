@@ -24,6 +24,8 @@
     "format": "vp fmt",
     "check": "vp check",
     "check:tokens": "tsx scripts/check-design-tokens.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web",
+    "typecheck:client": "tsc --noEmit -p apps/web",
     "pretest": "NODE_ENV=test tsx scripts/ensure-test-db.ts",
     "test": "NODE_ENV=test varlock run -- vp test run --config vitest.config.server.ts",
     "test:client": "vp test run",

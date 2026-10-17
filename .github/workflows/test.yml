@@ -84,6 +84,15 @@ jobs:
       - name: Typecheck
         run: pnpm exec tsc --noEmit
 
+      # The root project checks the server surface; apps/web checks the
+      # browser surface (ui, shell, jobs client) via its import closure.
+      # Coverage asserts no source escapes both programs.
+      - name: Client typecheck
+        run: pnpm typecheck:client
+
+      - name: Typecheck coverage
+        run: pnpm exec tsx scripts/check-typecheck-coverage.ts
+
       - name: Lint & format check
         run: pnpm check
 
