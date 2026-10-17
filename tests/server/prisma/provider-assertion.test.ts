@@ -20,8 +20,14 @@ const scratchUrl = "file:./tmp/af13-provider-probe.db";
 
 // varlock resolves ENV into a snapshot at import — mutating process.env
 // afterwards has no effect, so the URL must be mocked at the module layer
-// (same pattern as tests/server/server/kv/kv.test.ts).
-const urlNow = () => process.env.AF13_PROVIDER_PROBE_URL ?? scratchUrl;
+// (same pattern as tests/server/server/kv/kv.test.ts). The default matches
+// whichever engine the checkout's generated client targets.
+const urlNow = () =>
+  process.env.AF13_PROVIDER_PROBE_URL ??
+  (generatedProviderRef.current.startsWith("postgres")
+    ? "postgresql://postgres:postgres@localhost:5432/groot_test"
+    : scratchUrl);
+const generatedProviderRef = { current: "" };
 vi.mock("varlock/env", () => ({
   ENV: new Proxy(
     { NODE_ENV: "test" },
@@ -35,11 +41,14 @@ vi.mock("varlock/env", () => ({
 }));
 
 const { generatedProvider } = await import("@groot/core/database/generated-provider");
+generatedProviderRef.current = generatedProvider;
 const urlProvider = (url: string) => (url.trim().startsWith("postgres") ? "postgres" : "sqlite");
-const mismatchedUrl =
-  generatedProvider === "sqlite"
-    ? "postgresql://postgres:postgres@localhost:5432/groot_test"
-    : scratchUrl;
+// The mismatch is whichever URL scheme contradicts the checkout's generated
+// client, so the test proves the failure on either CI leg.
+const isSqliteClient = !generatedProvider.startsWith("postgres");
+const mismatchedUrl = isSqliteClient
+  ? "postgresql://postgres:postgres@localhost:5432/groot_test"
+  : scratchUrl;
 
 it("boots with a provider that matches the URL scheme", async () => {
   const mod = await import("@groot/core/database/client");
