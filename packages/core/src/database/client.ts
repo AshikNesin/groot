@@ -7,7 +7,6 @@ import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { dbEngine, isPostgres } from "./engine";
-import { generatedProvider } from "./generated-provider";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -20,6 +19,11 @@ const isDev = ENV.NODE_ENV === "development";
  * (or the reverse) compiles and typechecks fine and only fails later, deep in
  * the first query — or worse, silently writes to the wrong engine. Boot is the
  * last place this can still be caught cheaply, so the error names both sides.
+ *
+ * The provider comes off the constructed instance's `_activeProvider`, which
+ * the client assigns from its baked config before any connection work. That
+ * reads the same value in dev and inside the production bundle, where a
+ * filesystem path into the generated sources would not exist.
  */
 function assertProviderMatchesUrl(provider: string, dbUrl: string): void {
   const urlProvider = dbUrl.trim().startsWith("postgres") ? "postgres" : "sqlite";
@@ -62,7 +66,6 @@ function createPrismaClient(): PrismaClient {
           : "SQLite needs a file path (e.g. file:./data/dev.db) or ':memory:'."),
     );
   }
-  assertProviderMatchesUrl(generatedProvider, dbUrl);
 
   // The driver adapter is the only engine-specific piece. Both engines share
   // the same generated PrismaClient type (schemas use identical Json-typed
@@ -80,8 +83,22 @@ function createPrismaClient(): PrismaClient {
       )
     : new PrismaBetterSqlite3({ url: resolveSqlitePath(dbUrl) });
 
-  return new PrismaClient({
+  // The provider lives in the generated client's baked config. Prisma runs
+  // the documented __internal.configOverride hook before its own adapter
+  // validation, so asserting inside the hook both reads the provider in every
+  // runtime space (dev source and production bundle alike, where no path into
+  // the generated sources exists) and makes the boot error ours — naming both
+  // providers — instead of Prisma's adapter incompatibility text. The
+  // generated options type narrows __internal to never; the runtime accepts
+  // the documented shape, so this one construction carries a precise cast.
+  const providerAssertingOptions = {
     adapter,
+    __internal: {
+      configOverride: (config: { activeProvider?: string }) => {
+        assertProviderMatchesUrl(config.activeProvider ?? "unknown", dbUrl);
+        return config;
+      },
+    },
     // Only emit query events in development where the DB logger subscribes to them.
     // In production only capture errors/warnings to minimise overhead.
     log: isDev
@@ -94,7 +111,9 @@ function createPrismaClient(): PrismaClient {
           { level: "error", emit: "event" },
           { level: "warn", emit: "event" },
         ],
-  });
+  } as unknown as ConstructorParameters<typeof PrismaClient>[0];
+
+  return new PrismaClient(providerAssertingOptions);
 }
 
 export const prisma = globalForPrisma.prisma || createPrismaClient();
