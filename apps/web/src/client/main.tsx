@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import "@groot/shell/index.css";
+import { initTheme } from "@groot/shell/lib/theme";
+
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {
