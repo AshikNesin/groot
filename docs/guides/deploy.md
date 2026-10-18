@@ -102,8 +102,6 @@ bundle their own SQLite, so they need nothing.)
    | `STORAGE_DRIVER`               | `local` (default — no AWS vars needed) or `s3`                      |
    | `AWS_*`                        | only required when `STORAGE_DRIVER=s3` (enforced by env validation) |
 
-   Optionally set `DOPPLER_TOKEN` to pull secrets from Doppler instead.
-
 5. **Deploy.** Migrations run, the job queue boots (honker on SQLite /
    pg-boss on Postgres), and the app serves once healthy.
 
