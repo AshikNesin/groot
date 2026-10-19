@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+#
+# Opt-in image with V8 pointer compression ("node-caged") — roughly halves
+# JS heap usage. Railpack (railpack.json / Procfile) remains the default
+# deploy; this file is only used when you point your platform at it.
+# See docs/guides/deploy.md → "Optional: pointer-compressed Node (Dockerfile.caged)".
+#
+# Limits: Node 26 only, 4 GB max heap per isolate, Postgres only
+# (better-sqlite3 / SQLite engine is not supported on this runtime).
+#
+#   docker build -f Dockerfile.caged -t groot-caged .
+#   docker run -p 3000:3000 --env-file .env.production groot-caged
+
+ARG NODE_IMAGE=platformatic/node-caged:26-slim
+FROM ${NODE_IMAGE}
+
+# git for the prepare hook; toolchain so native addons without a matching prebuild compile against the
+# caged headers (prebuilds for stock Node are ABI-incompatible), plus
+# libsqlite3 for honker's prebuilt binding (same as railpack.json aptPackages).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git python3 make g++ ca-certificates libsqlite3-0 \
+ && rm -rf /var/lib/apt/lists/*
+
+# Node 26 no longer bundles corepack; install the pinned pnpm directly.
+RUN npm install -g pnpm@10.32.1
+
+WORKDIR /app
+COPY . .
+
+# The Prisma client (and its provider) is bundled into dist/ at build time, so
+# generate it for Postgres. Placeholder URL only — nothing connects during the
+# build; the real DATABASE_URL is read at runtime.
+ARG BUILD_DATABASE_URL=postgresql://build:build@localhost:5432/build
+
+# engines.node is 24.x; this image is deliberately Node 26.
+RUN DATABASE_URL="$BUILD_DATABASE_URL" pnpm install --frozen-lockfile --config.engine-strict=false \
+ && DATABASE_URL="$BUILD_DATABASE_URL" pnpm run build
+
+ENV NODE_ENV=production PORT=3000
+EXPOSE 3000
+
+# Same start command as Procfile / railpack.json.
+CMD ["sh", "-c", "pnpm run postinstall && pnpm start"]

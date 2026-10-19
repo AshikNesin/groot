@@ -130,3 +130,58 @@ bundle their own SQLite, so they need nothing.)
   (`postgresql://` → Postgres + pg-boss). No volume needed.
 - **Cron jobs** — schedule via the API (`POST /api/v1/jobs/schedule`);
   schedules persist in the database, so they survive redeploys.
+
+## Optional: pointer-compressed Node (`Dockerfile.caged`)
+
+[V8 pointer compression](https://v8.dev/blog/pointer-compression) stores heap
+pointers as 32-bit offsets, cutting JS heap usage roughly in half. It is a
+Node **build-time** option, so there is no runtime flag for it — Platformatic
+ships prebuilt binaries as the
+[`platformatic/node-caged`](https://hub.docker.com/r/platformatic/node-caged)
+image. `Dockerfile.caged` builds groot on that image. **Railpack stays the
+default**; nothing changes unless you point your platform at this file.
+
+Measured on groot (same Dockerfile, Postgres, idle → after 2,000 light
+requests, after a forced GC):
+
+| Runtime                | heapUsed       | RSS (node process) |
+| ---------------------- | -------------- | ------------------ |
+| `node:24-slim` (stock) | 39.2 → 40.7 MB | 168 → 202 MB       |
+| `node-caged:26-slim`   | 27.5 → 28.7 MB | 129 → 139 MB       |
+
+(Node 24 vs 26 also differ, so not all of the gap is pointer compression.)
+
+**When to use it:** memory-bound deployments — small instances, many
+replicas, or high per-request object churn — running on **Postgres**.
+
+**Limitations:**
+
+- **Postgres only.** `better-sqlite3` segfaults on the caged runtime (its
+  prebuilt binary targets stock Node's object layout), so the default SQLite
+  engine does not work. `pg`, `sqlite3` (N-API, KV driver), honker and
+  `@sentry/profiling-node` load fine. The image generates the Prisma client
+  for Postgres at build time.
+- **Node 26.** The image is Node 26 while `engines.node` says 24.x; the
+  Dockerfile installs with `engine-strict=false`. Run your tests on Node 26
+  before switching.
+- **4 GB heap cap** per isolate (main thread and each worker). Fine for
+  typical web servers; not for single processes needing a larger heap.
+
+**Build locally:**
+
+```bash
+docker build -f Dockerfile.caged -t groot-caged .
+docker run -p 3000:3000 -e DATABASE_URL=postgresql://… -e JWT_SECRET_KEY=… \
+  -e ADMIN_AUTH_KEY=… -e RP_NAME=… -e RP_ID=… -e ORIGIN=… groot-caged
+```
+
+**Coolify:** Application → **Build Pack → Dockerfile**, set **Dockerfile
+Location** to `/Dockerfile.caged`, port 3000, and the same env vars as above
+with a `postgresql://` `DATABASE_URL`.
+
+**Railway:** set the service variable `RAILWAY_DOCKERFILE_PATH=Dockerfile.caged`
+(or `build.builder = "DOCKERFILE"` + `build.dockerfilePath` in
+`railway.json`).
+
+To compare against stock Node with the same file:
+`docker build -f Dockerfile.caged --build-arg NODE_IMAGE=node:24-slim .`

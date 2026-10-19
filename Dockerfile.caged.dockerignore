@@ -1,0 +1,14 @@
+# Used by BuildKit only for Dockerfile.caged (does not affect Railpack).
+node_modules
+**/node_modules
+dist
+.git
+data/*.db*
+tmp
+local
+plans
+playwright-report
+test-results
+.env
+.env.*
+!.env.schema
