@@ -9,3 +9,7 @@ Login and auth UX fixes from a production friction audit:
 - Logout from the user menu shows a "Signed out" toast.
 - The login page's right brand panel follows dark mode (`dark:bg-card`) instead of rendering a pure-white slab next to the dark form.
 - Dropdown submenus open with a small `sideOffset` so they no longer overlap their parent menu.
+
+- The command palette now closes on outside click / overlay tap (it opted
+  into `dismissOnOutsideClick`); previously only Escape or running a
+  command dismissed it.
