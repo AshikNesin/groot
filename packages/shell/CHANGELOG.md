@@ -1,5 +1,33 @@
 # @groot/shell
 
+## 0.11.0
+
+### Minor Changes
+
+- [`72ce54c`](https://github.com/AshikNesin/groot/commit/72ce54c32d03c89018fddb5487b4b64662953d2c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add ShellProvider so apps can override shared shell branding and login marketing copy without modifying synced shell components.
+
+### Patch Changes
+
+- [`aba55a5`](https://github.com/AshikNesin/groot/commit/aba55a5205f5c05137f1203af639f8b2e5dcd108) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Login and auth UX fixes from a production friction audit:
+
+  - Login failure toast maps 401 to "Invalid email or password." instead of surfacing the raw Axios message ("Request failed with status code 401"); network failures get a friendly line too. Same for passkey sign-in.
+  - Logout from the user menu shows a "Signed out" toast.
+  - The login page's right brand panel follows dark mode (`dark:bg-card`) instead of rendering a pure-white slab next to the dark form.
+  - Dropdown submenus open with a small `sideOffset` so they no longer overlap their parent menu.
+
+  - The command palette now closes on outside click / overlay tap (it opted
+    into `dismissOnOutsideClick`); previously only Escape or running a
+    command dismissed it.
+
+- [`7b86607`](https://github.com/AshikNesin/groot/commit/7b86607a4147a66373e1e5c3b8457d81e25a50e6) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add a passkey sign-in option to the login page.
+
+- [#132](https://github.com/AshikNesin/groot/pull/132) [`664f989`](https://github.com/AshikNesin/groot/commit/664f989db27179fd61059a1002506c27c8264023) Thanks [@exe-dev-github-integration](https://github.com/apps/exe-dev-github-integration)! - Import `Settings`'s `PageLayout` from the case-safe `@groot/shell/components/layout/index` barrel instead of the deep file. 129a729 fixed a macOS case-collision (bare `@groot/shell/components/layout` resolves to `components/Layout.tsx`) by moving the last two barrel importers to deep paths, which dropped the `layout/index.ts` barrel from every typechecked program and turned the typecheck-coverage guard red (`183/184`). The barrel is documented public kit surface (docs/guides/development.md), so it stays shipped and re-enters the typecheck graph through a real import.
+
+- [`e3614e4`](https://github.com/AshikNesin/groot/commit/e3614e4bce049f0cb71ee28bcb24cfeed05fd110) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add persisted light, dark, and system theme preferences across the shell.
+
+- Updated dependencies [[`aba55a5`](https://github.com/AshikNesin/groot/commit/aba55a5205f5c05137f1203af639f8b2e5dcd108)]:
+  - @groot/ui@0.7.2
+
 ## 0.10.3
 
 ### Patch Changes
