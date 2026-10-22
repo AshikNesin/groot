@@ -1,5 +1,22 @@
 # @groot/core
 
+## 0.10.3
+
+### Patch Changes
+
+- [`2c06f72`](https://github.com/AshikNesin/groot/commit/2c06f72266b4edf9a9eaa35a1ad3814155d6d730) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Rate-limit login attempts and compare admin keys in constant time.
+
+- [`ae93587`](https://github.com/AshikNesin/groot/commit/ae93587bec63fcdab1f0885e92ff7b990294802d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add an optional `readiness` probe to `createServer` so apps can gate /health and /ready on async boot work (e.g. an agent store resuming after restart).
+
+- [`9afae1d`](https://github.com/AshikNesin/groot/commit/9afae1d6d901ed02f0b3c82ddcd6c781229ca636) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Remove Doppler from secrets management. Secrets resolve from real
+  environment variables only (hosting platform env vars or a git-ignored
+  .env file): drop the @varlock/doppler-plugin, the DOPPLER_TOKEN item and
+  all doppler() resolvers from .env.schema — production secrets that are
+  unset now fail validation with a clear message instead of a Doppler auth
+  error. Setup script and docs updated to match.
+
+- [`84f82a9`](https://github.com/AshikNesin/groot/commit/84f82a9ec4c54aab0b005c495f7bd14b4d46b9db) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Skip compression for server-sent event responses so streaming stays immediate.
+
 ## 0.10.2
 
 ### Patch Changes
