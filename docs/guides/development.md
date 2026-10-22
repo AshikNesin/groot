@@ -192,13 +192,13 @@ export function registerJobHandlers(): void {
 
 ## Client Development Tips
 
-| Concern           | Where                              |
-| ----------------- | ---------------------------------- |
-| Routes            | `App.tsx` (React Router)           |
-| Data fetching     | Hooks in `hooks/api` (React Query) |
-| Auth state        | `useAuthStore` (Zustand)           |
-| UI components     | `@groot/ui`                        |
-| Layout components | `@groot/shell/components/layout`   |
+| Concern           | Where                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes            | `App.tsx` (React Router)                                                                                                                                                |
+| Data fetching     | Hooks in `hooks/api` (React Query)                                                                                                                                      |
+| Auth state        | `useAuthStore` (Zustand)                                                                                                                                                |
+| UI components     | `@groot/ui`                                                                                                                                                             |
+| Layout components | `@groot/shell/components/layout/index` (the case-safe barrel; importing the bare `…/layout` path collides with `components/Layout.tsx` on case-insensitive filesystems) |
 
 ## Iteration Loop
 
