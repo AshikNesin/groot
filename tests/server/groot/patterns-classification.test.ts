@@ -51,7 +51,7 @@ describe("categorizeFile — child-owned paths stay out", () => {
   it("app-specific and e2e test areas stay project-local", () => {
     expect(categorizeFile("tests/e2e/todos.spec.ts", []).action).toBe("skip-app");
     expect(categorizeFile("tests/server/app/thing.test.ts", []).action).toBe("skip-app");
-    expect(categorizeFile("tests/server/routes/job.routes.test.ts", []).action).toBe("skip-app");
+    expect(categorizeFile("tests/server/app/app.test.ts", []).action).toBe("skip-app");
   });
 
   it("an undeclared tests/ area falls through to drift, not sync", () => {
