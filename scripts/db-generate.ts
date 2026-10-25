@@ -30,4 +30,9 @@ const lines = [
   "",
 ];
 writeFileSync(`${OUT_DIR}/index.ts`, lines.join("\n"));
+// Format like the pre-commit hook would, so CI's drift check sees no diff.
+spawnSync("pnpm", ["exec", "vp", "fmt", `${OUT_DIR}/index.ts`], {
+  stdio: "ignore",
+  shell: process.platform === "win32",
+});
 console.log(`✓ ${OUT_DIR}/index.ts lists ${files.length} migration(s)`);
