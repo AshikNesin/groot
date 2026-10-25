@@ -94,7 +94,7 @@ One engine, SQLite, through Drizzle. The schema is TypeScript
 (`packages/core/src/database/schema.ts`, `packages/jobs/src/server/schema.ts`,
 `apps/web/src/server/db/schema.ts`); migrations are generated SQL in
 `apps/web/drizzle/`, applied automatically by the Node server at boot and by
-`pnpm db:migrate:worker` on D1. See [Database migrations](./guides/database-migrations.md).
+the Worker on its first request. See [Database migrations](./guides/database-migrations.md).
 
 ## Background jobs
 

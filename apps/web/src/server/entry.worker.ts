@@ -10,15 +10,19 @@ import type {
 import { drizzle } from "drizzle-orm/d1";
 import * as Sentry from "@sentry/cloudflare";
 import { bootstrap } from "@groot/core/bootstrap";
+import { migrateD1 } from "@groot/core/database/d1";
+import { logger } from "@groot/core/logger";
 import { r2Storage } from "@groot/core/storage/r2";
 import { runTick } from "@groot/jobs/server/tick";
+import { migrations } from "../../drizzle";
 import { appConfig } from "./config";
 import { createWebApp, registerJobHandlers } from "./app";
 
 /**
- * Cloudflare Workers entry: D1 for the database, an R2 bucket for uploads,
- * Static Assets for the client, one cron trigger for the job tick. See
- * `wrangler.jsonc` for the bindings.
+ * Cloudflare Workers entry (also runs on celld): D1 for the database, an R2
+ * bucket for uploads, Static Assets for the client, one cron trigger for the
+ * job tick. Pending migrations are applied on the first request of an isolate,
+ * so `wrangler deploy` is the whole deploy. See `wrangler.jsonc` for bindings.
  */
 export interface WorkerBindings {
   DB: D1Database;
@@ -26,11 +30,11 @@ export interface WorkerBindings {
   [key: string]: unknown;
 }
 
-let app: ReturnType<typeof createWebApp> | undefined;
+let ready: Promise<ReturnType<typeof createWebApp>> | undefined;
 
 /** Bootstrap once per isolate; later requests reuse the app. */
 function init(bindings: WorkerBindings) {
-  if (!app) {
+  ready ??= (async () => {
     bootstrap({
       env: bindings as Record<string, string | undefined>,
       config: appConfig,
@@ -39,21 +43,26 @@ function init(bindings: WorkerBindings) {
       reportError: (error, context) => Sentry.captureException(error, { extra: context }),
       prettyLogs: false,
     });
+    const applied = await migrateD1(bindings.DB, migrations);
+    if (applied.length > 0) logger.info({ applied }, "Database migrations applied");
     registerJobHandlers();
-    app = createWebApp();
-  }
-  return app;
+    return createWebApp();
+  })().catch((error: unknown) => {
+    ready = undefined; // let the next request retry instead of caching the failure
+    throw error;
+  });
+  return ready;
 }
 
 const handler = {
   async fetch(request: WorkerRequest, bindings: WorkerBindings, ctx: ExecutionContext) {
+    const app = await init(bindings);
     // Hono speaks the standard fetch types; the Workers runtime types are a superset.
-    const response = await init(bindings).fetch(request as unknown as Request, bindings, ctx);
+    const response = await app.fetch(request as unknown as Request, bindings, ctx);
     return response as unknown as WorkerResponse;
   },
   scheduled(_controller: ScheduledController, bindings: WorkerBindings, ctx: ExecutionContext) {
-    init(bindings);
-    ctx.waitUntil(runTick());
+    ctx.waitUntil(init(bindings).then(() => runTick()));
   },
 } satisfies ExportedHandler<WorkerBindings>;
 

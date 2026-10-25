@@ -35,9 +35,9 @@ without its migration never merges.
 | Node, dev and prod | `createSqliteDb(url, { migrationsFolder })` runs drizzle's migrator when the server boots (`entry.node.ts`). The folder is `apps/web/drizzle` in the repo and `dist/server/drizzle` next to the production bundle (`GROOT_MIGRATIONS_DIR` overrides) |
 | Script             | `pnpm db:migrate` (`scripts/db-migrate.ts`); `pnpm db:seed` also migrates first                                                                                                                                                                      |
 | Tests              | `tests/server/setup.ts` migrates a fresh in-memory database for every test file                                                                                                                                                                      |
-| Cloudflare D1      | `pnpm db:migrate:worker` → `wrangler d1 migrations apply DB --remote`; for `wrangler dev`, `pnpm exec wrangler d1 migrations apply DB --local`                                                                                                       |
+| Cloudflare D1      | The Worker applies pending files on its first request (`migrateD1()`); `pnpm db:migrate:worker` can run them ahead of time                                                                                                                           |
 
-Both migrators read the same SQL files and track what they applied in their
+All three paths read the same SQL files and track what they applied in their
 own bookkeeping table (`__drizzle_migrations` on Node, `d1_migrations` on D1).
 
 ## Rules

@@ -28,8 +28,10 @@ entry is `apps/web/src/server/entry.worker.ts`.
    the hostname and `ORIGIN` to the `https://` origin the app will be served
    from (`<name>.<account>.workers.dev` or a custom domain), and `RP_NAME` if
    you like. `NODE_ENV` stays `production`. Rename `name` for a new project.
-5. **Apply migrations**: `pnpm db:migrate:worker` (runs
-   `wrangler d1 migrations apply DB --remote` on `apps/web/drizzle`).
+5. **Migrations** need no step: the Worker applies pending files from
+   `apps/web/drizzle/` on its first request after each deploy (bookkeeping in
+   wrangler's `d1_migrations` table, so `pnpm db:migrate:worker` still works
+   if you prefer to migrate ahead of a deploy).
 6. **Secrets**: `pnpm exec wrangler secret put JWT_SECRET_KEY` (≥ 32 chars) and
    `pnpm exec wrangler secret put ADMIN_AUTH_KEY`; optionally `SENTRY_DSN`.
    The Worker refuses to boot in production without them.
@@ -43,14 +45,15 @@ entry is `apps/web/src/server/entry.worker.ts`.
      -d '{"email":"you@example.com","password":"a-long-password"}'
    ```
 
-9. **Check**: `curl https://…/health`, then sign in. Each new migration later
-   is `pnpm db:migrate:worker` followed by `pnpm deploy:worker`.
+9. **Check**: `curl https://…/health`, then sign in. A later schema change is
+   `pnpm db:generate`, commit, `pnpm deploy:worker`; the migration runs on the
+   first request.
 
 ## Local development on workerd
 
 ```bash
-pnpm exec wrangler d1 migrations apply DB --local   # once, and after each new migration
 pnpm dev:worker                                       # builds the client, runs wrangler dev on http://localhost:8787
+                                                      # (local D1 is migrated on the first request)
 pnpm check:worker                                     # dry-run bundle into tmp/worker-build (CI runs this)
 ```
 
@@ -80,9 +83,10 @@ needed. The client is served from `dist/client` without HMR; rerun
 
 ## Notes
 
-- **Migrations are not applied by the Worker.** Run `pnpm db:migrate:worker`
-  before deploying a schema change; the Node entry migrates on boot, the
-  Worker does not.
+- **Migrations run on the first request** of an isolate (`migrateD1()` in
+  `@groot/core/database/d1`, fed by the generated `apps/web/drizzle/index.ts`).
+  Two isolates racing is safe: D1 applies each file in one batch and the second
+  isolate sees it recorded. The Node entry migrates on boot the same way.
 - **Rate limiting** is per isolate in memory. For exact limits add the
   `ratelimits` bindings commented in `wrangler.jsonc` (`AUTH_RATE_LIMITER`,
   `STORAGE_RATE_LIMITER`, `UPLOAD_RATE_LIMITER`); the middleware uses them when
@@ -103,8 +107,10 @@ the one to self-host when you want Cloudflare's programming model on your own
 machines. State lives in an S3-compatible bucket you own; nodes are stateless.
 
 `wrangler.jsonc` deliberately uses only keys celld accepts (it stops on unknown
-top-level keys such as `observability`). The static-assets settings groot relies
-on (`not_found_handling`, `run_worker_first`) and `triggers.crons` are supported.
+top-level keys such as `observability`). Verified with `celld dev` 0.6.3: the
+migration runs on the first request, login, todos, jobs (inline and from the
+cron trigger), settings, R2 uploads, passkey options and the SPA fallback all
+behave as on Cloudflare.
 
 ```bash
 curl -fsSL https://celld.dev/install.sh | sh     # or ghcr.io/denoland/celld
@@ -118,16 +124,18 @@ celld dev .                                      # http://127.0.0.1:9876
 export CELLD_BUCKET=s3://your-bucket S3_ENDPOINT=... AWS_REGION=... \
        AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
 celld deploy . --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT" --region "$AWS_REGION"
-celld d1 migrations apply DB --bucket "$CELLD_BUCKET"   # apps/web/drizzle/*.sql
+# migrations apply on the first request; `celld d1 migrations apply DB --bucket ...` works too
 ```
 
-Notes, from celld's documentation rather than from a run in this repository:
+Notes:
 
 - Variables come from `vars` in `wrangler.jsonc`; `celld deploy` does not read
   `.dev.vars` or `.env`, so provide `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY`, `ORIGIN`
   and `RP_ID` through your deployment environment as the celld docs describe.
 - D1 on celld is SQLite in a cell: single statements, `batch()` and `RETURNING`
   work; `BEGIN`/`COMMIT` do not, which is exactly the rule groot already follows.
+- The SPA fallback applies to browser navigations (`Sec-Fetch-Mode: navigate`);
+  a bare `curl /todos` returns the Worker's 404, which is expected.
 - The R2 binding maps to the `r2/<bucket_name>/` prefix of your fleet bucket.
 - Cloudflare-only features (Hyperdrive, AI, browser rendering) are out of scope;
   groot uses none of them.

@@ -99,10 +99,10 @@ packages/                      # Boilerplate — always synced
 
 ## Deploy
 
-| Target                          | How                                                                                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Node (Coolify, Railway, any VM) | `pnpm build` → `pnpm start`. SQLite file on a persistent volume, one replica. [Guide](./docs/guides/deploy.md)                           |
-| Cloudflare Workers (free plan)  | `pnpm db:migrate:worker` → `pnpm deploy:worker`. D1 + R2 + Static Assets + one cron trigger. [Guide](./docs/guides/deploy-cloudflare.md) |
+| Target                          | How                                                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node (Coolify, Railway, any VM) | `pnpm build` → `pnpm start`. SQLite file on a persistent volume, one replica. [Guide](./docs/guides/deploy.md)                                  |
+| Cloudflare Workers (free plan)  | `pnpm deploy:worker` (migrations run on first request). D1 + R2 + Static Assets + one cron trigger. [Guide](./docs/guides/deploy-cloudflare.md) |
 
 ## Scripts
 
@@ -115,7 +115,7 @@ packages/                      # Boilerplate — always synced
 | `pnpm check`                                       | Lint + format (Vite+)                                                 |
 | `pnpm test` · `pnpm test:client` · `pnpm test:e2e` | Server tests (in-memory SQLite) · client tests · Playwright           |
 | `pnpm db:generate`                                 | Generate a migration from the Drizzle schema                          |
-| `pnpm db:migrate` · `pnpm db:migrate:worker`       | Apply migrations to the local SQLite file · to Cloudflare D1          |
+| `pnpm db:migrate` · `pnpm db:migrate:worker`       | Apply migrations locally · to D1 ahead of a deploy (optional)         |
 | `pnpm db:studio`                                   | Browse the local database in Drizzle Studio                           |
 
 ## Documentation

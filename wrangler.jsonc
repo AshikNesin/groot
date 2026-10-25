@@ -14,6 +14,8 @@
   "main": "apps/web/src/server/entry.worker.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Drizzle's .sql migrations are bundled as text and applied on first request.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"] }],
   // Workers Logs can be switched on in the Cloudflare dashboard. It is not set
   // here because celld (self-hosted Workers runtime) rejects unknown keys.
 
