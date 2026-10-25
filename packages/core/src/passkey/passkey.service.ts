@@ -42,6 +42,10 @@ async function consumeChallenge(challenge: string): Promise<boolean> {
   return exists;
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function extractChallengeFromResponse(response: { response: { clientDataJSON: string } }): string {
   try {
     const clientData = JSON.parse(utf8Decode(fromBase64Url(response.response.clientDataJSON)));
@@ -89,7 +93,12 @@ export async function verifyRegistration({
     throw Boom.badRequest("Challenge not found or expired");
   }
 
-  const verification = await verifyPasskeyRegistration(response, challenge);
+  const verification = await verifyPasskeyRegistration(response, challenge).catch(
+    (error: unknown) => {
+      // Malformed attestation data is a client error, not a server fault.
+      throw Boom.badRequest(`Passkey registration verification failed: ${errorMessage(error)}`);
+    },
+  );
   if (!verification.verified || !verification.registrationInfo) {
     throw Boom.badRequest("Passkey registration verification failed");
   }
@@ -159,7 +168,11 @@ export async function verifyAuthentication({
     .limit(1);
   if (!passkey) throw Boom.unauthorized("Passkey not found");
 
-  const verification = await verifyPasskeyAuthentication(response, challenge, passkey);
+  const verification = await verifyPasskeyAuthentication(response, challenge, passkey).catch(
+    (error: unknown) => {
+      throw Boom.unauthorized(`Passkey authentication verification failed: ${errorMessage(error)}`);
+    },
+  );
   if (!verification.verified) {
     throw Boom.unauthorized("Passkey authentication verification failed");
   }

@@ -93,3 +93,41 @@ needed. The client is served from `dist/client` without HMR; rerun
   `wrangler.jsonc` (same as `scripts/build.mjs` does for the Node bundle).
 - `wrangler.jsonc` and `apps/web/drizzle/**` are app-owned and never synced
   from the boilerplate.
+
+## Self-hosting the Worker with celld
+
+[celld](https://celld.dev) is a self-hosted, Apache-2.0 runtime for Cloudflare
+Workers apps (Workers, D1, R2, KV, Durable Objects, cron triggers, static
+assets). It reads the same `wrangler.jsonc`, so the Workers build of groot is
+the one to self-host when you want Cloudflare's programming model on your own
+machines. State lives in an S3-compatible bucket you own; nodes are stateless.
+
+`wrangler.jsonc` deliberately uses only keys celld accepts (it stops on unknown
+top-level keys such as `observability`). The static-assets settings groot relies
+on (`not_found_handling`, `run_worker_first`) and `triggers.crons` are supported.
+
+```bash
+curl -fsSL https://celld.dev/install.sh | sh     # or ghcr.io/denoland/celld
+pnpm build:client                                # celld deploys dist/client as assets
+export PATH="$PWD/node_modules/.bin:$PATH"       # celld deploy needs esbuild
+
+# Local: one node, local object store, reads .dev.vars like wrangler dev does
+celld dev .                                      # http://127.0.0.1:9876
+
+# Fleet: point at your bucket (R2, S3, GCS, Azure)
+export CELLD_BUCKET=s3://your-bucket S3_ENDPOINT=... AWS_REGION=... \
+       AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+celld deploy . --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT" --region "$AWS_REGION"
+celld d1 migrations apply DB --bucket "$CELLD_BUCKET"   # apps/web/drizzle/*.sql
+```
+
+Notes, from celld's documentation rather than from a run in this repository:
+
+- Variables come from `vars` in `wrangler.jsonc`; `celld deploy` does not read
+  `.dev.vars` or `.env`, so provide `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY`, `ORIGIN`
+  and `RP_ID` through your deployment environment as the celld docs describe.
+- D1 on celld is SQLite in a cell: single statements, `batch()` and `RETURNING`
+  work; `BEGIN`/`COMMIT` do not, which is exactly the rule groot already follows.
+- The R2 binding maps to the `r2/<bucket_name>/` prefix of your fleet bucket.
+- Cloudflare-only features (Hyperdrive, AI, browser rendering) are out of scope;
+  groot uses none of them.
