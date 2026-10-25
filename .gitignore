@@ -6,7 +6,7 @@ dist/
 # Environment variables
 .env
 .env.*
-!.env.schema
+!.env.example
 
 /.DS_Store
 pnpm-debug.log*

@@ -32,7 +32,7 @@ then read the guides and feature docs as you need them.
 | [`features/todos.md`](./features/todos.md)                                   | The reference feature module (table, routes, service, jobs) |
 | [`features/jobs.md`](./features/jobs.md)                                     | Table-backed job queue: handlers, `runTick()`, HTTP API, UI |
 | [`features/client.md`](./features/client.md)                                 | Client routing, auth guard, data fetching, UI rules         |
-| [`features/storage.md`](./features/storage.md)                               | File browser on files-sdk: local disk or R2                 |
+| [`features/storage.md`](./features/storage.md)                               | File browser over a storage adapter: local disk, R2, memory |
 | [`features/passkey-authentication.md`](./features/passkey-authentication.md) | WebAuthn passkeys                                           |
 | [`features/ai-inference.md`](./features/ai-inference.md)                     | Unified LLM API with Zod structured output                  |
 | [`features/dls.md`](./features/dls.md)                                       | Design language system and its enforcement                  |

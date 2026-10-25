@@ -44,7 +44,8 @@ function findMigrationsFolder(): string {
 if (process.env.SENTRY_DSN) {
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
-    release: process.env.SENTRY_RELEASE ?? process.env.SOURCE_COMMIT?.slice(0, 7),
+    // scripts/build.mjs bakes the same release name it uploads source maps under.
+    release: process.env.SENTRY_RELEASE,
     environment: process.env.NODE_ENV,
     sendDefaultPii: true,
   });

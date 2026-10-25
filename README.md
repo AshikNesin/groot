@@ -50,7 +50,7 @@ gives plain `http://localhost:3000`. See [Portless & HTTPS](./docs/guides/portle
 | Client  | React 19, Vite+, React Router 7, React Query, Zustand, Tailwind v4                           |
 | Auth    | JWT (httpOnly cookie or bearer) + passkeys (WebAuthn); PBKDF2-SHA256 passwords               |
 | Jobs    | The `jobs` table is the queue: Node poller or Workers cron trigger, dashboard UI             |
-| Storage | files-sdk: local filesystem on Node, R2 bucket on Workers                                    |
+| Storage | `StorageAdapter` contract: local filesystem on Node, R2 bucket on Workers (S3 = one file)    |
 | AI      | [`@earendil-works/pi-ai`](https://github.com/earendil-works/pi)                              |
 | Tooling | Vite+ (Oxlint, Oxfmt), Vitest, Playwright, wrangler, pnpm                                    |
 

@@ -27,9 +27,6 @@ export const IMMUTABLE_EXCLUSIONS: readonly string[] = [
   "*.key",
   "secrets/**",
 
-  // Generated Prisma client output (regenerated per-project).
-  "packages/core/generated/**",
-
   // Sync tooling state — must NEVER be overwritten with the boilerplate's
   // own values (would corrupt this project's last_sync baseline).
   // Project-only docs live here too and must not be clobbered by the
@@ -185,7 +182,6 @@ export const SKIP_PATTERNS: readonly string[] = [
 
   // Project-local tests (app routes, end-to-end).
   "tests/server/app/**",
-  "tests/server/routes/**",
   "tests/e2e/**",
 
   // Project-owned live app config (config.example.yml is synced instead).

@@ -10,7 +10,7 @@ Get the app running, sign in, and add your first feature.
 | API   | Hono routers, Zod-validated parsing helpers, `{ success, data }` envelope, Boom errors |
 | Jobs  | Table-backed queue with retries, cron schedules, logs and a dashboard                  |
 | Data  | Drizzle ORM on SQLite (better-sqlite3 on Node, D1 on Workers), `kv` table              |
-| Files | files-sdk storage: local disk on Node, R2 on Workers                                   |
+| Files | Storage adapter: local disk on Node, R2 bucket on Workers                              |
 | AI    | Unified LLM API with Zod structured output (`@groot/ai`)                               |
 | Infra | JSON logger with request context, Sentry seam, rate limiting, health probes            |
 | UI    | Radix + Tailwind component kit, layout shell, API client                               |

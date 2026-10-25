@@ -77,7 +77,10 @@ async function build() {
         ]
       : [];
 
-  const result = await esbuild.build(esbuildOptions({ externals, plugins }));
+  const options = esbuildOptions({ externals, plugins });
+  // Bake the release into the bundle so Sentry events match the uploaded maps.
+  if (release) options.define = { "process.env.SENTRY_RELEASE": JSON.stringify(release) };
+  const result = await esbuild.build(options);
 
   await fs.mkdir("tmp", { recursive: true });
   await fs.writeFile("tmp/metafile.json", JSON.stringify(result.metafile));

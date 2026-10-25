@@ -80,7 +80,7 @@ bootstrap({ env, config, db, storage, reportError })
   setConfig(overrides)     defaultConfig(env) ⊕ defineConfig(...)
   configureLogger()        level from config.logging.level, pretty outside production
   setDb(...)               the Drizzle handle (better-sqlite3 or D1)
-  setStorageAdapter(...)   files-sdk adapter, if given
+  setStorageAdapter(...)   StorageAdapter (local, R2 or memory), if given
   setErrorReporter(...)    Sentry or anything else, if given
 ```
 

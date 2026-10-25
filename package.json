@@ -18,7 +18,7 @@
   "scripts": {
     "dev": "NODE_ENV=development PORTLESS_PORT=8888 portless run --name $npm_package_name tsx scripts/dev.ts",
     "build": "rm -rf dist && vp build && node scripts/build.mjs",
-    "start": "NODE_ENV=production node dist/bundle.js",
+    "start": "NODE_ENV=production node dist/server/bundle.js",
     "lint": "vp lint",
     "format": "vp fmt",
     "check": "vp check",
