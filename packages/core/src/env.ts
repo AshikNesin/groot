@@ -1,4 +1,112 @@
-import "varlock/auto-load";
-import { ENV } from "varlock/env";
+import { z } from "zod";
 
-export const env = ENV;
+/**
+ * Environment variables, validated once at boot.
+ *
+ * The same schema runs on Node (`process.env`, with `.env` loaded by the Node
+ * entry) and on Cloudflare Workers (the `env` bindings object). Outside
+ * production, unset secrets fall back to development defaults so a fresh
+ * checkout boots with zero configuration. Production refuses the defaults.
+ */
+
+export const LOG_LEVELS = ["trace", "debug", "info", "warn", "error", "fatal", "silent"] as const;
+
+/** Development-only fallbacks. `parseEnv` rejects them in production. */
+export const DEV_DEFAULTS = {
+  JWT_SECRET_KEY: "dev-only-jwt-secret-change-me-before-you-ship-0000",
+  ADMIN_AUTH_KEY: "dev-only-admin-key",
+} as const;
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** SQLite file for the Node runtime. Ignored on Workers, which bind D1. */
+  DATABASE_URL: z.string().default("file:./data/dev.db"),
+  PORT: z.coerce.number().int().positive().default(3000),
+  JWT_SECRET_KEY: z.string().min(32, "must be at least 32 characters").optional(),
+  ADMIN_AUTH_KEY: z.string().min(1).optional(),
+  /** Passkey relying party. Must match the public domain in production. */
+  RP_NAME: z.string().default("Groot"),
+  RP_ID: z.string().default("localhost"),
+  ORIGIN: z.url().default("http://localhost:3000"),
+  /** Comma-separated list. Empty allows the requesting origin. */
+  CORS_ALLOWED_ORIGINS: z.string().default(""),
+  LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
+  SENTRY_DSN: z.string().optional(),
+  SENTRY_RELEASE: z.string().optional(),
+  SOURCE_COMMIT: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  CLOUDFLARE_API_KEY: z.string().optional(),
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
+  CLOUDFLARE_GATEWAY_ID: z.string().optional(),
+  DEFAULT_MODEL: z.string().optional(),
+  PUSHOVER_USER_KEY: z.string().optional(),
+  PUSHOVER_API_TOKEN: z.string().optional(),
+});
+
+type ParsedEnv = z.infer<typeof envSchema>;
+
+export type Env = Omit<ParsedEnv, "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY"> & {
+  JWT_SECRET_KEY: string;
+  ADMIN_AUTH_KEY: string;
+};
+
+export type EnvSource = Record<string, string | undefined>;
+
+/** Parse and validate an environment source. Throws with every problem listed. */
+export function parseEnv(source: EnvSource): Env {
+  // Hosting platforms often set unused variables to "". Treat empty as unset.
+  const cleaned: Record<string, string> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === "string" && value !== "") cleaned[key] = value;
+  }
+
+  const result = envSchema.safeParse(cleaned);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
+    throw new Error(`Invalid environment variables:\n${issues.join("\n")}`);
+  }
+
+  const parsed = result.data;
+  const isProduction = parsed.NODE_ENV === "production";
+  const missing: string[] = [];
+
+  const secret = (key: keyof typeof DEV_DEFAULTS): string => {
+    const value = parsed[key];
+    if (value) return value;
+    if (isProduction) {
+      missing.push(key);
+      return "";
+    }
+    return DEV_DEFAULTS[key];
+  };
+
+  const env: Env = {
+    ...parsed,
+    JWT_SECRET_KEY: secret("JWT_SECRET_KEY"),
+    ADMIN_AUTH_KEY: secret("ADMIN_AUTH_KEY"),
+  };
+
+  if (isProduction) {
+    if (!cleaned.ORIGIN) missing.push("ORIGIN");
+    if (!cleaned.RP_ID) missing.push("RP_ID");
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing required environment variables in production: ${missing.join(", ")}`,
+      );
+    }
+  }
+
+  return env;
+}
+
+/**
+ * The active environment. Starts as development defaults so modules can be
+ * imported in any order; `bootstrap()` replaces it with the real values before
+ * the first request. Read `env.X` inside functions, not at module top level.
+ */
+export let env: Env = parseEnv({});
+
+export function loadEnv(source: EnvSource): Env {
+  env = parseEnv(source);
+  return env;
+}

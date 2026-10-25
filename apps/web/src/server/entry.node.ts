@@ -1,0 +1,194 @@
+import { existsSync, readFileSync } from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { getRequestListener, serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import * as Sentry from "@sentry/node";
+import { bootstrap } from "@groot/core/bootstrap";
+import { env } from "@groot/core/env";
+import { config } from "@groot/core/config";
+import { logger } from "@groot/core/logger";
+import { markShuttingDown } from "@groot/core/app";
+import { createSqliteDb } from "@groot/core/database/node";
+import { localStorage } from "@groot/core/storage/node";
+import { notificationService } from "@groot/core/notification/notification.service";
+import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
+import { appConfig } from "./config";
+import { createWebApp, registerJobHandlers } from "./app";
+
+/**
+ * Node entry: SQLite on disk, uploads on the local filesystem, jobs on a
+ * poller. In development Vite serves the client with HMR on the same port;
+ * in production the built client is served from `dist/client`.
+ */
+
+if (existsSync(".env")) process.loadEnvFile(".env");
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const isProduction = process.env.NODE_ENV === "production";
+
+/** Migrations ship next to the bundle in production and live in apps/web/drizzle in the repo. */
+function findMigrationsFolder(): string {
+  const candidates = [
+    process.env.GROOT_MIGRATIONS_DIR,
+    path.resolve(here, "drizzle"),
+    path.resolve(process.cwd(), "apps/web/drizzle"),
+  ].filter((candidate): candidate is string => Boolean(candidate));
+  const found = candidates.find((candidate) => existsSync(candidate));
+  if (!found)
+    throw new Error(`Drizzle migrations folder not found. Looked in: ${candidates.join(", ")}`);
+  return found;
+}
+
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    release: process.env.SENTRY_RELEASE ?? process.env.SOURCE_COMMIT?.slice(0, 7),
+    environment: process.env.NODE_ENV,
+    sendDefaultPii: true,
+  });
+}
+
+bootstrap({
+  env: process.env,
+  config: appConfig,
+  db: (validated) =>
+    createSqliteDb(validated.DATABASE_URL, { migrationsFolder: findMigrationsFolder() }),
+  storage: localStorage(),
+  reportError: (error, context) => Sentry.captureException(error, { extra: context }),
+});
+
+registerJobHandlers();
+const app = createWebApp();
+const port = config.app.port;
+const clientRoot = path.resolve(process.cwd(), "apps/web");
+
+async function main(): Promise<void> {
+  const server = isProduction ? await createProductionServer() : await createDevServer();
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, resolve);
+  });
+  logger.info(`Server is running on http://localhost:${port}`);
+
+  if (config.jobs.enabled) {
+    await startWorkers();
+  } else {
+    logger.info("Job queue disabled (config.jobs.enabled = false)");
+  }
+
+  if (isProduction) {
+    notificationService
+      .sendServerStartupNotification(port, env.NODE_ENV)
+      .catch((error: unknown) =>
+        logger.error({ err: error }, "Failed to send startup notification"),
+      );
+  }
+
+  const shutdown = async (signal: string) => {
+    logger.info(`${signal} received. Shutting down gracefully...`);
+    markShuttingDown();
+    // Give the load balancer a moment to stop routing traffic here.
+    if (isProduction) await new Promise((r) => setTimeout(r, 2000));
+    await stopWorkers();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    process.exit(0);
+  };
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => void shutdown(signal));
+  }
+}
+
+/** Production: Hono serves the API and the built client (SPA fallback to index.html). */
+async function createProductionServer(): Promise<http.Server> {
+  const clientDist = [
+    path.resolve(here, "../client"),
+    path.resolve(process.cwd(), "dist/client"),
+  ].find((candidate) => existsSync(path.join(candidate, "index.html")));
+  if (!clientDist) throw new Error("Client build not found. Run `pnpm build` first.");
+  const indexHtml = readFileSync(path.join(clientDist, "index.html"), "utf8");
+
+  app.use(
+    "/*",
+    serveStatic({
+      root: path.relative(process.cwd(), clientDist) || ".",
+      onFound: (filePath, c) => {
+        // Hashed assets can be cached forever; everything else must revalidate.
+        c.header(
+          "Cache-Control",
+          filePath.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+        );
+      },
+    }),
+  );
+  app.get("*", (c) => {
+    if (c.req.path.startsWith("/api/")) return c.notFound();
+    return c.html(indexHtml, 200, { "Cache-Control": "no-cache" });
+  });
+
+  return serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => undefined) as http.Server;
+}
+
+/** Development: Vite in middleware mode handles everything that is not the API. */
+async function createDevServer(): Promise<http.Server> {
+  const { createServer: createViteServer } = await import("vite-plus");
+  const server = http.createServer();
+  const api = getRequestListener(app.fetch);
+
+  let ws: Record<string, unknown> = { port: port + 1 };
+  const tunnel = process.env.VITE_HMR_URL;
+  const portless = process.env.PORTLESS_URL;
+  if (tunnel) {
+    ws = { server, protocol: "wss", host: tunnel, clientPort: 443 };
+  } else if (portless) {
+    try {
+      const url = new URL(portless);
+      ws = {
+        server,
+        protocol: url.protocol === "https:" ? "wss" : "ws",
+        host: url.hostname,
+        clientPort: url.port ? Number(url.port) : url.protocol === "https:" ? 443 : 80,
+      };
+    } catch (error) {
+      logger.warn({ err: error }, "Failed to parse PORTLESS_URL for HMR config");
+    }
+  }
+
+  const vite = await createViteServer({
+    root: clientRoot,
+    configFile: path.resolve(process.cwd(), "vite.config.ts"),
+    server: { middlewareMode: { server }, ws } as never,
+    appType: "custom",
+  });
+
+  const template = () => readFileSync(path.join(clientRoot, "index.html"), "utf8");
+  server.on("request", (req, res) => {
+    const url = req.url ?? "/";
+    if (url.startsWith("/api/") || url === "/health" || url === "/ready") {
+      void api(req, res);
+      return;
+    }
+    vite.middlewares(req, res, () => {
+      vite
+        .transformIndexHtml(url, template())
+        .then((html) => {
+          res.setHeader("Content-Type", "text/html");
+          res.end(html);
+        })
+        .catch((error: unknown) => {
+          res.statusCode = 500;
+          res.end(error instanceof Error ? error.stack : String(error));
+        });
+    });
+  });
+
+  logger.info("Vite dev middleware enabled");
+  return server;
+}
+
+main().catch((error: unknown) => {
+  logger.fatal({ err: error }, "Failed to start server");
+  process.exit(1);
+});

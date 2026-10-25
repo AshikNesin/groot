@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.railpack.com",
   "deploy": {
-    "startCommand": "pnpm run postinstall && pnpm start",
-    "aptPackages": ["libsqlite3-0"]
+    "startCommand": "pnpm start"
   }
 }

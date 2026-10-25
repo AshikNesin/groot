@@ -57,7 +57,7 @@ export default defineConfig({
             org: process.env.SENTRY_ORG,
             project: process.env.SENTRY_PROJECT || pkgName,
             sourcemaps: {
-              filesToDeleteAfterUpload: ["dist/assets/*.map"],
+              filesToDeleteAfterUpload: ["dist/client/assets/*.map"],
             },
           }),
         ]
@@ -67,7 +67,7 @@ export default defineConfig({
     alias: aliases,
   },
   build: {
-    outDir: path.resolve(rootDir, "dist"),
+    outDir: path.resolve(rootDir, "dist/client"),
     emptyOutDir: false,
     sourcemap: true,
     rollupOptions: {
