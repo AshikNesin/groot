@@ -26,7 +26,7 @@ libraries could run on it.
   envelope (`ok()`, `noContent()`); parsing helpers wrap Zod.
 - **Database: Drizzle, SQLite only.** The schema is TypeScript; migrations are
   generated SQL (`pnpm db:generate`) applied by drizzle's migrator at boot on
-  Node and by the Worker itself on its first request on Cloudflare/celld. better-sqlite3 on
+  Node and by the Worker itself on its first request on Cloudflare. better-sqlite3 on
   Node, D1 on Workers, the same SQL files for both. Postgres is not supported
   for now.
 - **Jobs: the `jobs` table is the queue.** One `runTick()` pass claims due

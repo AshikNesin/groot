@@ -19,7 +19,7 @@ import { appConfig } from "./config";
 import { createWebApp, registerJobHandlers } from "./app";
 
 /**
- * Cloudflare Workers entry (also runs on celld): D1 for the database, an R2
+ * Cloudflare Workers entry: D1 for the database, an R2
  * bucket for uploads, Static Assets for the client, one cron trigger for the
  * job tick. Pending migrations are applied on the first request of an isolate,
  * so `wrangler deploy` is the whole deploy. See `wrangler.jsonc` for bindings.

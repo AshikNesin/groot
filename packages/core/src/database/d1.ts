@@ -2,9 +2,9 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 /**
  * Apply Drizzle's generated SQL migrations to a D1 database from inside the
- * Worker, so a deploy needs no separate migration step (works the same on
- * Cloudflare and on celld). Bookkeeping uses wrangler's `d1_migrations` table
- * and file names, so `wrangler d1 migrations apply` can still be used too.
+ * Worker, so a deploy needs no separate migration step. Bookkeeping uses
+ * wrangler's `d1_migrations` table and file names, so
+ * `wrangler d1 migrations apply` can still be used too.
  */
 export interface SqlMigration {
   /** File name, e.g. `0000_init.sql`. */

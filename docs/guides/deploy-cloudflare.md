@@ -93,49 +93,7 @@ needed. The client is served from `dist/client` without HMR; rerun
   present.
 - **Jobs run inside the request or the cron invocation** and share its CPU
   budget. Long work should be split into several jobs.
-- **Workspace packages** are resolved through the `alias` block in
-  `wrangler.jsonc` (same as `scripts/build.mjs` does for the Node bundle).
+- **Workspace packages** resolve through the `exports` map in each
+  package's `package.json`, so wrangler bundles the TypeScript sources directly.
 - `wrangler.jsonc` and `apps/web/drizzle/**` are app-owned and never synced
   from the boilerplate.
-
-## Self-hosting the Worker with celld
-
-[celld](https://celld.dev) is a self-hosted, Apache-2.0 runtime for Cloudflare
-Workers apps (Workers, D1, R2, KV, Durable Objects, cron triggers, static
-assets). It reads the same `wrangler.jsonc`, so the Workers build of groot is
-the one to self-host when you want Cloudflare's programming model on your own
-machines. State lives in an S3-compatible bucket you own; nodes are stateless.
-
-`wrangler.jsonc` deliberately uses only keys celld accepts (it stops on unknown
-top-level keys such as `observability`). Verified with `celld dev` 0.6.3: the
-migration runs on the first request, login, todos, jobs (inline and from the
-cron trigger), settings, R2 uploads, passkey options and the SPA fallback all
-behave as on Cloudflare.
-
-```bash
-curl -fsSL https://celld.dev/install.sh | sh     # or ghcr.io/denoland/celld
-pnpm build:client                                # celld deploys dist/client as assets
-export PATH="$PWD/node_modules/.bin:$PATH"       # celld deploy needs esbuild
-
-# Local: one node, local object store, reads .dev.vars like wrangler dev does
-celld dev .                                      # http://127.0.0.1:9876
-
-# Fleet: point at your bucket (R2, S3, GCS, Azure)
-export CELLD_BUCKET=s3://your-bucket S3_ENDPOINT=... AWS_REGION=... \
-       AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
-celld deploy . --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT" --region "$AWS_REGION"
-# migrations apply on the first request; `celld d1 migrations apply DB --bucket ...` works too
-```
-
-Notes:
-
-- Variables come from `vars` in `wrangler.jsonc`; `celld deploy` does not read
-  `.dev.vars` or `.env`, so provide `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY`, `ORIGIN`
-  and `RP_ID` through your deployment environment as the celld docs describe.
-- D1 on celld is SQLite in a cell: single statements, `batch()` and `RETURNING`
-  work; `BEGIN`/`COMMIT` do not, which is exactly the rule groot already follows.
-- The SPA fallback applies to browser navigations (`Sec-Fetch-Mode: navigate`);
-  a bare `curl /todos` returns the Worker's 404, which is expected.
-- The R2 binding maps to the `r2/<bucket_name>/` prefix of your fleet bucket.
-- Cloudflare-only features (Hyperdrive, AI, browser rendering) are out of scope;
-  groot uses none of them.
