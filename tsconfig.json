@@ -19,8 +19,7 @@
     "apps/web/src/server/**/*",
     "packages/ai/src/**/*",
     "packages/core/src/**/*",
-    "packages/jobs/src/server/**/*",
-    "env.d.ts"
+    "packages/jobs/src/server/**/*"
   ],
   "exclude": ["node_modules", "dist"]
 }

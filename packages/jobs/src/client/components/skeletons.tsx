@@ -19,7 +19,7 @@ function FieldSkeleton() {
 }
 
 /** Skeleton for the {@link JobsStats} clickable stat row. */
-export function JobsStatsSkeleton({ count = 7 }: { count?: number }) {
+export function JobsStatsSkeleton({ count = 6 }: { count?: number }) {
   return (
     <Card size="sm" className="flex flex-row flex-wrap items-stretch gap-0 p-0">
       {[...Array(count)].map((_, idx) => (

@@ -1,6 +1,6 @@
 # Client
 
-A Vite + React 19 SPA that consumes the Express API through Axios and React
+A Vite + React 19 SPA that consumes the Hono API through Axios and React
 Query.
 
 ## Routing & layout

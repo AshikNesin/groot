@@ -2,69 +2,72 @@
 
 # Groot
 
-**A minimal, reliable Express + React + Prisma boilerplate.**
+**A minimal Hono + React + Drizzle boilerplate on SQLite, for Node or Cloudflare Workers.**
 
-No framework churn. No over-abstraction. SQLite (default) or PostgreSQL, wired
-so you can ship.
+One codebase, two runtimes: `node dist/server/bundle.js` on any box with a
+disk, or `wrangler deploy` onto the Cloudflare free plan. No ORM client
+generation, no queue broker, no YAML config, no env loader.
 
 <p>
-  <img src="https://img.shields.io/badge/TypeScript-5.9-blue?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Node-18+-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node" />
-  <img src="https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white" alt="Express" />
+  <img src="https://img.shields.io/badge/TypeScript-6-blue?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Node-24-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node" />
+  <img src="https://img.shields.io/badge/Hono-4-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
-  <img src="https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
-  <img src="https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square&logo=prisma&logoColor=white" alt="Prisma" />
-  <img src="https://img.shields.io/badge/pnpm-pnpm?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm" />
+  <img src="https://img.shields.io/badge/Drizzle-ORM-C5F74F?style=flat-square&logo=drizzle&logoColor=black" alt="Drizzle" />
+  <img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Workers" />
+  <img src="https://img.shields.io/badge/pnpm-F69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm" />
 </p>
 
 </div>
 
 ---
 
-groot ships JWT + Passkey auth, background jobs, S3 file storage, AI inference,
-and a full UI component library — all on a server-primary monolith you can
-deploy as a single process.
+groot ships JWT + passkey auth, a table-backed job queue with a dashboard,
+file storage, a key-value store, AI inference and a UI kit, with as little
+machinery as possible.
 
 ## Quick start
 
 ```bash
-cp .env.schema .env        # working dev defaults; configure secrets for prod
 pnpm install
-pnpm db:migrate            # apply baseline + pending migrations
-pnpm dev                   # https://groot.localhost via portless
+pnpm dev          # migrates + seeds SQLite, starts Hono + Vite (HMR) on one port
 ```
 
-The first `pnpm dev` prompts you to trust a local HTTPS certificate (portless).
-See [Portless & HTTPS](./docs/guides/portless-https.md) for details.
+Sign in with `demo@example.com` / `demo@example.com`. No `.env` is needed:
+every variable has a development default (see [`.env.example`](./.env.example)).
 
-→ **[Full setup guide](./docs/setup-guide.md)** • **[Quick start](./docs/quick-start.md)**
+`pnpm dev` serves `https://groot.localhost` through portless; `PORTLESS=0 pnpm dev`
+gives plain `http://localhost:3000`. See [Portless & HTTPS](./docs/guides/portless-https.md).
+
+→ **[Quick start](./docs/quick-start.md)** • **[Setup guide](./docs/setup-guide.md)**
 
 ## Tech stack
 
-| Layer   | Technology                                                       |
-| ------- | ---------------------------------------------------------------- |
-| Server  | Express 5, TypeScript, Prisma 7, pg-boss / honker, Pino, Sentry  |
-| Client  | React 19, Vite 7, React Router 7, React Query, Zustand, Tailwind |
-| Auth    | JWT + Passkeys (WebAuthn)                                        |
-| Storage | AWS S3                                                           |
-| AI      | [`@earendil-works/pi-ai`](https://github.com/earendil-works/pi)  |
-| Tooling | Vite+ (Oxlint, Oxfmt), Vitest, Playwright, pnpm                  |
+| Layer   | Technology                                                                                   |
+| ------- | -------------------------------------------------------------------------------------------- |
+| Server  | Hono 4, TypeScript, Drizzle ORM on SQLite (better-sqlite3 on Node, D1 on Workers), Zod, jose |
+| Client  | React 19, Vite+, React Router 7, React Query, Zustand, Tailwind v4                           |
+| Auth    | JWT (httpOnly cookie or bearer) + passkeys (WebAuthn); PBKDF2-SHA256 passwords               |
+| Jobs    | The `jobs` table is the queue: Node poller or Workers cron trigger, dashboard UI             |
+| Storage | `StorageAdapter` contract: local filesystem on Node, R2 bucket on Workers (S3 = one file)    |
+| AI      | [`@earendil-works/pi-ai`](https://github.com/earendil-works/pi)                              |
+| Tooling | Vite+ (Oxlint, Oxfmt), Vitest, Playwright, wrangler, pnpm                                    |
 
 ## How it works
 
-A **server-primary monolith**: one deployable process (`node dist/bundle.js`)
-that also serves the built client as static assets.
-
 ```
-Request → Express (apps/web/src/server)
-             │
-             ├─→ middlewares (logging, JWT, rate-limit, error)
-             ├─→ createRouter (auto-wraps async handlers)
-             ├─→ route handler (returns a value → auto-serialized)
-             └─→ service (business logic) → Prisma → SQLite / PostgreSQL
+Request → createApp()                    packages/core/src/app.ts
+            ├─ request context + log line, CORS, 1 MB JSON limit, /health, /ready
+            ├─ routers: new Hono<AppEnv>() mounted in apps/web/src/server/app.ts
+            ├─ handler: await parseBody(c, schema) → service → ok(c, data, status?)
+            └─ service → Drizzle query builder → SQLite
+          thrown error → { success: false, error: { code, message, details } }
 
-Background jobs:
-  feature.jobs.ts → registerJobHandler() → worker → adapter (pg-boss / honker)
+Jobs      addJob(name, data) → row in `jobs`
+          runTick(): due schedules → recover stuck → claim batch → run → retry | complete
+          Node: startWorkers() polls every 5 s · Workers: cron trigger `* * * * *`
+          addJob() also runs an inline tick (via ctx.waitUntil on Workers)
 ```
 
 ### Workspace layout
@@ -73,63 +76,63 @@ A pnpm workspace. `packages/` is boilerplate (synced to child projects);
 `apps/` is app-owned (not synced).
 
 ```
-apps/web/                  # App-owned — NOT synced
-  src/client/              # React app (App.tsx, pages/)
-  src/server/              # Express app (index.ts, routes.ts, api/<feature>/)
-  prisma/                  # schema.{sqlite,postgres}.prisma + migrations
+apps/web/                      # App-owned — NOT synced
+  src/client/                  # React app (App.tsx, pages/)
+  src/server/
+    app.ts                     # createWebApp(): mounts every router; registerJobHandlers()
+    config.ts                  # defineConfig() overrides
+    entry.node.ts              # Node runtime: better-sqlite3, ./local/uploads, job poller
+    entry.worker.ts            # Cloudflare Workers runtime: D1, R2, cron
+    db/schema.ts               # app tables; re-exports core + jobs tables (drizzle-kit entry)
+    api/<feature>/             # feature.routes.ts, .service.ts, .schema.ts (+ .jobs.ts)
+  drizzle/                     # generated SQL migrations (+ meta/)
 
-packages/                  # Boilerplate — always synced
-  ui/        @groot/ui      # shadcn/ui primitives (button, dialog, input, …)
-  shell/     @groot/shell   # client infra (Layout, apiClient, stores, hooks)
-  core/      @groot/core    # server infra + reusable features + database
-  jobs/      @groot/jobs    # job queue adapter + dashboard (server/ + client/)
+packages/                      # Boilerplate — always synced
+  ui/      @groot/ui           # shadcn-style primitives
+  shell/   @groot/shell        # client infra (Layout, apiClient, stores, hooks)
+  core/    @groot/core         # app factory, env/config, database, auth, storage, kv, logger
+  jobs/    @groot/jobs         # queue + tick + dashboard (server/ + client/)
+  ai/      @groot/ai           # LLM client
 ```
 
-**Dependency rule:** `packages/` never imports from `apps/`. `apps/` imports
-from `packages/`.
+**Dependency rule:** `packages/` never imports from `apps/`.
 
-Backend-owned files (`prisma/`, `config.yml`, `Procfile`, `tsconfig.json`,
-`vite.config.ts`) live at the repo root because that's where their tooling
-expects them — see [Architecture](./docs/guides/architecture.md) for why.
+## Deploy
 
-## What's included
-
-- **JWT + Passkey auth** with protected routes
-- **Background jobs** — pg-boss (Postgres) or honker (SQLite), behind one adapter
-- **S3 file storage** with uploads, downloads, folders, renames
-- **AI inference** with Zod structured output
-- **Key-value store** (Keyv — SQLite or Postgres backend)
-- **UI component library** (Radix + Tailwind)
-- **Request logging, error tracking (Sentry), rate limiting**
-- **Pre-commit hooks** with secret detection (gitleaks)
+| Target                          | How                                                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Node (Coolify, Railway, any VM) | `pnpm build` → `pnpm start`. SQLite file on a persistent volume, one replica. [Guide](./docs/guides/deploy.md)                           |
+| Cloudflare Workers (free plan)  | `pnpm db:migrate:worker` → `pnpm deploy:worker`. D1 + R2 + Static Assets + one cron trigger. [Guide](./docs/guides/deploy-cloudflare.md) |
 
 ## Scripts
 
-| Command           | What it does                                    |
-| ----------------- | ----------------------------------------------- |
-| `pnpm dev`        | Dev server (Express + Vite, HTTPS via portless) |
-| `pnpm build`      | Build client (Vite) + bundle server (esbuild)   |
-| `pnpm start`      | Run the production build                        |
-| `pnpm check`      | Lint + format (Vite+)                           |
-| `pnpm test`       | Vitest unit tests (SQLite by default)           |
-| `pnpm test:e2e`   | Playwright E2E tests                            |
-| `pnpm test:all`   | Run tests on both SQLite and PostgreSQL         |
-| `pnpm db:migrate` | Apply pending migrations                        |
+| Command                                            | What it does                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `pnpm dev`                                         | Dev server: Hono + Vite HMR on one port (SQLite file in `data/`)      |
+| `pnpm dev:worker`                                  | Same app in workerd with a local D1 and R2                            |
+| `pnpm build`                                       | Vite client → `dist/client`, esbuild server → `dist/server/bundle.js` |
+| `pnpm start`                                       | Run the production bundle (applies migrations on boot)                |
+| `pnpm check`                                       | Lint + format (Vite+)                                                 |
+| `pnpm test` · `pnpm test:client` · `pnpm test:e2e` | Server tests (in-memory SQLite) · client tests · Playwright           |
+| `pnpm db:generate`                                 | Generate a migration from the Drizzle schema                          |
+| `pnpm db:migrate` · `pnpm db:migrate:worker`       | Apply migrations to the local SQLite file · to Cloudflare D1          |
+| `pnpm db:studio`                                   | Browse the local database in Drizzle Studio                           |
 
 ## Documentation
 
 | Topic                | Document                                                                               |
 | -------------------- | -------------------------------------------------------------------------------------- |
 | Quick start          | [`docs/quick-start.md`](./docs/quick-start.md)                                         |
-| Setup guide          | [`docs/setup-guide.md`](./docs/setup-guide.md)                                         |
+| Setup & env vars     | [`docs/setup-guide.md`](./docs/setup-guide.md)                                         |
 | Architecture         | [`docs/guides/architecture.md`](./docs/guides/architecture.md)                         |
 | Development workflow | [`docs/guides/development.md`](./docs/guides/development.md)                           |
-| Database engines     | [`docs/database-engines.md`](./docs/database-engines.md)                               |
 | Database migrations  | [`docs/guides/database-migrations.md`](./docs/guides/database-migrations.md)           |
 | Testing              | [`docs/guides/testing.md`](./docs/guides/testing.md)                                   |
-| Portless & HTTPS     | [`docs/guides/portless-https.md`](./docs/guides/portless-https.md)                     |
+| Deploy on Node       | [`docs/guides/deploy.md`](./docs/guides/deploy.md)                                     |
+| Deploy on Cloudflare | [`docs/guides/deploy-cloudflare.md`](./docs/guides/deploy-cloudflare.md)               |
+| Configuration        | [`docs/config.md`](./docs/config.md)                                                   |
 | Background jobs      | [`docs/features/jobs.md`](./docs/features/jobs.md)                                     |
-| File storage (S3)    | [`docs/features/storage.md`](./docs/features/storage.md)                               |
+| File storage         | [`docs/features/storage.md`](./docs/features/storage.md)                               |
 | Passkey auth         | [`docs/features/passkey-authentication.md`](./docs/features/passkey-authentication.md) |
 | AI inference         | [`docs/features/ai-inference.md`](./docs/features/ai-inference.md)                     |
 | API request recipes  | [`docs/examples/api-requests.md`](./docs/examples/api-requests.md)                     |

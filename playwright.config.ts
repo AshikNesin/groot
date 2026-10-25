@@ -28,9 +28,8 @@ export default defineConfig({
     // DATABASE_URL from the environment, so e2e runs on the same
     // engine as the rest of the suite (SQLite by default).
     command:
-      "pnpm exec varlock run -- prisma migrate deploy && " +
-      "pnpm exec varlock run -- tsx apps/web/prisma/seed.ts && " +
-      "pnpm exec varlock run -- tsx watch --max-old-space-size=512 apps/web/src/server/index.ts",
+      "pnpm exec tsx scripts/seed.ts && " +
+      "pnpm exec tsx watch --max-old-space-size=512 apps/web/src/server/entry.node.ts",
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,

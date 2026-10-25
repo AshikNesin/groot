@@ -1,81 +1,51 @@
-import { logger } from "@groot/core/logger";
-import { sendPushOverNotification } from "send-push-notification";
-import { env } from "@groot/core/env";
-
-export interface NotificationOptions {
-  title: string;
-  message: string;
-  sound?: string;
-  timestamp?: number;
-  html?: 0 | 1;
-}
+import { env } from "../env";
+import { logger } from "../logger";
 
 /**
- * Notification Service for sending push notifications
+ * Pushover notifications over plain `fetch`, so the same code runs on Node
+ * and Workers. Silently skipped when the Pushover keys are not configured.
  */
-class NotificationService {
-  private isEnabled: boolean;
-
-  constructor() {
-    // Check if required environment variables are set
-    this.isEnabled = !!(env.PUSHOVER_USER_KEY && env.PUSHOVER_API_TOKEN);
-
-    if (!this.isEnabled) {
-      logger.warn("Push notification credentials not found, notifications will be disabled");
-    }
-  }
-
-  /**
-   * Send server startup notification
-   */
-  async sendServerStartupNotification(port: number, environment: string): Promise<void> {
-    if (!this.isEnabled) {
-      logger.debug("Push notifications disabled, skipping startup notification");
-      return;
-    }
-
-    const message = `<b>Environment:</b><br/>${environment}<br/><b>Port:</b><br/>${port}<br/><b>Time:</b><br/>${new Date().toISOString()}`;
-
-    await this.sendNotification({
-      title: "Groot API Started",
-      message: message,
-      sound: "pushover",
-      html: 1,
-    });
-  }
-
-  /**
-   * Send generic notification
-   */
-  async sendNotification(options: NotificationOptions): Promise<void> {
-    if (!this.isEnabled) {
-      logger.debug("Push notifications disabled, skipping notification");
-      return;
-    }
-
-    try {
-      await sendPushOverNotification({
-        title: options.title,
-        message: options.message,
-        sound: options.sound || "pushover",
-        timestamp: options.timestamp,
-        html: options.html || 0,
-      });
-
-      logger.info({ title: options.title }, "Push notification sent successfully");
-    } catch (error) {
-      logger.error({ error, title: options.title }, "Failed to send push notification");
-      // Don't throw error - notification failures shouldn't break the main flow
-    }
-  }
-
-  /**
-   * Check if notification service is available
-   */
-  isAvailable(): boolean {
-    return this.isEnabled;
-  }
+export interface PushNotification {
+  title: string;
+  message: string;
+  /** Pushover priority: -2 (lowest) .. 2 (emergency). */
+  priority?: -2 | -1 | 0 | 1 | 2;
+  url?: string;
+  urlTitle?: string;
 }
 
-// Export singleton instance
-export const notificationService = new NotificationService();
+export async function sendPushNotification(notification: PushNotification): Promise<boolean> {
+  if (!env.PUSHOVER_USER_KEY || !env.PUSHOVER_API_TOKEN) {
+    logger.debug("Pushover keys not configured, skipping push notification");
+    return false;
+  }
+
+  const body = new URLSearchParams({
+    token: env.PUSHOVER_API_TOKEN,
+    user: env.PUSHOVER_USER_KEY,
+    title: notification.title,
+    message: notification.message,
+    priority: String(notification.priority ?? 0),
+    ...(notification.url ? { url: notification.url } : {}),
+    ...(notification.urlTitle ? { url_title: notification.urlTitle } : {}),
+  });
+
+  const response = await fetch("https://api.pushover.net/1/messages.json", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  if (!response.ok) {
+    throw new Error(`Pushover request failed with status ${response.status}`);
+  }
+  return true;
+}
+
+export async function sendServerStartupNotification(port: number, nodeEnv: string): Promise<void> {
+  await sendPushNotification({
+    title: "Server started",
+    message: `Server is running on port ${port} in ${nodeEnv} mode`,
+  });
+}
+
+export const notificationService = { sendPushNotification, sendServerStartupNotification };
