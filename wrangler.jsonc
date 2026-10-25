@@ -3,7 +3,7 @@
 //   pnpm exec wrangler login
 //   pnpm exec wrangler d1 create groot          → paste database_id below
 //   pnpm exec wrangler r2 bucket create groot-uploads
-//   pnpm db:migrate:worker                       → apply migrations to D1
+//   (migrations apply on the first request; `pnpm db:migrate:worker` is optional)
 //   pnpm exec wrangler secret put JWT_SECRET_KEY (and ADMIN_AUTH_KEY)
 //   pnpm deploy:worker
 //
@@ -14,8 +14,10 @@
   "main": "apps/web/src/server/entry.worker.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Workers Logs can be switched on in the Cloudflare dashboard. It is not set
-  // here because celld (self-hosted Workers runtime) rejects unknown keys.
+  // Drizzle's .sql migrations are bundled as text and applied on first request.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"] }],
+  // Workers Logs (included in the free plan): console output and errors in the dashboard.
+  "observability": { "enabled": true },
 
   // The built client (pnpm build:client). Asset requests are free and never
   // reach the Worker; only these paths do.

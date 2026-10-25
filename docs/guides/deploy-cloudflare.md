@@ -28,8 +28,10 @@ entry is `apps/web/src/server/entry.worker.ts`.
    the hostname and `ORIGIN` to the `https://` origin the app will be served
    from (`<name>.<account>.workers.dev` or a custom domain), and `RP_NAME` if
    you like. `NODE_ENV` stays `production`. Rename `name` for a new project.
-5. **Apply migrations**: `pnpm db:migrate:worker` (runs
-   `wrangler d1 migrations apply DB --remote` on `apps/web/drizzle`).
+5. **Migrations** need no step: the Worker applies pending files from
+   `apps/web/drizzle/` on its first request after each deploy (bookkeeping in
+   wrangler's `d1_migrations` table, so `pnpm db:migrate:worker` still works
+   if you prefer to migrate ahead of a deploy).
 6. **Secrets**: `pnpm exec wrangler secret put JWT_SECRET_KEY` (≥ 32 chars) and
    `pnpm exec wrangler secret put ADMIN_AUTH_KEY`; optionally `SENTRY_DSN`.
    The Worker refuses to boot in production without them.
@@ -43,14 +45,15 @@ entry is `apps/web/src/server/entry.worker.ts`.
      -d '{"email":"you@example.com","password":"a-long-password"}'
    ```
 
-9. **Check**: `curl https://…/health`, then sign in. Each new migration later
-   is `pnpm db:migrate:worker` followed by `pnpm deploy:worker`.
+9. **Check**: `curl https://…/health`, then sign in. A later schema change is
+   `pnpm db:generate`, commit, `pnpm deploy:worker`; the migration runs on the
+   first request.
 
 ## Local development on workerd
 
 ```bash
-pnpm exec wrangler d1 migrations apply DB --local   # once, and after each new migration
 pnpm dev:worker                                       # builds the client, runs wrangler dev on http://localhost:8787
+                                                      # (local D1 is migrated on the first request)
 pnpm check:worker                                     # dry-run bundle into tmp/worker-build (CI runs this)
 ```
 
@@ -80,54 +83,17 @@ needed. The client is served from `dist/client` without HMR; rerun
 
 ## Notes
 
-- **Migrations are not applied by the Worker.** Run `pnpm db:migrate:worker`
-  before deploying a schema change; the Node entry migrates on boot, the
-  Worker does not.
+- **Migrations run on the first request** of an isolate (`migrateD1()` in
+  `@groot/core/database/d1`, fed by the generated `apps/web/drizzle/index.ts`).
+  Two isolates racing is safe: D1 applies each file in one batch and the second
+  isolate sees it recorded. The Node entry migrates on boot the same way.
 - **Rate limiting** is per isolate in memory. For exact limits add the
   `ratelimits` bindings commented in `wrangler.jsonc` (`AUTH_RATE_LIMITER`,
   `STORAGE_RATE_LIMITER`, `UPLOAD_RATE_LIMITER`); the middleware uses them when
   present.
 - **Jobs run inside the request or the cron invocation** and share its CPU
   budget. Long work should be split into several jobs.
-- **Workspace packages** are resolved through the `alias` block in
-  `wrangler.jsonc` (same as `scripts/build.mjs` does for the Node bundle).
+- **Workspace packages** resolve through the `exports` map in each
+  package's `package.json`, so wrangler bundles the TypeScript sources directly.
 - `wrangler.jsonc` and `apps/web/drizzle/**` are app-owned and never synced
   from the boilerplate.
-
-## Self-hosting the Worker with celld
-
-[celld](https://celld.dev) is a self-hosted, Apache-2.0 runtime for Cloudflare
-Workers apps (Workers, D1, R2, KV, Durable Objects, cron triggers, static
-assets). It reads the same `wrangler.jsonc`, so the Workers build of groot is
-the one to self-host when you want Cloudflare's programming model on your own
-machines. State lives in an S3-compatible bucket you own; nodes are stateless.
-
-`wrangler.jsonc` deliberately uses only keys celld accepts (it stops on unknown
-top-level keys such as `observability`). The static-assets settings groot relies
-on (`not_found_handling`, `run_worker_first`) and `triggers.crons` are supported.
-
-```bash
-curl -fsSL https://celld.dev/install.sh | sh     # or ghcr.io/denoland/celld
-pnpm build:client                                # celld deploys dist/client as assets
-export PATH="$PWD/node_modules/.bin:$PATH"       # celld deploy needs esbuild
-
-# Local: one node, local object store, reads .dev.vars like wrangler dev does
-celld dev .                                      # http://127.0.0.1:9876
-
-# Fleet: point at your bucket (R2, S3, GCS, Azure)
-export CELLD_BUCKET=s3://your-bucket S3_ENDPOINT=... AWS_REGION=... \
-       AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
-celld deploy . --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT" --region "$AWS_REGION"
-celld d1 migrations apply DB --bucket "$CELLD_BUCKET"   # apps/web/drizzle/*.sql
-```
-
-Notes, from celld's documentation rather than from a run in this repository:
-
-- Variables come from `vars` in `wrangler.jsonc`; `celld deploy` does not read
-  `.dev.vars` or `.env`, so provide `JWT_SECRET_KEY`, `ADMIN_AUTH_KEY`, `ORIGIN`
-  and `RP_ID` through your deployment environment as the celld docs describe.
-- D1 on celld is SQLite in a cell: single statements, `batch()` and `RETURNING`
-  work; `BEGIN`/`COMMIT` do not, which is exactly the rule groot already follows.
-- The R2 binding maps to the `r2/<bucket_name>/` prefix of your fleet bucket.
-- Cloudflare-only features (Hyperdrive, AI, browser rendering) are out of scope;
-  groot uses none of them.
