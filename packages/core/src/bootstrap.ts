@@ -1,9 +1,9 @@
-import type { Adapter } from "files-sdk";
 import { loadEnv, type Env, type EnvSource } from "./env";
 import { setConfig, config, type ConfigOverrides } from "./config";
 import { configureLogger } from "./logger/core";
 import { setDb, type Database } from "./database";
-import { setStorageAdapter } from "./storage/files";
+import { setStorageAdapter } from "./storage/storage";
+import type { StorageAdapter } from "./storage/adapter";
 import { setErrorReporter, type ErrorReporter } from "./errors/report";
 
 export interface BootstrapOptions {
@@ -13,8 +13,8 @@ export interface BootstrapOptions {
   config?: ConfigOverrides;
   /** The database handle, or a factory that receives the validated env. */
   db: Database | ((env: Env) => Database);
-  /** files-sdk adapter for uploads (local fs on Node, R2 on Workers). */
-  storage?: Adapter;
+  /** Where uploads live: `localStorage()` on Node, `r2Storage(env.STORAGE)` on Workers. */
+  storage?: StorageAdapter;
   /** Where unexpected errors go (Sentry, ...). */
   reportError?: ErrorReporter;
   /** Human-readable logs. Defaults to on outside production. */

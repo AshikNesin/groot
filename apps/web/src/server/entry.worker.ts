@@ -10,7 +10,7 @@ import type {
 import { drizzle } from "drizzle-orm/d1";
 import * as Sentry from "@sentry/cloudflare";
 import { bootstrap } from "@groot/core/bootstrap";
-import { r2Storage } from "@groot/core/storage/r2.adapter";
+import { r2Storage } from "@groot/core/storage/r2";
 import { runTick } from "@groot/jobs/server/tick";
 import { appConfig } from "./config";
 import { createWebApp, registerJobHandlers } from "./app";

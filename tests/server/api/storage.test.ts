@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { files } from "@groot/core/storage";
+import { storage } from "@groot/core/storage";
 import { copyFile, deleteFolder } from "@groot/core/storage/storage.service";
 import { api, createTestApp, signIn } from "../helpers";
 
@@ -116,7 +116,7 @@ describe("storage API", () => {
         })
       ).status,
     ).toBe(400);
-    await files.upload("archive/2025/report.txt", "r");
+    await storage.put("archive/2025/report.txt", "r");
 
     const deleted = await api<{ deletedCount: number }>(
       app,
@@ -127,17 +127,17 @@ describe("storage API", () => {
       },
     );
     expect(deleted.body.data?.deletedCount).toBe(2);
-    expect(await files.exists("archive/2025/report.txt")).toBe(false);
+    expect(await storage.head("archive/2025/report.txt")).toBeNull();
   });
 });
 
 describe("storage service", () => {
   it("copies files and reports missing sources", async () => {
-    await files.upload("copy/src.txt", "hello copy");
+    await storage.put("copy/src.txt", "hello copy");
     expect(await copyFile({ oldPath: "copy/src.txt", newPath: "copy/dst.txt" })).toEqual({
       newPath: "copy/dst.txt",
     });
-    expect(await (await files.download("copy/dst.txt")).text()).toBe("hello copy");
+    expect(new TextDecoder().decode((await storage.get("copy/dst.txt"))!.bytes)).toBe("hello copy");
     await expect(copyFile({ oldPath: "missing.txt", newPath: "x.txt" })).rejects.toThrow(
       /Source file not found/,
     );
