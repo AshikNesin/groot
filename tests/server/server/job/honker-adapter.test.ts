@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
 import { HonkerAdapter } from "@groot/jobs/server/honker-adapter";
 import type { JobContext } from "@groot/jobs/server/adapter";
 import { isSqlite } from "@groot/core/database/engine";
+import { resolveSqlitePath } from "@groot/core/database/client";
+import { env } from "@groot/core/env";
+import Database from "better-sqlite3";
 
 // These tests exercise the honker adapter against a real SQLite file. They
 // prove enqueue → claim → deliver → ack/retry/dead-letter end-to-end on
@@ -220,4 +223,48 @@ runIfSqlite("HonkerAdapter (SQLite job queue)", () => {
     expect(found?.state).toBe("completed");
     expect(found?.completedon).toBeTruthy();
   });
+
+  // Regression: the adapter claimed with a 30s visibility timeout and never
+  // extended it, so a handler running past 30s was claimed and run again and
+  // its completion UPDATE matched nothing (a 45s job ran 3 times, never
+  // completed). work() now heartbeats every 10s; observe the lease move.
+  it(
+    "extends the claim while a long handler runs, then completes once",
+    { timeout: 25_000 },
+    async () => {
+      const db = new Database(resolveSqlitePath(env.DATABASE_URL ?? ""), { readonly: true });
+      const claimOf = (id: string) =>
+        (
+          db.prepare("SELECT claim_expires_at FROM _honker_live WHERE id = ?").get(Number(id)) as {
+            claim_expires_at: number | null;
+          }
+        ).claim_expires_at;
+      let runs = 0;
+      const leases: Array<number | null> = [];
+      let resolveWork!: () => void;
+      const workDone = new Promise<void>((r) => (resolveWork = r));
+
+      await adapter.start();
+      await adapter.work(
+        "long-claim",
+        { pollingIntervalSeconds: 1, batchSize: 1 },
+        async (jobs) => {
+          runs++;
+          leases.push(claimOf(jobs[0].id));
+          await new Promise((r) => setTimeout(r, 11_000));
+          leases.push(claimOf(jobs[0].id));
+          resolveWork();
+        },
+      );
+
+      const jobId = await adapter.send("long-claim", {});
+      await workDone;
+      await new Promise((r) => setTimeout(r, 200));
+
+      expect(runs).toBe(1);
+      expect(leases[1]!).toBeGreaterThan(leases[0]!);
+      expect((await adapter.getJobById("long-claim", jobId))?.state).toBe("completed");
+      db.close();
+    },
+  );
 });

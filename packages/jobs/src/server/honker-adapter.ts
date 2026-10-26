@@ -27,6 +27,14 @@ import honkerDefault, {
 // imports (e.g. `open`) don't resolve. The default import is the whole module
 // object; type-only named imports are erased at runtime and work fine.
 const openHonker = honkerDefault.open;
+
+/**
+ * Claim lease for a running job. honker re-delivers a job whose claim lapses,
+ * so `work()` heartbeats the claim while the handler runs; the lease only
+ * bounds how long a crashed worker's job stays invisible before a retry.
+ */
+const VISIBILITY_TIMEOUT_S = 30;
+const HEARTBEAT_INTERVAL_MS = (VISIBILITY_TIMEOUT_S * 1000) / 3;
 import { resolveSqlitePath } from "@groot/core/database/client";
 import { env } from "@groot/core/env";
 import { logger } from "@groot/core/logger";
@@ -250,7 +258,7 @@ export class HonkerAdapter implements JobQueueAdapter {
   async send(name: string, data: unknown, options?: SendJobOptions): Promise<string> {
     const merged = { ...defaultJobOptions, ...options };
     const queue = this.db.queue(name, {
-      visibilityTimeoutS: 30,
+      visibilityTimeoutS: VISIBILITY_TIMEOUT_S,
       maxAttempts: merged.retryLimit ?? 3,
     });
     const id = queue.enqueue(data as JsonValue, {
@@ -318,7 +326,7 @@ export class HonkerAdapter implements JobQueueAdapter {
     handler: (jobs: JobContext[]) => Promise<void>,
   ): Promise<void> {
     const queue = this.db.queue(name, {
-      visibilityTimeoutS: 30,
+      visibilityTimeoutS: VISIBILITY_TIMEOUT_S,
       maxAttempts: 3,
     });
     const workerId = `${name}-${process.pid}`;
@@ -339,6 +347,15 @@ export class HonkerAdapter implements JobQueueAdapter {
         }
         if (!job) break;
         const batch: JobContext[] = [{ id: String(job.id), name, data: job.payload }];
+        // Without this, a handler running past the lease is claimed and run
+        // again, and its completion UPDATE below matches nothing.
+        const heartbeat = setInterval(() => {
+          try {
+            job.heartbeat(VISIBILITY_TIMEOUT_S);
+          } catch {
+            /* DB closing during shutdown; the claim simply lapses */
+          }
+        }, HEARTBEAT_INTERVAL_MS);
         try {
           await handler(batch);
           // Mark the job as 'done' in-place instead of calling job.ack().
@@ -364,6 +381,8 @@ export class HonkerAdapter implements JobQueueAdapter {
               /* already dead-lettered */
             }
           }
+        } finally {
+          clearInterval(heartbeat);
         }
       }
     })();
