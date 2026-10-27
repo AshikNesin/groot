@@ -53,7 +53,10 @@ function SelectTrigger({
 function SelectContent({
   className,
   children,
-  position = "item-aligned",
+  // Popper: a dropdown anchored below the trigger, at least as wide as it.
+  // Radix's "item-aligned" opens the list on top of the trigger instead,
+  // covering it and the fields around it; pass it explicitly to opt in.
+  position = "popper",
   align = "center",
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
