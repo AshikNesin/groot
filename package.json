@@ -1,6 +1,6 @@
 {
   "name": "groot",
-  "version": "2.6.2",
+  "version": "3.0.0",
   "description": "A minimal boilerplate for building Hono + React applications on Node or Cloudflare Workers",
   "keywords": [],
   "homepage": "https://github.com/AshikNesin/groot#readme",

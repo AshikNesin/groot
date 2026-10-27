@@ -1,5 +1,13 @@
 # @groot/ui
 
+## 0.7.3
+
+### Patch Changes
+
+- [`6209997`](https://github.com/AshikNesin/groot/commit/620999778ed329ee20b55f810f80b368db158dd4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Select: the menu gets `p-1` on its viewport (it sat on `SelectGroup`, so ungrouped items touched the menu's edge), triggers default to `w-full` instead of `w-fit` so they match the inputs beside them (pass a width class, e.g. `w-fit`, for compact triggers), and the menu aligns to the trigger's start edge instead of centring.
+
+- [`8ab9eee`](https://github.com/AshikNesin/groot/commit/8ab9eeee9b3029330f8f70d06e6cf31b3f3eb42f) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `SelectContent` now defaults to `position="popper"`, a dropdown anchored below the trigger and at least as wide as it. The previous default, Radix's `"item-aligned"`, opened the list on top of the trigger, covering the selected value and the fields around it. Pass `position="item-aligned"` to keep the old behaviour.
+
 ## 0.7.2
 
 ### Patch Changes
