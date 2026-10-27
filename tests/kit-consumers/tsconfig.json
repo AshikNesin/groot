@@ -18,10 +18,5 @@
       "@groot/ai/*": ["../../packages/ai/src/*"]
     }
   },
-  "include": [
-    "./consumer.tsx",
-    "../../env.d.ts",
-    "../../packages/core/src/types/express.d.ts",
-    "../../packages/core/src/ambient.d.ts"
-  ]
+  "include": ["./consumer.tsx"]
 }

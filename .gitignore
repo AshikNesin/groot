@@ -6,15 +6,11 @@ dist/
 # Environment variables
 .env
 .env.*
-!.env.schema
+!.env.example
 
-# Auto-generated env types
-env.d.ts
 /.DS_Store
 pnpm-debug.log*
 
-/packages/core/generated
-packages/database/generated/prisma
 playwright-report/
 test-results/
 .pnpm-store/
@@ -22,8 +18,6 @@ test-results/
 # Verification screenshots (agent-run proof captures, not repo assets)
 /.screenshots/
 
-# Local config overrides
-config.local.yml
 
 # Local storage (files-sdk fs adapter dev root)
 /local/
@@ -49,5 +43,11 @@ service-account.json
 
 settings.local.json
 .claude/settings.local.json
-packages/core/generated
 .auto/
+
+# Cloudflare Workers local state (wrangler dev) and dry-run bundles
+.wrangler/
+/tmp/worker-build/
+
+# wrangler dev secrets (copy from .dev.vars.example)
+.dev.vars

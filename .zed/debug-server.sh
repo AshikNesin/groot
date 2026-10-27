@@ -1,13 +1,8 @@
-#!/bin/bash
-# Wrapper for Zed debugger: runs node through portless + varlock
-# All arguments ($@) are passed to node (including --inspect-brk from the debugger)
-
-PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$PROJECT_ROOT"
-export PATH="$PROJECT_ROOT/node_modules/.bin:$PATH"
-
-if command -v portless &>/dev/null && [ "${PORTLESS}" != "0" ]; then
-  exec portless run --name groot varlock run -- node "$@"
+#!/usr/bin/env bash
+# Wrapper for the Zed debugger: runs node through portless when available.
+# Usage: .zed/debug-server.sh <node args>
+if command -v portless >/dev/null 2>&1; then
+  exec portless run --name groot node "$@"
 else
-  exec varlock run -- node "$@"
+  exec node "$@"
 fi

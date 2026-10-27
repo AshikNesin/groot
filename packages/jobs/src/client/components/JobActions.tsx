@@ -10,11 +10,15 @@ type Actions = {
   onDelete: () => void;
 };
 
-/** State-dependent action buttons for a job (retry / re-run / resume / cancel / delete). */
+/**
+ * State-dependent action buttons for a job (retry / re-run / resume / cancel /
+ * delete). Mirrors the server's rules: retry for failed or cancelled jobs,
+ * cancel for created or active, resume for cancelled only.
+ */
 export function JobActions({ state, ...actions }: { state: Job["state"] } & Actions) {
   return (
     <div className="flex items-center gap-2 shrink-0">
-      {state === "failed" && (
+      {(state === "failed" || state === "cancelled") && (
         <Button variant="outline" onClick={actions.onRetry} size="sm">
           <RefreshCw className="size-4" />
           Retry
@@ -32,7 +36,7 @@ export function JobActions({ state, ...actions }: { state: Job["state"] } & Acti
           Resume
         </Button>
       )}
-      {(state === "active" || state === "created" || state === "retry") && (
+      {(state === "active" || state === "created") && (
         <Button variant="outline" onClick={actions.onCancel} size="sm">
           <X className="size-4" />
           Cancel

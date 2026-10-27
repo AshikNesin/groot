@@ -1,8 +1,18 @@
-// Runs once before the test suite. NODE_ENV is set to "test" by the `test`
-// script, and varlock resolves TEST_DATABASE_URL / DATABASE_URL to the
-// isolated *_test database. The guard MUST run before any Prisma import so a
-// misconfigured URL can never open a connection to a non-test database.
-import { assertTestDatabase } from "./_db-guard";
+/**
+ * Vitest setup for server tests: a fresh in-memory SQLite database per test
+ * file (migrations applied), in-memory file storage, jobs disabled so tests
+ * drive `runTick()` explicitly, silent logs.
+ */
+import { bootstrap } from "@groot/core/bootstrap";
+import { createSqliteDb } from "@groot/core/database/node";
+import { memoryStorage } from "@groot/core/storage/memory";
 
-process.env.NODE_ENV ??= "test";
-assertTestDatabase(process.env.TEST_DATABASE_URL);
+process.env.NODE_ENV = "test";
+
+bootstrap({
+  env: { ...process.env, NODE_ENV: "test", DATABASE_URL: ":memory:" },
+  config: { jobs: { enabled: false }, logging: { level: "silent" } },
+  db: createSqliteDb(":memory:", { migrationsFolder: "apps/web/drizzle" }),
+  storage: memoryStorage(),
+  prettyLogs: false,
+});
