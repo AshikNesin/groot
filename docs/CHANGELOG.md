@@ -1,5 +1,9 @@
 # Docs Changelog
 
+## 2026-10-27
+
+- `guides/deploy.md` and `features/storage.md`: mount the Node deploy's persistent volume at `/data`, instead of `/app/data`, so it doesn't depend on the build's working directory or hide the repo's `data/` folder. Production keeps the database at `/data/prod.db` and uploads at `/data/uploads` by default, so `DATABASE_URL` and `UPLOADS_DIR` are optional
+
 ## 2026-10-25
 
 - Rewrote the documentation for the Hono + Drizzle + SQLite stack that runs on Node and Cloudflare Workers ([ADR 0004](./adr/0004-hono-drizzle-sqlite-workers.md)):

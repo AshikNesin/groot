@@ -5,7 +5,8 @@
  * one-off runs. For Cloudflare D1 use `pnpm db:migrate:worker`.
  */
 import { createSqliteDb } from "@groot/core/database/node";
+import { defaultDatabaseUrl } from "@groot/core/env";
 
-const url = process.env.DATABASE_URL ?? "file:./data/dev.db";
+const url = process.env.DATABASE_URL || defaultDatabaseUrl(process.env.NODE_ENV);
 createSqliteDb(url, { migrationsFolder: "apps/web/drizzle" });
 console.log(`✓ Migrations applied to ${url}`);

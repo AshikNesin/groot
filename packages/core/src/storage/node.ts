@@ -21,9 +21,26 @@ import {
   type StoredObject,
 } from "./adapter";
 import { getContentType } from "./storage.utils";
+import { resolveSqlitePath } from "../database/node";
+import type { Env } from "../env";
 
 /** Default upload root for the Node runtime (git-ignored). */
 export const LOCAL_UPLOADS_ROOT = "./local/uploads";
+
+/**
+ * Upload root for the Node entry. `UPLOADS_DIR` wins when set. In production the
+ * default is `uploads/` next to the SQLite file (`file:/data/prod.db` →
+ * `/data/uploads`), so the volume that keeps the database keeps the files too.
+ * Elsewhere the default is LOCAL_UPLOADS_ROOT.
+ */
+export function uploadsRoot(
+  env: Pick<Env, "NODE_ENV" | "DATABASE_URL"> & { UPLOADS_DIR?: string },
+): string {
+  if (env.UPLOADS_DIR) return env.UPLOADS_DIR;
+  if (env.NODE_ENV !== "production") return LOCAL_UPLOADS_ROOT;
+  const file = resolveSqlitePath(env.DATABASE_URL);
+  return file === ":memory:" ? LOCAL_UPLOADS_ROOT : path.join(path.dirname(file), "uploads");
+}
 
 /**
  * Filesystem storage for Node. Objects are plain files under `root`; the

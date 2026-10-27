@@ -17,10 +17,21 @@ export const DEV_DEFAULTS = {
   ADMIN_AUTH_KEY: "dev-only-admin-key",
 } as const;
 
+/**
+ * Where the Node runtime keeps SQLite when `DATABASE_URL` is unset: `data/dev.db`
+ * in the checkout during development, `/data/prod.db` in production, so a host
+ * only has to mount a persistent volume at `/data`.
+ */
+export function defaultDatabaseUrl(nodeEnv?: string): string {
+  return nodeEnv === "production" ? "file:/data/prod.db" : "file:./data/dev.db";
+}
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  /** SQLite file for the Node runtime. Ignored on Workers, which bind D1. */
-  DATABASE_URL: z.string().default("file:./data/dev.db"),
+  /** SQLite file for the Node runtime. Ignored on Workers, which bind D1. Default: `defaultDatabaseUrl()`. */
+  DATABASE_URL: z.string().optional(),
+  /** Node only: where uploads live. Default: `uploads/` next to the SQLite file (`/data/uploads` in production). */
+  UPLOADS_DIR: z.string().optional(),
   PORT: z.coerce.number().int().positive().default(3000),
   JWT_SECRET_KEY: z.string().min(32, "must be at least 32 characters").optional(),
   ADMIN_AUTH_KEY: z.string().min(1).optional(),
@@ -45,7 +56,8 @@ export const envSchema = z.object({
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
-export type Env = Omit<ParsedEnv, "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY"> & {
+export type Env = Omit<ParsedEnv, "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY"> & {
+  DATABASE_URL: string;
   JWT_SECRET_KEY: string;
   ADMIN_AUTH_KEY: string;
 };
@@ -82,6 +94,7 @@ export function parseEnv(source: EnvSource): Env {
 
   const env: Env = {
     ...parsed,
+    DATABASE_URL: parsed.DATABASE_URL ?? defaultDatabaseUrl(parsed.NODE_ENV),
     JWT_SECRET_KEY: secret("JWT_SECRET_KEY"),
     ADMIN_AUTH_KEY: secret("ADMIN_AUTH_KEY"),
   };

@@ -25,9 +25,12 @@ module and is installed on the host by `pnpm install`.
 ## Coolify
 
 1. **+ New Resource → Application**, pick the repo, **Build Pack → Railpack**.
-2. **Persistent Storage**: a volume mounted at `/app/data`, and
-   `DATABASE_URL=file:/app/data/groot.db`. Without it the database is lost on
-   every redeploy. Set **Container naming** to a consistent name (no rolling
+2. **Persistent Storage**: a volume mounted at `/data`. Production stores the
+   database at `/data/prod.db` and uploads at `/data/uploads` by default, so
+   no `DATABASE_URL` is needed. Without the volume the data is lost on
+   every redeploy. Mount it outside the app directory (Railpack builds into
+   `/app`): a path like `/app/data` depends on the build's working directory
+   and hides the repo's own `data/` folder. Set **Container naming** to a consistent name (no rolling
    updates): two processes must never share the SQLite file.
 3. **Environment variables** (table below).
 4. **Deploy.** Point the healthcheck at `/health` (returns 503 while shutting
@@ -38,7 +41,8 @@ module and is installed on the host by `pnpm install`.
 | Variable               | Required | Value                                                               |
 | ---------------------- | -------- | ------------------------------------------------------------------- |
 | `NODE_ENV`             | yes      | `production`                                                        |
-| `DATABASE_URL`         | yes      | `file:/app/data/groot.db` (on the volume)                           |
+| `DATABASE_URL`         | no       | defaults to `file:/data/prod.db` (on the volume)                    |
+| `UPLOADS_DIR`          | no       | defaults to `/data/uploads` (next to the database)                  |
 | `JWT_SECRET_KEY`       | yes      | ≥ 32 random characters                                              |
 | `ADMIN_AUTH_KEY`       | yes      | random; the `X-Admin-Auth-Key` header for user management           |
 | `RP_ID`, `ORIGIN`      | yes      | `app.example.com`, `https://app.example.com` (passkeys)             |
@@ -64,9 +68,8 @@ curl -X POST https://app.example.com/api/v1/auth/users \
 
 ## Notes
 
-- **Uploads** go to `./local/uploads` relative to the working directory. Put
-  that on a volume too (`/app/local`), or pass a root on the data volume:
-  `localStorage("/app/data/uploads")` in `apps/web/src/server/entry.node.ts`.
+- **Uploads** go to `/data/uploads` in production (beside the database) and to
+  `./local/uploads` otherwise. Set `UPLOADS_DIR` to move them.
 - **Graceful shutdown**: on `SIGTERM` the server flips `/health` to 503, waits
   two seconds for the load balancer, stops the job poller (waiting for the
   in-flight tick), closes the listener and exits.

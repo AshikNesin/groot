@@ -99,9 +99,9 @@ examples in [API requests](../examples/api-requests.md#storage-jwt).
 ## Runtime notes
 
 - **Node**: files live under `./local/uploads` relative to the working
-  directory (git-ignored). In production put that directory on the persistent
-  volume, or pass a root on the data volume:
-  `localStorage("/app/data/uploads")` in `entry.node.ts`.
+  directory (git-ignored). In production they default to `/data/uploads`, next
+  to the SQLite file (`uploadsRoot(env)` in `@groot/core/storage/node`); set
+  `UPLOADS_DIR` to use another folder.
 - **Workers**: the `STORAGE` R2 binding in `wrangler.jsonc`. Bucket bindings
   have no signed URLs, so downloads always stream through the API. The free
   plan includes 10 GB.
