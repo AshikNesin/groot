@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Scan from the repo root: @tailwindcss/vite otherwise scans only Vite's root
+   (apps/web) and misses classes used in packages/*. */
+@import "tailwindcss" source("../../..");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
