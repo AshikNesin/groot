@@ -122,15 +122,15 @@ all and is the drizzle-kit entry. See [Database migrations](./database-migration
 `bootstrap({ env, config, db, storage, reportError })` wires, in order, env →
 config → logger → db → storage → error reporter. Each entry calls it once:
 
-|          | `entry.node.ts`                                                        | `entry.worker.ts`                              |
-| -------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
-| env      | `process.env` (+ `.env` via `process.loadEnvFile` when present)        | Worker vars + secrets bindings                 |
-| db       | `createSqliteDb(DATABASE_URL, { migrationsFolder })`, migrates on boot | `drizzle(env.DB)` (D1)                         |
-| storage  | `localStorage()` → `./local/uploads`                                   | `r2Storage(env.STORAGE)`                       |
-| errors   | `@sentry/node` when `SENTRY_DSN` is set                                | `@sentry/cloudflare` `withSentry`              |
-| client   | Vite middleware (dev) / `dist/client` + SPA fallback (prod)            | Static Assets; `run_worker_first` for `/api/*` |
-| jobs     | `startWorkers()` poller                                                | `scheduled` handler → `runTick()`              |
-| shutdown | `SIGTERM` → `/health` 503 → stop workers → close                       | n/a                                            |
+|          | `entry.node.ts`                                                                               | `entry.worker.ts`                              |
+| -------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| env      | `process.env` (+ `.env` via `process.loadEnvFile` when present)                               | Worker vars + secrets bindings                 |
+| db       | `createSqliteDb(DATABASE_URL, { migrationsFolder })`, migrates on boot                        | `drizzle(env.DB)` (D1)                         |
+| storage  | `localStorage(uploadsRoot(env))` → `/data/uploads` in production, `./local/uploads` otherwise | `r2Storage(env.STORAGE)`                       |
+| errors   | `@sentry/node` when `SENTRY_DSN` is set                                                       | `@sentry/cloudflare` `withSentry`              |
+| client   | Vite middleware (dev) / `dist/client` + SPA fallback (prod)                                   | Static Assets; `run_worker_first` for `/api/*` |
+| jobs     | `startWorkers()` poller                                                                       | `scheduled` handler → `runTick()`              |
+| shutdown | `SIGTERM` → `/health` 503 → stop workers → close                                              | n/a                                            |
 
 Core stays runtime-neutral: Web APIs only (`crypto.subtle`, `fetch`,
 `TextEncoder`), with `node:` imports confined to `database/node.ts`,

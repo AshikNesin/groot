@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { DEV_DEFAULTS, parseEnv } from "@groot/core/env";
+import { DEV_DEFAULTS, defaultDatabaseUrl, parseEnv } from "@groot/core/env";
 
 describe("env", () => {
   it("boots with development defaults when nothing is set", () => {
@@ -37,6 +37,13 @@ describe("env", () => {
       RP_ID: "app.example.com",
     });
     expect(env.ORIGIN).toBe("https://app.example.com");
+    expect(env.DATABASE_URL).toBe("file:/data/prod.db");
+  });
+
+  it("keeps an explicit DATABASE_URL in every environment", () => {
+    expect(parseEnv({ DATABASE_URL: ":memory:" }).DATABASE_URL).toBe(":memory:");
+    expect(defaultDatabaseUrl("test")).toBe("file:./data/dev.db");
+    expect(defaultDatabaseUrl("production")).toBe("file:/data/prod.db");
   });
 
   it("ignores non-string binding values (Workers env objects)", () => {

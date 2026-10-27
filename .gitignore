@@ -26,6 +26,9 @@ test-results/
 /data/*.db-journal
 /data/*.db-wal
 /data/*.db-shm
+# Production volume layout (`file:/data/prod.db`): uploads and backups sit beside it
+/data/uploads/
+/data/backups/
 
 # Scratch / generated SQL from scripts (e.g. pnpm db:baseline)
 /tmp/

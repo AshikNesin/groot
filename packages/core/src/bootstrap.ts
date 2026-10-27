@@ -13,8 +13,11 @@ export interface BootstrapOptions {
   config?: ConfigOverrides;
   /** The database handle, or a factory that receives the validated env. */
   db: Database | ((env: Env) => Database);
-  /** Where uploads live: `localStorage()` on Node, `r2Storage(env.STORAGE)` on Workers. */
-  storage?: StorageAdapter;
+  /**
+   * Where uploads live, or a factory that receives the validated env:
+   * `localStorage(uploadsRoot(env))` on Node, `r2Storage(env.STORAGE)` on Workers.
+   */
+  storage?: StorageAdapter | ((env: Env) => StorageAdapter);
   /** Where unexpected errors go (Sentry, ...). */
   reportError?: ErrorReporter;
   /** Human-readable logs. Defaults to on outside production. */
@@ -35,6 +38,10 @@ export function bootstrap(options: BootstrapOptions): void {
     base: { service: config.app.name.toLowerCase(), env: env.NODE_ENV },
   });
   setDb(typeof options.db === "function" ? options.db(env) : options.db);
-  if (options.storage) setStorageAdapter(options.storage);
+  if (options.storage) {
+    setStorageAdapter(
+      typeof options.storage === "function" ? options.storage(env) : options.storage,
+    );
+  }
   if (options.reportError) setErrorReporter(options.reportError);
 }

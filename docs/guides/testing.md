@@ -158,7 +158,7 @@ it("renders", () => {
 (`tsx scripts/seed.ts && tsx watch apps/web/src/server/entry.node.ts` on
 `http://localhost:3000`, so the demo user exists) and runs `tests/e2e/*.spec.ts`
 in Chromium: headed locally, headless in CI. `DATABASE_URL` is inherited from
-your environment (default `file:./data/dev.db`).
+your environment (default `file:./data/dev.db` outside production).
 
 ## Continuous integration
 

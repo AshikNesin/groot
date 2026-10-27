@@ -11,7 +11,7 @@ import { config } from "@groot/core/config";
 import { logger } from "@groot/core/logger";
 import { markShuttingDown } from "@groot/core/app";
 import { createSqliteDb } from "@groot/core/database/node";
-import { localStorage } from "@groot/core/storage/node";
+import { localStorage, uploadsRoot } from "@groot/core/storage/node";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
 import { appConfig } from "./config";
@@ -56,7 +56,7 @@ bootstrap({
   config: appConfig,
   db: (validated) =>
     createSqliteDb(validated.DATABASE_URL, { migrationsFolder: findMigrationsFolder() }),
-  storage: localStorage(),
+  storage: (validated) => localStorage(uploadsRoot(validated)),
   reportError: (error, context) => Sentry.captureException(error, { extra: context }),
 });
 
