@@ -35,6 +35,18 @@ onlyBuiltDependencies:
   - workerd
 
 overrides:
+  # Extensions are recognised with `instanceof` against @codemirror/state's
+  # classes, so a second copy (e.g. pulled in by @codemirror/view or
+  # @uiw/react-codemirror) throws "Unrecognized extension value in extension
+  # set" when the editor mounts. Keep exactly one copy of each core package;
+  # bump these together with the root package.json pins.
+  "@codemirror/autocomplete": "6.20.3"
+  "@codemirror/commands": "6.10.4"
+  "@codemirror/language": "6.12.4"
+  "@codemirror/lint": "6.9.7"
+  "@codemirror/search": "6.7.1"
+  "@codemirror/state": "6.7.1"
+  "@codemirror/view": "6.43.4"
   vite: "catalog:"
   vitest: "catalog:"
 

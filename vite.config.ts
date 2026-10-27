@@ -1,5 +1,6 @@
 import { defineConfig } from "vite-plus";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -50,6 +51,11 @@ export default defineConfig({
   root: "apps/web",
   plugins: [
     react(),
+    // The Vite plugin, not @tailwindcss/postcss: under PostCSS, Vite rewrites
+    // url()s after Tailwind has inlined @imports and lost their source files,
+    // so @fontsource's relative ./files/*.woff2 never resolved and the fonts
+    // 404'd to index.html in production.
+    tailwindcss(),
     ...(release && authToken && process.env.SENTRY_ORG
       ? [
           sentryVitePlugin({
@@ -117,10 +123,6 @@ export default defineConfig({
         : undefined,
   },
   publicDir: "./public",
-
-  css: {
-    postcss: path.resolve(rootDir, "postcss.config.js"),
-  },
 
   // Linting configuration
   lint: {
