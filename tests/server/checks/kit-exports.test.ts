@@ -6,7 +6,8 @@ import { describe, expect, it } from "vite-plus/test";
 /**
  * Kit export guard (scripts/check-kit-exports.ts).
  *
- * The script keeps the explicit exports maps of @groot/ui and @groot/jobs in
+ * The script keeps the explicit exports maps of @groot/ui, @groot/jobs and
+ * @groot/ai in
  * agreement with their source files and with the imports of the compiled
  * consumer fixture. A new module, a removed subpath, or a fixture that stops
  * exercising a subpath must fail a check, because the fixture is what forces
