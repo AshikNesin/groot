@@ -7,34 +7,42 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Warm monochrome palette: off-white and near-black surfaces with a faint warm
+ * cast, hairline borders drawn from the foreground, and an achromatic primary.
+ * Raw colour values live only in this file (pnpm check:tokens).
+ */
 :root {
+  /* Native controls (scrollbars, form widgets) follow the theme. */
+  color-scheme: light;
+
   /* Base colors */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.98 0.0017 67.8);
+  --foreground: oklch(0.115 0 0);
 
   /* Card */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.115 0 0);
 
   /* Popover */
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.115 0 0);
 
   /* Primary */
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.115 0 0);
+  --primary-foreground: oklch(0.991 0 0);
 
   /* Secondary */
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.952 0.0029 84.6);
+  --secondary-foreground: oklch(0.115 0 0);
 
   /* Muted */
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted: oklch(0.952 0.0029 84.6);
+  --muted-foreground: oklch(0.5 0 0);
 
   /* Accent */
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --accent: oklch(0.952 0.0029 84.6);
+  --accent-foreground: oklch(0.115 0 0);
 
   /* Destructive */
   --destructive: oklch(0.577 0.245 27.325);
@@ -51,12 +59,12 @@
   --info-foreground: hsl(0 0% 98%);
 
   /* Border & Input */
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: oklch(0.16 0.007 78.1 / 8%);
+  --input: oklch(0.922 0.0029 84.6);
+  --ring: oklch(0.115 0 0 / 30%);
 
   /* Radius */
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
   /* Charts */
   --chart-1: oklch(0.87 0 0);
@@ -66,14 +74,14 @@
   --chart-5: oklch(0.269 0 0);
 
   /* Sidebar */
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.965 0.0025 48.7);
+  --sidebar-foreground: oklch(0.115 0 0);
+  --sidebar-primary: oklch(0.115 0 0);
+  --sidebar-primary-foreground: oklch(0.991 0 0);
+  --sidebar-accent: oklch(0.115 0 0 / 4%);
+  --sidebar-accent-foreground: oklch(0.115 0 0);
+  --sidebar-border: oklch(0.16 0.007 78.1 / 8%);
+  --sidebar-ring: oklch(0.115 0 0 / 30%);
 }
 
 @theme inline {
@@ -129,37 +137,57 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  color-scheme: dark;
+  /* Muted and secondary sit one step above the card so hover and selected
+     fills stay visible on cards, not only on the page background. */
+  --background: oklch(0.183 0.0026 67.7);
+  --foreground: oklch(0.991 0 0);
+  --card: oklch(0.24 0.004 84.6);
+  --card-foreground: oklch(0.991 0 0);
+  --popover: oklch(0.24 0.004 84.6);
+  --popover-foreground: oklch(0.991 0 0);
+  --primary: oklch(0.991 0 0);
+  --primary-foreground: oklch(0.115 0 0);
+  --secondary: oklch(0.281 0.0039 84.6);
+  --secondary-foreground: oklch(0.991 0 0);
+  --muted: oklch(0.281 0.0039 84.6);
+  --muted-foreground: oklch(0.699 0 0);
+  --accent: oklch(0.281 0.0039 84.6);
+  --accent-foreground: oklch(0.991 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --border: oklch(0.991 0 0 / 8%);
+  --input: oklch(0.991 0 0 / 10%);
+  --ring: oklch(0.991 0 0 / 30%);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.205 0.0025 67.7);
+  --sidebar-foreground: oklch(0.991 0 0);
+  --sidebar-primary: oklch(0.991 0 0);
+  --sidebar-primary-foreground: oklch(0.115 0 0);
+  --sidebar-accent: oklch(0.991 0 0 / 8%);
+  --sidebar-accent-foreground: oklch(0.991 0 0);
+  --sidebar-border: oklch(0.991 0 0 / 8%);
+  --sidebar-ring: oklch(0.991 0 0 / 30%);
+}
+
+/* CodeMirror chrome follows the theme tokens; syntax colours stay
+   CodeMirror's. The wrapper class (from @uiw/react-codemirror) adds the
+   specificity needed to beat its injected light / One Dark theme. */
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor {
+  background-color: transparent;
+  color: var(--foreground);
+}
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor .cm-gutters {
+  background-color: transparent;
+  color: var(--muted-foreground);
+  border-right: 1px solid var(--border);
+}
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor .cm-activeLine,
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor .cm-activeLineGutter {
+  background-color: color-mix(in oklch, var(--foreground) 4%, transparent);
 }
 
 .cm-json-link {
@@ -175,7 +203,10 @@
   }
   body {
     @apply bg-background text-foreground;
-    min-height: 100vh;
+    /* dvh, not vh: on mobile the URL bar eats into 100vh. */
+    min-height: 100dvh;
+    /* A quiet thumb on no track; inherited by every scroll container. */
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent;
   }
   html {
     @apply font-sans;

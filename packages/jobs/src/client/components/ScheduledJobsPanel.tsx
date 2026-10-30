@@ -42,7 +42,7 @@ export function ScheduledJobsPanel({ scheduledJobs, loading, onEdit, onCancel }:
                 <div className="col-span-3 font-mono text-xs text-muted-foreground">{job.cron}</div>
                 <div className="col-span-2 text-muted-foreground">{job.timezone || "UTC"}</div>
                 <div className="col-span-3">
-                  <pre className="font-mono text-[11px] bg-muted px-1.5 py-1 rounded truncate max-w-xs">
+                  <pre className="font-mono text-[11px] bg-muted px-1.5 py-1 rounded-md truncate max-w-xs">
                     {JSON.stringify(job.data)}
                   </pre>
                 </div>
