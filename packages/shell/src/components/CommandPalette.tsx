@@ -1,17 +1,10 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Settings,
-  LayoutDashboard,
-  CheckSquare,
-  HardDrive,
-  Briefcase,
-  LogOut,
-  Search,
-  type LucideIcon,
-} from "lucide-react";
-import { useAuthStore } from "@groot/shell/store/auth";
+import { LogOut, Search, type LucideIcon } from "lucide-react";
 import { useCommandPaletteStore } from "@groot/shell/store/command-palette";
+import { useShellConfig } from "@groot/shell/lib/shell-config";
+import { THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
+import { useSignOut } from "@groot/shell/hooks/useSignOut";
 import { Dialog, DialogContent, DialogTitle } from "@groot/ui/dialog";
 import {
   Command,
@@ -70,12 +63,18 @@ export function CommandPaletteTrigger({ iconOnly = false }: { iconOnly?: boolean
   );
 }
 
-/** The actual command palette dialog — render this once at the app root. */
-export function CommandPaletteDialog({ groups }: { groups?: CommandGroupEntry[] }) {
+/**
+ * The command palette dialog: render once at the app root. It lists the
+ * `ShellConfig.nav` destinations, then the app's own `groups`, then the
+ * built-in Theme and Account (log out) commands.
+ */
+export function CommandPaletteDialog({ groups = [] }: { groups?: CommandGroupEntry[] }) {
   const open = useCommandPaletteStore((state) => state.open);
   const setOpen = useCommandPaletteStore((state) => state.setOpen);
   const navigate = useNavigate();
-  const logout = useAuthStore((state) => state.logout);
+  const { nav } = useShellConfig();
+  const { setTheme } = useTheme();
+  const signOut = useSignOut();
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {
@@ -85,46 +84,36 @@ export function CommandPaletteDialog({ groups }: { groups?: CommandGroupEntry[] 
     [setOpen],
   );
 
-  const handleLogout = () => {
-    runCommand(() => {
-      logout();
-      navigate("/login");
-    });
-  };
-
-  const resolvedGroups: CommandGroupEntry[] = groups ?? [
+  const resolvedGroups: CommandGroupEntry[] = [
+    ...(nav.length > 0
+      ? [
+          {
+            id: "shell-navigation",
+            heading: "Navigation",
+            items: nav.map((item) => ({
+              id: item.to,
+              label: item.label,
+              icon: item.icon,
+              onSelect: () => navigate(item.to),
+            })),
+          },
+        ]
+      : []),
+    ...groups,
     {
-      heading: "Navigation",
-      items: [
-        {
-          label: "Dashboard",
-          icon: LayoutDashboard,
-          onSelect: () => runCommand(() => navigate("/")),
-        },
-        { label: "Todos", icon: CheckSquare, onSelect: () => runCommand(() => navigate("/todos")) },
-        {
-          label: "Storage",
-          icon: HardDrive,
-          onSelect: () => runCommand(() => navigate("/storage")),
-        },
-        { label: "Jobs", icon: Briefcase, onSelect: () => runCommand(() => navigate("/jobs")) },
-        {
-          label: "Settings",
-          icon: Settings,
-          onSelect: () => runCommand(() => navigate("/settings")),
-        },
-      ],
+      id: "shell-theme",
+      heading: "Theme",
+      items: THEME_OPTIONS.map(({ value, label, icon }) => ({
+        id: `theme-${value}`,
+        label: `${label} theme`,
+        icon,
+        onSelect: () => setTheme(value),
+      })),
     },
     {
+      id: "shell-account",
       heading: "Account",
-      items: [
-        {
-          label: "Logout",
-          icon: LogOut,
-          onSelect: handleLogout,
-          variant: "destructive",
-        },
-      ],
+      items: [{ label: "Log out", icon: LogOut, onSelect: signOut, variant: "destructive" }],
     },
   ];
 

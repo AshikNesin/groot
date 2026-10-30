@@ -16,8 +16,30 @@ Routes are defined in `apps/web/src/client/App.tsx`:
 | `/settings`            | `Settings`           | Protected |
 
 `ProtectedRoute` checks `useAuthStore` and redirects unauthenticated users to
-`/login`. `Layout` renders the nav bar, user info, and an `<Outlet>` for nested
-routes.
+`/login`. `Layout` renders the sidebar, the account menu, the ⌘K palette and an
+`<Outlet>` for nested routes.
+
+## Navigation (`ShellConfig`)
+
+`<ShellProvider config={…}>` (`@groot/shell/lib/shell-config`) describes the
+shell once:
+
+| Field   | Drives                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`              |
+| `nav`   | `{ label, icon?, to, primary? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands |
+| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                          |
+
+The shell always adds the theme submenu and **Log out** (one action: end the
+session, toast, go to `/login`) to the account menu, and Theme and Account
+groups to ⌘K. `Layout` takes `commandGroups` for app-specific ⌘K groups
+(listed between Navigation and Theme), `header` to replace the sidebar and
+mobile bar with your own, and `padded`, `mainClassName`, `className`.
+
+`App.tsx` keeps a `PAGES` list of `NavDestination & { element }`: it is both
+`ShellConfig.nav` and the routes, so a page with a place in the navigation is
+declared once. Routes without a nav entry (`jobs/:queueName/:jobId`) are
+written out as usual.
 
 ## Transport and session
 
@@ -113,7 +135,8 @@ both token and structural drift. It runs:
 
 ## Extending the client
 
-1. Add a route in `App.tsx` (nest under `ProtectedRoute` if it needs auth).
+1. Add the page to `PAGES` in `App.tsx` (route, sidebar or account-menu row
+   and ⌘K entry in one line), or a plain `<Route>` if it has no nav entry.
 2. Create a React Query hook in the feature's `hooks/` that calls `/api/v1/*`.
 3. Compose the UI in `pages/`, using the shared layout + toasts.
 4. For global state, prefer Zustand slices or React Query caches over ad-hoc

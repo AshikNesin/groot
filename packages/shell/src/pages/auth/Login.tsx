@@ -42,8 +42,7 @@ export function Login() {
   const loginWithPasskey = useAuthStore((state) => state.loginWithPasskey);
   const navigate = useNavigate();
   const config = useShellConfig();
-  const BrandMark = config.brand?.icon ?? LayoutDashboard;
-  const brandLabel = config.brand?.label ?? "Groot";
+  const { icon: BrandMark, label: brandLabel } = config.brand;
   const tagline = config.login?.tagline ?? "The boilerplate that ships like a product.";
   const description =
     config.login?.description ??

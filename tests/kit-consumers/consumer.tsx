@@ -109,6 +109,8 @@ import { useJobDetail } from "@groot/jobs/client/useJobDetail";
 
 // @groot/shell pages, transport, and state.
 import { Layout } from "@groot/shell/components/Layout";
+import type { CommandGroupEntry } from "@groot/shell/components/CommandPalette";
+import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { PageContainer } from "@groot/shell/components/layout/PageContainer";
 import { apiClient, type ApiResponse } from "@groot/shell/lib/api";
@@ -299,6 +301,13 @@ const uploaded: FileInfo = {
 };
 void uploaded;
 const status: StatusVariant = "info";
+const shellConfig: ShellConfig = {
+  brand: { label: "Kit", to: "/" },
+  nav: [{ label: "Kit", to: "/kit", primary: true }],
+};
+const commandGroups: CommandGroupEntry[] = [
+  { heading: "Kit", items: [{ label: "Compile", onSelect: () => undefined }] },
+];
 
 // Signature and type baselines a child project relies on. Exported so the
 // compiler and linter both treat each as used kit surface.
@@ -320,7 +329,9 @@ function KitConsumerPage({ children }: { children: ReactNode }) {
   return (
     <GrootUIProvider>
       <TooltipProvider>
-        <Layout navItems={[]} />
+        <ShellProvider config={shellConfig}>
+          <Layout header={<span />} commandGroups={commandGroups} padded={false} />
+        </ShellProvider>
         <PageLayout title="Kit consumers">
           <Card>
             <CardContent>
