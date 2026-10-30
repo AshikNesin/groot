@@ -2,7 +2,7 @@ import type { ErrorHandler, NotFoundHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ErrorCode, reportError, toHttpError } from "../errors";
 import { env } from "../env";
-import { getBreadcrumbs, logBusinessEvent, logger } from "../logger";
+import { getBreadcrumbs, logger } from "../logger";
 import { getRequestContext } from "../context";
 import { fail } from "../utils/api-response.utils";
 import type { AppEnv } from "../types";
@@ -28,20 +28,12 @@ export const errorHandler: ErrorHandler<AppEnv> = (error, c) => {
     breadcrumbs: getBreadcrumbs(),
   };
 
+  // One line per failure: the request logger adds the `→ status` line. The
+  // record already carries the request, the timing and the breadcrumbs.
   if (http?.isOperational) {
     log.warn(errorContext, `Operational error: ${error.message}`);
-    logBusinessEvent({
-      event: "operational_error",
-      data: { errorCode: http.code, errorMessage: error.message, endpoint },
-      level: "warn",
-    });
   } else {
     log.error(errorContext, `System error: ${error.message}`);
-    logBusinessEvent({
-      event: "system_error",
-      data: { errorType: error.constructor.name, errorMessage: error.message, endpoint },
-      level: "error",
-    });
     reportError(error, { requestId: context?.requestId, endpoint });
   }
 

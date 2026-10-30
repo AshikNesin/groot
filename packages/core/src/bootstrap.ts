@@ -1,6 +1,6 @@
 import { loadEnv, type Env, type EnvSource } from "./env";
 import { setConfig, config, type ConfigOverrides } from "./config";
-import { configureLogger } from "./logger/core";
+import { configureLogger } from "./logger";
 import { setDb, type Database } from "./database";
 import { setStorageAdapter } from "./storage/storage";
 import type { StorageAdapter } from "./storage/adapter";

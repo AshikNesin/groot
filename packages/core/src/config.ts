@@ -1,5 +1,5 @@
 import { env, type Env } from "./env";
-import type { LogLevel } from "./logger/core";
+import type { LogLevel } from "./logger";
 
 /**
  * Application configuration: typed defaults derived from `env`, overridden by

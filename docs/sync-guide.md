@@ -42,7 +42,7 @@ Groot uses [changesets](https://github.com/changesets/changesets) for versioning
 | ------- | ------------------------------------ | ----------------------------------------- |
 | `patch` | Bug fixes, typo corrections          | `fix(core): handle null in error handler` |
 | `minor` | New features, non-breaking additions | `feat(ui): add DatePicker component`      |
-| `major` | Breaking changes requiring migration | `feat!: change createRequestLogger API`   |
+| `major` | Breaking changes requiring migration | `feat!: change the logger sink API`       |
 
 ### Writing a Changeset (for AI Agents)
 
