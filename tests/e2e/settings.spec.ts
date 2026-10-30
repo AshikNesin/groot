@@ -6,7 +6,7 @@ test.describe("App settings (authenticated)", () => {
     await page.goto("/login");
     await page.getByLabel(/email/i).fill("demo@example.com");
     await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.getByRole("button", { name: "Sign In", exact: true }).click();
     await page.waitForURL(/\/(todos|dashboard)/);
   });
 
