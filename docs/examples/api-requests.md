@@ -122,29 +122,22 @@ reserved names (`schedule`, `stats`, …) and bad cron expressions → `400`.
 ## Storage (JWT)
 
 ```bash
-# List one folder level → 200
-curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/storage/files?prefix=docs/&delimiter=/"
+# List one folder level → 200 (omit folder for the root)
+curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/storage/files?folder=docs/"
 
-# Upload a file (multipart) → 200 { filePath }; > 100 MB → 413
+# Upload one or more files (multipart, up to 50) into a folder
+# → 200 { uploadedFiles, failedFiles }; > 100 MB → 413
 curl -H "Authorization: Bearer $TOKEN" \
-  -F "file=@document.pdf" -F "filePath=docs/document.pdf" \
+  -F "file=@document.pdf" -F "file=@notes.txt" -F "folder=docs/" \
   $BASE/api/v1/storage/files/upload
-
-# Bulk upload (up to 50 files) → 200 { uploadedFiles, failedFiles }
-curl -H "Authorization: Bearer $TOKEN" \
-  -F "files=@file1.pdf" -F "files=@file2.pdf" \
-  $BASE/api/v1/storage/files/bulk-upload
 
 # Download → 200 raw bytes; missing → 404
 curl -H "Authorization: Bearer $TOKEN" \
   "$BASE/api/v1/storage/files/download?filePath=docs/document.pdf" -o document.pdf
 
-# Metadata → 200 { exists, size, lastModified, fileName }
-curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/storage/files/metadata?filePath=docs/document.pdf"
-
-# Create a folder (path must end with /) → 200
+# Create a folder → 200 { folderPath: "archive/2026/" }
 curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/storage/folders \
-  -H "Content-Type: application/json" -d '{"folderPath":"archive/2026/"}'
+  -H "Content-Type: application/json" -d '{"folderPath":"archive/2026"}'
 
 # Rename → 200 { newPath }; source missing → 404
 curl -H "Authorization: Bearer $TOKEN" -X PUT $BASE/api/v1/storage/files/rename \

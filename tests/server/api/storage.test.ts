@@ -12,27 +12,36 @@ interface FileInfo {
   size: number;
 }
 
+interface UploadResult {
+  uploadedFiles: string[];
+  failedFiles: Array<{ filePath: string; error: string }>;
+}
+
+function uploadForm(files: File[], folder?: string): FormData {
+  const form = new FormData();
+  for (const file of files) form.append("file", file);
+  if (folder !== undefined) form.append("folder", folder);
+  return form;
+}
+
 describe("storage API", () => {
   it("uploads, lists, downloads, renames and deletes files", async () => {
     const { token } = await signIn(app);
 
-    const form = new FormData();
-    form.append("file", new File(["hello groot"], "hello.txt", { type: "text/plain" }));
-    form.append("filePath", "docs/hello.txt");
-    const upload = await api<{ filePath: string }>(app, "/api/v1/storage/files/upload", {
+    const upload = await api<UploadResult>(app, "/api/v1/storage/files/upload", {
       method: "POST",
-      body: form,
+      body: uploadForm([new File(["hello groot"], "hello.txt", { type: "text/plain" })], "docs/"),
       token,
     });
     expect(upload.status).toBe(200);
-    expect(upload.body.data).toEqual({ filePath: "docs/hello.txt" });
+    expect(upload.body.data).toEqual({ uploadedFiles: ["docs/hello.txt"], failedFiles: [] });
 
     const root = await api<FileInfo[]>(app, "/api/v1/storage/files", { token });
     expect(root.body.data).toEqual([
       expect.objectContaining({ key: "docs/", name: "docs", isDirectory: true }),
     ]);
 
-    const docs = await api<FileInfo[]>(app, "/api/v1/storage/files?prefix=docs/", { token });
+    const docs = await api<FileInfo[]>(app, "/api/v1/storage/files?folder=docs", { token });
     expect(docs.body.data).toEqual([
       expect.objectContaining({ key: "docs/hello.txt", name: "hello.txt", size: 11 }),
     ]);
@@ -45,17 +54,6 @@ describe("storage API", () => {
     expect(download.headers.get("content-disposition")).toContain('filename="hello.txt"');
     expect(await download.text()).toBe("hello groot");
 
-    const metadata = await api(app, "/api/v1/storage/files/metadata?filePath=docs/hello.txt", {
-      token,
-    });
-    expect(metadata.body.data).toMatchObject({ exists: true, size: 11, fileName: "hello.txt" });
-    expect(
-      (await api(app, "/api/v1/storage/files/metadata?filePath=docs/nope.txt", { token })).body
-        .data,
-    ).toMatchObject({
-      exists: false,
-    });
-
     const renamed = await api(app, "/api/v1/storage/files/rename", {
       method: "PUT",
       json: { oldPath: "docs/hello.txt", newPath: "docs/hi.txt" },
@@ -65,7 +63,7 @@ describe("storage API", () => {
 
     const deleted = await api(app, "/api/v1/storage/files", {
       method: "DELETE",
-      json: { filePaths: ["docs/hi.txt"] },
+      json: { filePaths: ["docs/hi.txt", "docs/never-existed.txt"] },
       token,
     });
     expect(deleted.status).toBe(204);
@@ -74,49 +72,83 @@ describe("storage API", () => {
     ).toBe(404);
   });
 
-  it("rejects uploads without a file and bulk uploads several", async () => {
+  it("uploads several files into the given folder in one request", async () => {
     const { token } = await signIn(app);
-    const empty = new FormData();
-    empty.append("filePath", "x.txt");
-    expect(
-      (await api(app, "/api/v1/storage/files/upload", { method: "POST", body: empty, token }))
-        .status,
-    ).toBe(400);
-
-    const bulk = new FormData();
-    bulk.append("files", new File(["a"], "bulk/a.txt", { type: "text/plain" }));
-    bulk.append("files", new File(["bb"], "bulk/b.txt", { type: "text/plain" }));
-    const response = await api<{ uploadedFiles: string[] }>(
-      app,
-      "/api/v1/storage/files/bulk-upload",
-      {
-        method: "POST",
-        body: bulk,
-        token,
-      },
-    );
+    const response = await api<UploadResult>(app, "/api/v1/storage/files/upload", {
+      method: "POST",
+      body: uploadForm(
+        [
+          new File(["a"], "a.txt", { type: "text/plain" }),
+          new File(["bb"], "b.txt", { type: "text/plain" }),
+        ],
+        "/bulk/inner",
+      ),
+      token,
+    });
     expect(response.status).toBe(200);
-    expect(response.body.data?.uploadedFiles.sort()).toEqual(["bulk/a.txt", "bulk/b.txt"]);
+    expect(response.body.data?.uploadedFiles.sort()).toEqual([
+      "bulk/inner/a.txt",
+      "bulk/inner/b.txt",
+    ]);
+    expect((await storage.head("bulk/inner/b.txt"))?.size).toBe(2);
+
+    const root = await api<UploadResult>(app, "/api/v1/storage/files/upload", {
+      method: "POST",
+      body: uploadForm([new File(["r"], "root.txt")]),
+      token,
+    });
+    expect(root.body.data?.uploadedFiles).toEqual(["root.txt"]);
+  });
+
+  it("rejects uploads without a file or with a bad folder or name", async () => {
+    const { token } = await signIn(app);
+    const upload = (body: FormData) =>
+      api(app, "/api/v1/storage/files/upload", { method: "POST", body, token });
+
+    expect((await upload(uploadForm([], "docs/"))).status).toBe(400);
+    expect((await upload(uploadForm([new File(["x"], "x.txt")], "../escape"))).status).toBe(400);
+    expect((await upload(uploadForm([new File(["x"], "x.txt")], "a//b"))).status).toBe(400);
+    expect((await upload(uploadForm([new File(["x"], "..")], "docs"))).status).toBe(400);
+  });
+
+  it("rejects malformed paths", async () => {
+    const { token } = await signIn(app);
+    expect(
+      (await api(app, "/api/v1/storage/files/download?filePath=../secret", { token })).status,
+    ).toBe(400);
+    expect((await api(app, "/api/v1/storage/files?folder=a/../b", { token })).status).toBe(400);
+    expect(
+      (
+        await api(app, "/api/v1/storage/files/rename", {
+          method: "PUT",
+          json: { oldPath: "a.txt", newPath: "/b.txt" },
+          token,
+        })
+      ).status,
+    ).toBe(400);
   });
 
   it("creates and deletes folders", async () => {
     const { token } = await signIn(app);
     const created = await api(app, "/api/v1/storage/folders", {
       method: "POST",
-      json: { folderPath: "archive/2025/" },
+      json: { folderPath: "archive/2025" },
       token,
     });
     expect(created.status).toBe(200);
+    expect(created.body.data).toEqual({ folderPath: "archive/2025/" });
+    expect(await storage.head("archive/2025/.keep")).not.toBeNull();
     expect(
       (
         await api(app, "/api/v1/storage/folders", {
           method: "POST",
-          json: { folderPath: "no-slash" },
+          json: { folderPath: "/" },
           token,
         })
       ).status,
     ).toBe(400);
     await storage.put("archive/2025/report.txt", "r");
+    await storage.put("archive/2025-old/kept.txt", "k");
 
     const deleted = await api<{ deletedCount: number }>(
       app,
@@ -128,6 +160,7 @@ describe("storage API", () => {
     );
     expect(deleted.body.data?.deletedCount).toBe(2);
     expect(await storage.head("archive/2025/report.txt")).toBeNull();
+    expect(await storage.head("archive/2025-old/kept.txt")).not.toBeNull();
   });
 });
 
@@ -141,6 +174,12 @@ describe("storage service", () => {
     await expect(copyFile({ oldPath: "missing.txt", newPath: "x.txt" })).rejects.toThrow(
       /Source file not found/,
     );
-    await expect(deleteFolder({ folderPath: "no-slash" })).rejects.toThrow(/must end with \//);
+  });
+
+  it("deletes every object under a folder prefix", async () => {
+    await storage.put("tree/a.txt", "a");
+    await storage.put("tree/sub/b.txt", "b");
+    expect(await deleteFolder({ folderPath: "tree/" })).toEqual({ deletedCount: 2 });
+    expect((await storage.list({ prefix: "tree/" })).objects).toEqual([]);
   });
 });

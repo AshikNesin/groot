@@ -1,30 +1,64 @@
 import { z } from "zod";
 
+/** Most files one upload request accepts. */
+export const MAX_UPLOAD_FILES = 50;
+
+const isSegment = (segment: string) =>
+  segment !== "" && segment !== "." && segment !== ".." && !segment.includes("\\");
+
+const isKey = (path: string) => path.split("/").every(isSegment);
+
+/** An object key such as `docs/report.pdf`: no leading, trailing or doubled `/`, no `.` or `..`. */
+export const filePathSchema = z
+  .string()
+  .min(1, "File path is required")
+  .refine(isKey, "Invalid file path");
+
+/**
+ * A folder prefix, normalised once here so every route and service sees the
+ * same shape: `""` for the root, otherwise `a/b/`. Surrounding slashes are
+ * optional on input.
+ */
+export const folderPathSchema = z
+  .string()
+  .transform((value) => value.replace(/^\/+|\/+$/g, ""))
+  .refine((value) => value === "" || isKey(value), "Invalid folder path")
+  .transform((value) => (value ? `${value}/` : ""));
+
+const requiredFolderPathSchema = folderPathSchema.refine(Boolean, "Folder path is required");
+
 export const listFilesSchema = z.object({
-  prefix: z.string().optional(),
-  delimiter: z.string().optional().default("/"),
+  folder: folderPathSchema.default(""),
+});
+
+export const uploadFilesSchema = z.object({
+  file: z.preprocess(
+    (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]),
+    z
+      .array(z.instanceof(File).refine((file) => isSegment(file.name), "Invalid file name"))
+      .min(1, "No file uploaded")
+      .max(MAX_UPLOAD_FILES, `At most ${MAX_UPLOAD_FILES} files per upload`),
+  ),
+  folder: folderPathSchema.default(""),
 });
 
 export const downloadFileSchema = z.object({
-  filePath: z.string().min(1, "File path is required"),
+  filePath: filePathSchema,
 });
 
 export const deleteFilesSchema = z.object({
-  filePaths: z.array(z.string().min(1)).min(1, "At least one file path is required"),
-});
-
-export const getFileMetadataSchema = z.object({
-  filePath: z.string().min(1, "File path is required"),
+  filePaths: z.array(filePathSchema).min(1, "At least one file path is required"),
 });
 
 export const createFolderSchema = z.object({
-  folderPath: z
-    .string()
-    .min(1, "Folder path is required")
-    .regex(/\/$/, "Folder path must end with /"),
+  folderPath: requiredFolderPathSchema,
+});
+
+export const deleteFolderSchema = z.object({
+  folderPath: requiredFolderPathSchema,
 });
 
 export const renameFileSchema = z.object({
-  oldPath: z.string().min(1, "Old file path is required"),
-  newPath: z.string().min(1, "New file path is required"),
+  oldPath: filePathSchema,
+  newPath: filePathSchema,
 });

@@ -94,6 +94,7 @@ export async function findById(id: number) {
 | ------------------------------------------------- | ---------------------------------------------------------------------- |
 | `parseBody(c, schema)` (async)                    | JSON body through Zod; bad JSON or validation → 400 with field details |
 | `parseQuery(c, schema)`, `parseParams(c, schema)` | Query string / route params through Zod                                |
+| `await parseForm(c, schema)`                      | Multipart / urlencoded body through Zod (repeated fields are arrays)   |
 | `parseId(value)`, `parseStringParam(value)`       | Positive integer id / required string param, else 400                  |
 | `requireUser(c)`                                  | The JWT user (`{ userId, email }`), else 401                           |
 | `clientIp(c)`                                     | `cf-connecting-ip`, `x-forwarded-for`, `x-real-ip`, or `unknown`       |

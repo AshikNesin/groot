@@ -53,6 +53,24 @@ test.describe("Storage page (authenticated)", () => {
     expect(existsSync(path.resolve("local/uploads", folderName))).toBe(false);
   });
 
+  test("upload several files into the open folder", async ({ page }) => {
+    await page.goto("/storage");
+    const folderName = await createFolder(page);
+    await page.getByRole("cell", { name: folderName }).getByRole("button").click();
+    await expect(page.getByRole("cell", { name: ".keep" })).toBeVisible();
+
+    const names = [`e2e-a-${Date.now()}.txt`, `e2e-b-${Date.now()}.txt`];
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(
+        names.map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from(name) })),
+      );
+    for (const name of names) {
+      await expect(page.getByRole("cell", { name })).toBeVisible();
+      expect(existsSync(path.resolve("local/uploads", folderName, name))).toBe(true);
+    }
+  });
+
   test("upload a file, then delete it", async ({ page }) => {
     await page.goto("/storage");
     const fileName = `e2e-upload-${Date.now()}.txt`;

@@ -9,35 +9,33 @@ export interface StorageFile {
   isDirectory: boolean;
 }
 
+export interface UploadResult {
+  uploadedFiles: string[];
+  failedFiles: Array<{ filePath: string; error: string }>;
+}
+
 const storageKeys = {
   root: ["storage"] as const,
-  files: (prefix: string) => [...storageKeys.root, "files", prefix] as const,
+  files: (folder: string) => [...storageKeys.root, "files", folder] as const,
 };
 
-export function useStorageFiles(prefix: string) {
+/** One folder level; `folder` is `""` for the root or a path ending with `/`. */
+export function useStorageFiles(folder: string) {
   return useQuery({
-    queryKey: storageKeys.files(prefix),
-    queryFn: () =>
-      apiClient.get<StorageFile[]>("/storage/files", {
-        prefix: prefix || undefined,
-        delimiter: "/",
-      }),
+    queryKey: storageKeys.files(folder),
+    queryFn: () => apiClient.get<StorageFile[]>("/storage/files", { folder: folder || undefined }),
   });
 }
 
-export function useUploadFile() {
+/** Upload one or many files into `folder` in a single request. */
+export function useUploadFiles() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { file: File; filePath?: string; contentType?: string }) => {
+    mutationFn: async (params: { files: File[]; folder: string }) => {
       const formData = new FormData();
-      formData.append("file", params.file);
-      if (params.filePath) {
-        formData.append("filePath", params.filePath);
-      }
-      if (params.contentType) {
-        formData.append("contentType", params.contentType);
-      }
-      return apiClient.postForm<{ filePath: string }>("/storage/files/upload", formData);
+      for (const file of params.files) formData.append("file", file);
+      formData.append("folder", params.folder);
+      return apiClient.postForm<UploadResult>("/storage/files/upload", formData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: storageKeys.root });
