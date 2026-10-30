@@ -49,6 +49,7 @@ module and is installed on the host by `pnpm install`.
 | `RP_NAME`              | no       | name shown in passkey prompts                                       |
 | `CORS_ALLOWED_ORIGINS` | no       | only when another origin calls the API                              |
 | `SENTRY_DSN`           | no       | error reporting; see [Sentry source maps](../sentry-source-maps.md) |
+| `SENTRY_RELEASE`       | no       | defaults to the release the build uploaded source maps under        |
 | `PORT`                 | injected | the platform sets it; do not override                               |
 
 The server refuses to start in production with the development fallbacks or

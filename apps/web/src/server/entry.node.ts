@@ -41,24 +41,25 @@ function findMigrationsFolder(): string {
   return found;
 }
 
-if (process.env.SENTRY_DSN) {
-  Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    // scripts/build.mjs bakes the same release name it uploads source maps under.
-    release: process.env.SENTRY_RELEASE,
-    environment: process.env.NODE_ENV,
-    sendDefaultPii: true,
-  });
-}
-
 bootstrap({
-  env: process.env,
+  // scripts/build.mjs bakes the release it uploads source maps under into
+  // `process.env.SENTRY_RELEASE`; listing it first keeps a runtime value winning.
+  env: { SENTRY_RELEASE: process.env.SENTRY_RELEASE, ...process.env },
   config: appConfig,
   db: (validated) =>
     createSqliteDb(validated.DATABASE_URL, { migrationsFolder: findMigrationsFolder() }),
   storage: (validated) => localStorage(uploadsRoot(validated)),
   reportError: (error, context) => Sentry.captureException(error, { extra: context }),
 });
+
+if (config.sentry.dsn) {
+  Sentry.init({
+    dsn: config.sentry.dsn,
+    release: config.sentry.release,
+    environment: env.NODE_ENV,
+    sendDefaultPii: true,
+  });
+}
 
 registerJobHandlers();
 const app = createWebApp();
