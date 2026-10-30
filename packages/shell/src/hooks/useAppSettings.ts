@@ -3,13 +3,15 @@ import { apiClient } from "@groot/shell/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToastMutation } from "./useToastMutation";
 
+// Wire type from the zod-only schema leaf; the service module's graph is
+// server-side (logger, kv) and must not enter the client type graph.
+import type { AppSetting } from "@groot/core/settings/app-settings.schema";
+
 const SETTINGS_KEY = ["app-settings"] as const;
 
-export interface AppSetting<T = unknown> {
-  key: string;
-  value: T;
-  metadata?: { description?: string; updatedAt: string };
-}
+// The wire type is declared once in @groot/core (type-only import, erased at
+// build); re-exported under the name clients already import.
+export type { AppSetting };
 
 const settingPath = (key: string) => `/settings/${encodeURIComponent(key)}`;
 

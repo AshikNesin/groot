@@ -8,8 +8,10 @@ import type {
 } from "@simplewebauthn/server";
 import { Boom } from "../errors";
 import { logger } from "../logger";
-import { db, passkeys, type Passkey, type User } from "../database";
+import { db, passkeys, type Passkey } from "../database";
 import { findUserById, findUserByEmail } from "../auth/auth.service";
+import type { SessionUser } from "../auth/auth.schema";
+import type { PasskeySummary } from "./passkey.schema";
 import { generateToken } from "../utils/jwt.utils";
 import { fromBase64Url, utf8Decode } from "../utils/encoding.utils";
 import { createNamespaceKv } from "../kv";
@@ -18,29 +20,16 @@ import {
   generateDeviceName,
   generatePasskeyAuthenticationOptions,
   generatePasskeyRegistrationOptions,
-  type PasskeyKind,
   verifyPasskeyAuthentication,
   verifyPasskeyRegistration,
 } from "./webauthn.utils";
 
+// The wire type lives in passkey.schema; re-exported here so existing imports
+// from passkey.service keep working.
+export type { PasskeySummary };
+
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const challengeKv = createNamespaceKv("passkey:challenge");
-
-/**
- * What the client shows for one passkey: no key material, no credential id.
- * `kind` and `label` describe the authenticator; `canDelete` is false for a
- * user's last passkey, which the server refuses to delete.
- */
-export interface PasskeySummary {
-  id: number;
-  credentialName: string | null;
-  kind: PasskeyKind;
-  label: string;
-  backedUp: boolean;
-  canDelete: boolean;
-  lastUsedAt: Date | null;
-  createdAt: Date;
-}
 
 function toSummary(passkey: Passkey, total: number): PasskeySummary {
   return {
@@ -49,8 +38,8 @@ function toSummary(passkey: Passkey, total: number): PasskeySummary {
     ...describePasskey(passkey),
     backedUp: passkey.backedUp,
     canDelete: total > 1,
-    lastUsedAt: passkey.lastUsedAt,
-    createdAt: passkey.createdAt,
+    lastUsedAt: passkey.lastUsedAt?.toISOString() ?? null,
+    createdAt: passkey.createdAt.toISOString(),
   };
 }
 
@@ -185,7 +174,7 @@ export async function verifyAuthentication({
   response,
 }: {
   response: AuthenticationResponseJSON;
-}): Promise<{ token: string; user: Omit<User, "password"> }> {
+}): Promise<{ token: string; user: SessionUser }> {
   const challenge = extractChallengeFromResponse(response);
   if (!(await consumeChallenge(challenge))) {
     throw Boom.badRequest("Challenge not found or expired");

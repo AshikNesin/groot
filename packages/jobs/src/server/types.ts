@@ -1,8 +1,8 @@
 import type { Logger } from "@groot/core/logger";
-import type { JobState } from "../lifecycle";
 
 export type { Job, NewJob, JobSchedule, JobLog } from "./schema";
 export type { JobAction, JobState } from "../lifecycle";
+export type { JobStats, BulkRerunResult } from "./wire-types";
 
 /** What a handler receives. */
 export interface JobContext<T = unknown> {
@@ -50,15 +50,6 @@ export interface GetJobsOptions {
 export interface JobQueryResponse {
   jobs: import("./schema").Job[];
   total: number;
-}
-
-export type JobStats = Record<JobState, number>;
-
-export interface BulkRerunResult {
-  jobId: string;
-  success: boolean;
-  newJobId?: string;
-  error?: string;
 }
 
 export interface TickOptions {

@@ -4,21 +4,12 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
+import type { PasskeySummary } from "@groot/core/passkey/passkey.schema";
 
-/** A passkey as the server presents it (`PasskeySummary` in `@groot/core`). */
-interface Passkey {
-  id: number;
-  credentialName: string | null;
-  /** Which authenticator holds it; pick the icon from this. */
-  kind: "security-key" | "synced" | "device";
-  /** What to call that authenticator, e.g. "Security key (USB)". */
-  label: string;
-  backedUp: boolean;
-  /** False for the last passkey: the server refuses to delete it. */
-  canDelete: boolean;
-  lastUsedAt: string | null;
-  createdAt: string;
-}
+/** A passkey as the server presents it — `PasskeySummary` in
+ *  `@groot/core/passkey/passkey.schema` is the source of truth (type-only
+ *  import, erased at build). */
+type Passkey = PasskeySummary;
 
 class PasskeyService {
   /**

@@ -74,6 +74,11 @@ import {
   type JobQueryResponse,
   type SendJobOptions,
 } from "@groot/jobs/server/types";
+import {
+  type Job as WireJob,
+  type JobLog as WireJobLog,
+  type JobSchedule as WireJobSchedule,
+} from "@groot/jobs/server/wire-types";
 import { defaultJobOptions } from "@groot/jobs/server/config";
 import { getJobs } from "@groot/jobs/server/queries";
 import { addJob, scheduleJob, deleteJob } from "@groot/jobs/server/queue";
@@ -333,10 +338,14 @@ const uploaded: FileInfo = {
   key: "tmp/kit.txt",
   name: "kit.txt",
   size: 1,
-  lastModified: new Date(),
+  lastModified: new Date().toISOString(),
   isDirectory: false,
 };
 void uploaded;
+const wireJobIds: WireJob["id"][] = ["j1"];
+const wireLogLevels: WireJobLog["level"][] = ["info"];
+const wireScheduleCrons: WireJobSchedule["cron"][] = ["* * * * *"];
+void [wireJobIds, wireLogLevels, wireScheduleCrons];
 const status: StatusVariant = "info";
 const shellConfig: ShellConfig = {
   brand: { label: "Kit", to: "/" },

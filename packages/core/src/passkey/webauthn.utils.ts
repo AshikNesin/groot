@@ -9,6 +9,7 @@ import {
 } from "@simplewebauthn/server";
 import { config } from "../config";
 import type { Passkey } from "../database";
+import type { PasskeyKind } from "./passkey.schema";
 
 function transports(passkey: Passkey): AuthenticatorTransportFuture[] {
   return passkey.transports as AuthenticatorTransportFuture[];
@@ -79,7 +80,9 @@ export async function verifyPasskeyAuthentication(
   });
 }
 
-export type PasskeyKind = "security-key" | "synced" | "device";
+// The wire definition lives in passkey.schema; re-exported here so existing
+// imports from webauthn.utils keep working.
+export type { PasskeyKind };
 
 /**
  * How to present a stored passkey. Roaming transports mean a hardware key;

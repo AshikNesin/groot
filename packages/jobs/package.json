@@ -8,6 +8,7 @@
     "./server": "./src/server/index.ts",
     "./server/schema": "./src/server/schema.ts",
     "./server/types": "./src/server/types.ts",
+    "./server/wire-types": "./src/server/wire-types.ts",
     "./server/config": "./src/server/config.ts",
     "./server/queue": "./src/server/queue.ts",
     "./server/queries": "./src/server/queries.ts",

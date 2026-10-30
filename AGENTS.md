@@ -12,7 +12,13 @@ This file is intentionally brief. Detailed guidance lives in `docs/` — start a
 - **Packages never import from `apps/`.** Dependency direction is one-way:
   `@groot/ui` → `@groot/shell` → `apps/web/.../pages/` on the client,
   `@groot/core` → `@groot/jobs` → `apps/web/src/server/` on the server. Apps
-  import packages, never the reverse.
+  import packages, never the reverse. Wire types are the one cross-boundary
+  exception: `import type { … }` from `@groot/core`/`@groot/jobs` into
+  `@groot/shell` is allowed (type-only imports are erased at build, so no
+  server code ships to the client). Publish each slice's wire types once in
+  a web-neutral leaf module (a `*.schema.ts` or `wire-types.ts`, never a
+  service or barrel), with dates as ISO strings, and import them — never
+  hand-copy a response type to the client.
 - **Kit export removals are compatibility breaks.** Removing a public
   `@groot/ui` or `@groot/jobs` export needs a minor-release deprecation notice
   and lands no earlier than the next major. `pnpm typecheck:kit` compiles

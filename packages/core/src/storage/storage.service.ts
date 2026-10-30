@@ -1,14 +1,11 @@
 import { storage } from "./storage";
 import { Boom } from "../errors";
 import type { StorageBody } from "./adapter";
+import type { FileInfo, UploadFilesResult } from "./storage.schema";
 
-export interface FileInfo {
-  key: string;
-  name: string;
-  size: number;
-  lastModified: Date;
-  isDirectory: boolean;
-}
+// Declared in the schema module (zod-only) so the client can import the wire
+// types without dragging the service's server graph along.
+export type { FileInfo, UploadFilesResult };
 
 /**
  * One folder level under `folder` (`""` for the root, otherwise ending in
@@ -27,7 +24,7 @@ export async function listFiles({ folder }: { folder: string }): Promise<FileInf
         key: dirKey,
         name: dirKey.slice(folder.length, -1),
         size: 0,
-        lastModified: new Date(0),
+        lastModified: new Date(0).toISOString(),
         isDirectory: true,
       });
     }
@@ -36,7 +33,7 @@ export async function listFiles({ folder }: { folder: string }): Promise<FileInf
         key: object.key,
         name: object.key.slice(folder.length),
         size: object.size,
-        lastModified: object.lastModified ?? new Date(0),
+        lastModified: (object.lastModified ?? new Date(0)).toISOString(),
         isDirectory: false,
       });
     }
@@ -64,7 +61,7 @@ export async function uploadFile(params: {
 /** Upload several files; one failure does not stop the others. */
 export async function uploadFiles(params: {
   files: Array<{ filePath: string; fileData: StorageBody; contentType?: string }>;
-}): Promise<{ uploadedFiles: string[]; failedFiles: Array<{ filePath: string; error: string }> }> {
+}): Promise<UploadFilesResult> {
   const results = await Promise.allSettled(params.files.map((file) => uploadFile(file)));
   const uploadedFiles: string[] = [];
   const failedFiles: Array<{ filePath: string; error: string }> = [];

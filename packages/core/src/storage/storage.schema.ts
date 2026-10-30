@@ -1,5 +1,26 @@
 import { z } from "zod";
 
+/**
+ * One entry of `GET /storage/files`, typed as it arrives over JSON:
+ * `lastModified` is an ISO string, not a `Date`. Declared in this zod-only
+ * module so the client can import it (type-only) without pulling in the
+ * service's server graph.
+ */
+export interface FileInfo {
+  key: string;
+  name: string;
+  size: number;
+  /** ISO string (JSON has no `Date`). */
+  lastModified: string;
+  isDirectory: boolean;
+}
+
+/** Result of `POST /storage/files/upload`: one failure does not fail the rest. */
+export interface UploadFilesResult {
+  uploadedFiles: string[];
+  failedFiles: Array<{ filePath: string; error: string }>;
+}
+
 /** Most files one upload request accepts. */
 export const MAX_UPLOAD_FILES = 50;
 

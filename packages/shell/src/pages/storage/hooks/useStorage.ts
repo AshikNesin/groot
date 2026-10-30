@@ -1,18 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@groot/shell/lib/api";
+// Leaf module, not the `@groot/core/storage` barrel: the barrel's graph
+// reaches the server middlewares (`node:async_hooks`), which the client
+// tsconfig has no types for.
+import type { FileInfo, UploadFilesResult } from "@groot/core/storage/storage.schema";
 
-export interface StorageFile {
-  key: string;
-  name: string;
-  size: number;
-  lastModified: string;
-  isDirectory: boolean;
-}
-
-export interface UploadResult {
-  uploadedFiles: string[];
-  failedFiles: Array<{ filePath: string; error: string }>;
-}
+/** Aliases of the core wire types in `@groot/core/storage` (type-only
+ *  imports, erased at build) — kept under the names clients already import. */
+export type StorageFile = FileInfo;
+export type UploadResult = UploadFilesResult;
 
 const storageKeys = {
   root: ["storage"] as const,

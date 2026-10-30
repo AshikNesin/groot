@@ -2,13 +2,11 @@ import { create } from "zustand";
 import { startAuthentication } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { ApiError, apiClient } from "@groot/shell/lib/api";
+import type { SessionUser } from "@groot/core/auth/auth.schema";
 
-/** The signed-in user, as `/auth/me` and both sign-in routes return it. */
-export interface SessionUser {
-  id: number;
-  email: string;
-  name: string | null;
-}
+/** The signed-in user, as `/auth/me` and both sign-in routes return it.
+ *  Defined once in `@groot/core` (type-only import, erased at build). */
+export type { SessionUser };
 
 interface AuthState {
   user: SessionUser | null;
