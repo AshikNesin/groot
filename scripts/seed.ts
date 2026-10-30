@@ -5,11 +5,12 @@
  *   curl -X POST https://<app>/api/v1/auth/users -H 'X-Admin-Auth-Key: ...' \
  *        -H 'content-type: application/json' -d '{"email":"...","password":"..."}'
  */
+import { pathToFileURL } from "node:url";
 import { eq } from "drizzle-orm";
-import { bootstrap } from "@groot/core/bootstrap";
-import { createSqliteDb } from "@groot/core/database/node";
 import { db, users } from "@groot/core/database";
 import { hashPassword } from "@groot/core/utils/password.utils";
+import { startWebApp } from "../apps/web/src/server/app";
+import { openDatabase } from "../apps/web/src/server/db/node";
 import { todos } from "../apps/web/src/server/db/schema";
 
 export const SEED_USER = {
@@ -18,11 +19,11 @@ export const SEED_USER = {
   name: "Demo User",
 };
 
-async function main() {
-  bootstrap({
-    env: process.env,
-    config: { logging: { level: "warn" } },
-    db: (env) => createSqliteDb(env.DATABASE_URL, { migrationsFolder: "apps/web/drizzle" }),
+/** Boot against `DATABASE_URL` (migrations applied) and make sure the demo data exists. */
+export async function seed(): Promise<void> {
+  startWebApp({
+    env: { LOG_LEVEL: "warn", ...process.env },
+    db: (env) => openDatabase(env.DATABASE_URL),
   });
 
   const [existing] = await db.select().from(users).where(eq(users.email, SEED_USER.email)).limit(1);
@@ -50,7 +51,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  seed().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

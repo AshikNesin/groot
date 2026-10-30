@@ -79,7 +79,7 @@ A pnpm workspace. `packages/` is boilerplate (synced to child projects);
 apps/web/                      # App-owned — NOT synced
   src/client/                  # React app (App.tsx, pages/)
   src/server/
-    app.ts                     # createWebApp(): mounts every router; registerJobHandlers()
+    app.ts                     # startWebApp(): the boot sequence; createWebApp(): mounts every router
     config.ts                  # defineConfig() overrides
     entry.node.ts              # Node runtime: better-sqlite3, ./local/uploads, job poller
     entry.worker.ts            # Cloudflare Workers runtime: D1, R2, cron

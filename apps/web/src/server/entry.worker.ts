@@ -9,7 +9,6 @@ import type {
 } from "@cloudflare/workers-types";
 import { drizzle } from "drizzle-orm/d1";
 import * as Sentry from "@sentry/cloudflare";
-import { bootstrap } from "@groot/core/bootstrap";
 import { config } from "@groot/core/config";
 import { env } from "@groot/core/env";
 import { migrateD1 } from "@groot/core/database/d1";
@@ -17,8 +16,7 @@ import { logger } from "@groot/core/logger";
 import { r2Storage } from "@groot/core/storage/r2";
 import { runTick } from "@groot/jobs/server/tick";
 import { migrations } from "../../drizzle";
-import { appConfig } from "./config";
-import { createWebApp, registerJobHandlers } from "./app";
+import { startWebApp } from "./app";
 
 /**
  * Cloudflare Workers entry: D1 for the database, an R2
@@ -32,22 +30,20 @@ export interface WorkerBindings {
   [key: string]: unknown;
 }
 
-let app: ReturnType<typeof createWebApp> | undefined;
-let ready: Promise<ReturnType<typeof createWebApp>> | undefined;
+type WebApp = ReturnType<typeof startWebApp>;
 
-/** Bootstrap once per isolate, synchronously, so the Sentry options can read `config`. */
-function boot(bindings: WorkerBindings): ReturnType<typeof createWebApp> {
+let app: WebApp | undefined;
+let ready: Promise<WebApp> | undefined;
+
+/** Boot once per isolate, synchronously, so the Sentry options can read `config`. */
+function boot(bindings: WorkerBindings): WebApp {
   if (!app) {
-    bootstrap({
+    app = startWebApp({
       env: bindings as Record<string, string | undefined>,
-      config: appConfig,
       db: drizzle(bindings.DB),
       storage: bindings.STORAGE ? r2Storage(bindings.STORAGE) : undefined,
       reportError: (error, context) => Sentry.captureException(error, { extra: context }),
-      prettyLogs: false,
     });
-    registerJobHandlers();
-    app = createWebApp();
   }
   return app;
 }

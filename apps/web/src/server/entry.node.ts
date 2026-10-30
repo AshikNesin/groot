@@ -5,17 +5,15 @@ import { fileURLToPath } from "node:url";
 import { getRequestListener, serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import * as Sentry from "@sentry/node";
-import { bootstrap } from "@groot/core/bootstrap";
 import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
 import { logger } from "@groot/core/logger";
 import { markShuttingDown } from "@groot/core/app";
-import { createSqliteDb } from "@groot/core/database/node";
 import { localStorage, uploadsRoot } from "@groot/core/storage/node";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
-import { appConfig } from "./config";
-import { createWebApp, registerJobHandlers } from "./app";
+import { startWebApp } from "./app";
+import { openDatabase } from "./db/node";
 
 /**
  * Node entry: SQLite on disk, uploads on the local filesystem, jobs on a
@@ -28,26 +26,11 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === "production";
 
-/** Migrations ship next to the bundle in production and live in apps/web/drizzle in the repo. */
-function findMigrationsFolder(): string {
-  const candidates = [
-    process.env.GROOT_MIGRATIONS_DIR,
-    path.resolve(here, "drizzle"),
-    path.resolve(process.cwd(), "apps/web/drizzle"),
-  ].filter((candidate): candidate is string => Boolean(candidate));
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (!found)
-    throw new Error(`Drizzle migrations folder not found. Looked in: ${candidates.join(", ")}`);
-  return found;
-}
-
-bootstrap({
-  // scripts/build.mjs bakes the release it uploads source maps under into
-  // `process.env.SENTRY_RELEASE`; listing it first keeps a runtime value winning.
+// scripts/build.mjs bakes the release it uploads source maps under into
+// `process.env.SENTRY_RELEASE`; listing it first keeps a runtime value winning.
+const app = startWebApp({
   env: { SENTRY_RELEASE: process.env.SENTRY_RELEASE, ...process.env },
-  config: appConfig,
-  db: (validated) =>
-    createSqliteDb(validated.DATABASE_URL, { migrationsFolder: findMigrationsFolder() }),
+  db: (validated) => openDatabase(validated.DATABASE_URL),
   storage: (validated) => localStorage(uploadsRoot(validated)),
   reportError: (error, context) => Sentry.captureException(error, { extra: context }),
 });
@@ -60,9 +43,6 @@ if (config.sentry.dsn) {
     sendDefaultPii: true,
   });
 }
-
-registerJobHandlers();
-const app = createWebApp();
 const port = config.app.port;
 const clientRoot = path.resolve(process.cwd(), "apps/web");
 

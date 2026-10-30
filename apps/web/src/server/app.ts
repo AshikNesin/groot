@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
+import { bootstrap, type BootstrapOptions } from "@groot/core/bootstrap";
 import type { AppEnv } from "@groot/core/types";
 import { jwtAuthMiddleware } from "@groot/core/middlewares/jwt-auth.middleware";
 import authRoutes from "@groot/core/auth/auth.routes";
@@ -9,9 +10,24 @@ import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
 import { jobRoutes } from "@groot/jobs/server/routes";
 import todoRoutes from "./api/todo/todo.routes";
 import { registerTodoJobs } from "./api/todo/todo.jobs";
+import { appConfig } from "./config";
 
-/** Register every feature's job handlers. Call before `startWorkers()` / the first tick. */
-export function registerJobHandlers(): void {
+/** What a runtime supplies: its env source and adapters. Everything else is the app's. */
+export type WebRuntime = Omit<BootstrapOptions, "config">;
+
+/**
+ * The one boot sequence for the Node and Workers entries, the scripts and the
+ * test setup: bootstrap core with the app config, register job handlers, and
+ * build the HTTP app.
+ */
+export function startWebApp(runtime: WebRuntime) {
+  bootstrap({ ...runtime, config: appConfig });
+  registerJobHandlers();
+  return createWebApp();
+}
+
+/** Register every feature's job handlers. Runs before `startWorkers()` / the first tick. */
+function registerJobHandlers(): void {
   registerTodoJobs();
   // add future feature job registrations here: registerPostJobs(), ...
 }

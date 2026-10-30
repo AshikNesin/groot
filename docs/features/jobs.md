@@ -62,9 +62,10 @@ export function registerDigestJobs(): void {
 ```
 
 `JobContext<T>` is `{ id, name, data, attempt, logger }` (`attempt` is 1 for the
-first run). Register handlers in `registerJobHandlers()`
-(`apps/web/src/server/app.ts`); both entries call it before the first tick.
-Any non-empty name works (routes address a job by its id, never its name). A job whose name has no registered handler is
+Register handlers in `startWebApp()`
+(`apps/web/src/server/app.ts`), the one boot sequence both entries run.
+Any non-empty name works (routes address a job by its id, never its name). A
+job whose name has no registered handler is
 never claimed and stays `created`.
 
 ## Queueing and managing

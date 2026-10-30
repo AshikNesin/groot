@@ -20,8 +20,6 @@ export interface BootstrapOptions {
   storage?: StorageAdapter | ((env: Env) => StorageAdapter);
   /** Where unexpected errors go (Sentry, ...). */
   reportError?: ErrorReporter;
-  /** Human-readable logs. Defaults to on outside production. */
-  prettyLogs?: boolean;
 }
 
 /**
@@ -34,7 +32,7 @@ export function bootstrap(options: BootstrapOptions): void {
   setConfig(options.config);
   configureLogger({
     level: config.logging.level,
-    pretty: options.prettyLogs ?? env.NODE_ENV !== "production",
+    pretty: env.NODE_ENV !== "production",
     base: { service: config.app.name.toLowerCase(), env: env.NODE_ENV },
   });
   setDb(typeof options.db === "function" ? options.db(env) : options.db);

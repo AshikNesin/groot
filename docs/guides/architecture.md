@@ -23,7 +23,7 @@ packages/core/src/                 # Boilerplate (synced)
 packages/jobs/src/server/          # queue, tick, worker, dashboard API — see features/jobs.md
 
 apps/web/src/server/               # App-owned (not synced)
-├── app.ts                         # createWebApp(): mounts every router; registerJobHandlers()
+├── app.ts                         # startWebApp(): bootstrap + register job handlers + createWebApp()
 ├── config.ts                      # defineConfig() overrides
 ├── entry.node.ts · entry.worker.ts
 ├── db/schema.ts                   # app tables; drizzle-kit entry (re-exports core + jobs tables)
@@ -121,12 +121,15 @@ all and is the drizzle-kit entry. See [Database migrations](./database-migration
 ## Bootstrap and the two runtimes
 
 `bootstrap({ env, config, db, storage, reportError })` wires, in order, env →
-config → logger → db → storage → error reporter. Each entry calls it once:
+config → logger → db → storage → error reporter. Both entries, the scripts and
+the test setup call it through `startWebApp(runtime)` in
+`apps/web/src/server/app.ts`, which also registers the job handlers and builds
+the app; an entry only builds its adapters:
 
 |          | `entry.node.ts`                                                                               | `entry.worker.ts`                              |
 | -------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | env      | `process.env` (+ `.env` via `process.loadEnvFile` when present)                               | Worker vars + secrets bindings                 |
-| db       | `createSqliteDb(DATABASE_URL, { migrationsFolder })`, migrates on boot                        | `drizzle(env.DB)` (D1)                         |
+| db       | `openDatabase(DATABASE_URL)` (`db/node.ts`), migrates on boot                                 | `drizzle(env.DB)` (D1)                         |
 | storage  | `localStorage(uploadsRoot(env))` → `/data/uploads` in production, `./local/uploads` otherwise | `r2Storage(env.STORAGE)`                       |
 | errors   | `@sentry/node` when `SENTRY_DSN` is set                                                       | `@sentry/cloudflare` `withSentry`              |
 | client   | Vite middleware (dev) / `dist/client` + SPA fallback (prod)                                   | Static Assets; `run_worker_first` for `/api/*` |
@@ -194,7 +197,7 @@ throws `ApiError`), `@groot/ui` primitives. See [Client](../features/client.md).
 
 1. Table in `apps/web/src/server/db/schema.ts` → `pnpm db:generate` → commit `apps/web/drizzle/`.
 2. `apps/web/src/server/api/<feature>/` with `.schema.ts`, `.service.ts`, `.routes.ts` (+ `.jobs.ts`).
-3. Mount the router in `createWebApp()`; register jobs in `registerJobHandlers()`.
+3. Mount the router in `createWebApp()`; register jobs in `startWebApp()`.
 4. New env var? Add it to `envSchema` (`packages/core/src/env.ts`) and `.env.example`; expose it through `defaultConfig()` if code needs it.
 5. Tests in `tests/server/app/` using `createTestApp()` + `api()`.
 
