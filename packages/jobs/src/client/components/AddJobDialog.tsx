@@ -1,6 +1,7 @@
 import { Button } from "@groot/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -53,7 +54,7 @@ export function AddJobDialog({
           <DialogTitle>Add New Job</DialogTitle>
           <DialogDescription>Manually trigger a background job</DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
+        <DialogBody className="space-y-5">
           <Field label="Job type" htmlFor="job-name">
             <JobTypeSelect
               id="job-name"
@@ -81,7 +82,7 @@ export function AddJobDialog({
             </Button>
             <Button onClick={onSubmit}>Add Job</Button>
           </div>
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
