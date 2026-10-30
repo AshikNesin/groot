@@ -1,7 +1,7 @@
 # Client
 
-A Vite + React 19 SPA that consumes the Hono API through Axios and React
-Query.
+A Vite + React 19 SPA that consumes the Hono API through a small `fetch`
+client and React Query.
 
 ## Routing & layout
 
@@ -19,16 +19,30 @@ Routes are defined in `apps/web/src/client/App.tsx`:
 `/login`. `Layout` renders the nav bar, user info, and an `<Outlet>` for nested
 routes.
 
-## Authentication flow
+## Transport and session
 
-The app uses **JWT auth** (not basic auth):
+`apiClient` (`@groot/shell/lib/api`) is pure transport on `fetch`: it prefixes
+`/api/v1`, sends the cookie (`credentials: "include"`), JSON-encodes bodies
+(`FormData` goes as multipart), unwraps the `{ success, data }` envelope and
+throws an `ApiError` (`status`, `code`, `message`, `details`, `url`) for any
+non-2xx response. It knows nothing about sessions: `apiClient.onUnauthorized(handler)`
+reports each 401 with its `path` and `sentAt` time.
 
-1. `pages/Login.tsx` posts credentials to `/api/v1/auth/login` → receives a
-   `{ token, user }` response.
-2. `useAuthStore` (Zustand) stores the JWT in `localStorage` under `auth`.
-3. `@groot/shell/lib/api` (the shared Axios instance) reads the token in a
-   request interceptor and injects `Authorization: Bearer <token>` on every
-   request. A response interceptor logs the user out on `401`.
+The session is `useAuthStore` (`@groot/shell/store/auth`, Zustand). The server
+keeps the JWT in an HttpOnly `token` cookie, so the store holds only the user:
+
+| Member                                          | Does                                                                               |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `user`, `isAuthenticated`, `hasCheckedAuth`     | The signed-in `SessionUser` (`{ id, email, name }`); whether `checkAuth()` settled |
+| `login(email, password)` / `loginWithPasskey()` | Sign in (`/auth/login`, or the WebAuthn ceremony); reject with the original error  |
+| `logout()`                                      | `POST /auth/logout`, then ends the local session; never rejects                    |
+| `checkAuth()`                                   | Resolves the session from the cookie on app load (`GET /auth/me`)                  |
+| `generation`, `clearAuth()`                     | Bumped on every sign-in/out; end the local session without a server call           |
+| `loginErrorDescription(error, fallback)`        | The sign-in failure wording (401 → "Invalid email or password.")                   |
+
+The store installs the 401 hook: a 401 for a request sent during the current
+session clears it, so `ProtectedRoute` redirects to `/login`. A 401 for a
+request sent before the last sign-in or sign-out is ignored.
 
 ## Data fetching
 

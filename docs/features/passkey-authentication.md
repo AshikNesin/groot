@@ -60,11 +60,13 @@ import { passkeyService } from "@groot/shell/services/passkey";
 passkeyService.isPasskeySupported(); // WebAuthn available in this browser
 await passkeyService.isPlatformAuthenticatorAvailable(); // Face ID / Touch ID / Hello present
 await passkeyService.registerPasskey("My laptop"); // signed in
-const { token, user } = await passkeyService.loginWithPasskey("user@example.com");
 await passkeyService.listPasskeys();
 await passkeyService.updatePasskeyName(passkeyId, "Work laptop");
 await passkeyService.deletePasskey(passkeyId);
 ```
+
+Passkey sign-in is part of the session: `useAuthStore.getState().loginWithPasskey()`
+(`@groot/shell/store/auth`) runs the browser ceremony and starts the session.
 
 ```tsx
 import { PasskeyManager } from "@groot/shell/components/PasskeyManager";

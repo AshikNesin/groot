@@ -1,10 +1,8 @@
 import { apiClient } from "@groot/shell/lib/api";
-import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
+import { startRegistration } from "@simplewebauthn/browser";
 import type {
   PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
-  AuthenticationResponseJSON,
 } from "@simplewebauthn/browser";
 
 interface Passkey {
@@ -17,12 +15,6 @@ interface Passkey {
   lastUsedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
-}
-
-interface User {
-  id: number;
-  email: string;
-  name: string | null;
 }
 
 class PasskeyService {
@@ -59,52 +51,6 @@ class PasskeyService {
     } catch (error: unknown) {
       if (error instanceof Error && error.name === "NotAllowedError") {
         throw new Error("Passkey registration was cancelled or not allowed. Please try again.");
-      }
-      if (error instanceof Error && error.name === "NotSupportedError") {
-        throw new Error(
-          "Passkeys are not supported in this browser. Please use a modern browser that supports WebAuthn.",
-        );
-      }
-      throw error;
-    }
-  }
-
-  /**
-   * Authenticate using a passkey
-   */
-  async loginWithPasskey(email?: string): Promise<{ token: string; user: User }> {
-    try {
-      // 1. Get authentication options from server
-      const options = await apiClient.post<PublicKeyCredentialRequestOptionsJSON>(
-        "/passkey/login/options",
-        {
-          email,
-        },
-      );
-
-      if (!options) {
-        throw new Error("Failed to get authentication options");
-      }
-
-      // 2. Start WebAuthn authentication
-      const authenticationResponse: AuthenticationResponseJSON = await startAuthentication({
-        optionsJSON: options,
-      });
-
-      // 3. Verify authentication with server
-      const result = await apiClient.post<{ token: string; user: User }>("/passkey/login/verify", {
-        response: authenticationResponse,
-        email,
-      });
-
-      if (!result) {
-        throw new Error("Failed to verify authentication");
-      }
-
-      return result;
-    } catch (error: unknown) {
-      if (error instanceof Error && error.name === "NotAllowedError") {
-        throw new Error("Passkey authentication was cancelled or not allowed. Please try again.");
       }
       if (error instanceof Error && error.name === "NotSupportedError") {
         throw new Error(

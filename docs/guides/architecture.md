@@ -183,10 +183,11 @@ cookie and also returns the token for non-browser clients.
 
 ## Client
 
-React Router 7 (`apps/web/src/client/App.tsx`), Zustand
-(`@groot/shell/store/auth`), React Query + Axios (`@groot/shell/lib/api`,
-`baseURL: /api/v1`, sends the cookie, unwraps `data`), `@groot/ui` primitives.
-See [Client](../features/client.md).
+React Router 7 (`apps/web/src/client/App.tsx`), the session store
+(`@groot/shell/store/auth`, Zustand: the user, sign-in and sign-out; the JWT
+stays in the HttpOnly cookie), React Query over a `fetch` client
+(`@groot/shell/lib/api`: `/api/v1` prefix, sends the cookie, unwraps `data`,
+throws `ApiError`), `@groot/ui` primitives. See [Client](../features/client.md).
 
 ## Adding a feature
 
