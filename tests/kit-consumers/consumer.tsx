@@ -55,7 +55,7 @@ import { StatusBadge, type StatusVariant } from "@groot/ui/status-badge";
 import { Table, TableBody } from "@groot/ui/table";
 import { Tabs, TabsList } from "@groot/ui/tabs";
 import { Textarea } from "@groot/ui/textarea";
-import { Text, titleClass } from "@groot/ui/typography";
+import { Text } from "@groot/ui/typography";
 
 // The @groot/ui barrel, alongside the subpaths above.
 import { Button as ButtonFromBarrel, Toaster as ToasterFromBarrel } from "@groot/ui";
@@ -336,7 +336,7 @@ function KitConsumerPage({ children }: { children: ReactNode }) {
         <PageLayout title="Kit consumers">
           <Card>
             <CardContent>
-              <Text className={titleClass}>Kit surface</Text>
+              <Text variant="title">Kit surface</Text>
               <p className={cn(listRowClass, listRowGridClass)}>
                 <Badge variant="default">fixture</Badge>
                 <StatusBadge status={status} label="compiled" />

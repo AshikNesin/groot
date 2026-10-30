@@ -139,7 +139,7 @@ export function SidebarNav({
             </Link>
 
             <div className="flex items-center gap-0.5">
-              <CommandPaletteTrigger iconOnly />
+              <CommandPaletteTrigger />
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
@@ -167,7 +167,7 @@ export function SidebarNav({
             >
               <PanelLeft className="size-4" />
             </button>
-            <CommandPaletteTrigger iconOnly />
+            <CommandPaletteTrigger />
           </div>
           <nav className="flex flex-1 flex-col items-center gap-0.5 px-2 py-2">{iconNavLinks}</nav>
           {/* The account menu stays reachable on the rail (Layout's footer
@@ -186,7 +186,7 @@ export function SidebarNav({
             </Link>
 
             <div className="flex items-center gap-0.5">
-              <CommandPaletteTrigger iconOnly />
+              <CommandPaletteTrigger />
               <button
                 type="button"
                 onClick={() => onCollapsedChange(true)}

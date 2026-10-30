@@ -24,8 +24,8 @@ sanctioned type scale and the rationale for each rule.
 
 ## The non-negotiables
 
-1. **Closed type scale.** `Text` / `titleClass` / `h1Class` / `statClass` /
-   `displayClass` / `monoClass` / `metaLabelClass` from `@groot/ui` are the only
+1. **Closed type scale.** `Text` / `h1Class` / `statClass` / `displayClass` /
+   `monoClass` / `metaLabelClass` from `@groot/ui` are the only
    text treatments. Never write a new `text-*` size in page code.
 2. **Semantic tokens only.** `text-foreground`, `bg-muted`, `border-border`,
    `text-destructive`, `text-success`, … Raw palette classes live only in

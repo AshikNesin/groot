@@ -34,31 +34,17 @@ export interface CommandGroupEntry {
   id?: string;
 }
 
-/** Button that opens the shared command palette dialog. */
-export function CommandPaletteTrigger({ iconOnly = false }: { iconOnly?: boolean }) {
+/** Icon button that opens the shared command palette dialog. */
+export function CommandPaletteTrigger() {
   const setOpen = useCommandPaletteStore((state) => state.setOpen);
   return (
     <button
       type="button"
       onClick={() => setOpen(true)}
       aria-label="Search (⌘K)"
-      className={
-        iconOnly
-          ? "inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-          : "inline-flex items-center justify-between whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input hover:bg-accent hover:text-accent-foreground px-4 py-2 relative h-9 w-full justify-start rounded-xl bg-muted/50 text-sm font-normal text-muted-foreground shadow-none sm:pr-12 md:w-40 lg:w-64"
-      }
+      className="inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
     >
-      {iconOnly ? (
-        <Search className="size-4" />
-      ) : (
-        <>
-          <span className="hidden lg:inline-flex">Search...</span>
-          <span className="inline-flex lg:hidden">Search...</span>
-          <kbd className="pointer-events-none absolute right-[0.3rem] top-[0.3rem] hidden h-5 select-none items-center gap-1 rounded-md border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex">
-            <span className="text-xs">Cmd</span>K
-          </kbd>
-        </>
-      )}
+      <Search className="size-4" />
     </button>
   );
 }
@@ -159,15 +145,5 @@ export function CommandPaletteDialog({ groups = [] }: { groups?: CommandGroupEnt
         </Command>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** @deprecated Use `CommandPaletteTrigger` for the button and `CommandPaletteDialog` for the dialog. */
-export function CommandPalette({ iconOnly = false }: { iconOnly?: boolean }) {
-  return (
-    <>
-      <CommandPaletteTrigger iconOnly={iconOnly} />
-      <CommandPaletteDialog />
-    </>
   );
 }

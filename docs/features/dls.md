@@ -34,19 +34,19 @@ are _enforced_ by `pnpm check:tokens` (see [enforcement](#enforcement)).
 
 ## The type scale
 
-| Class / component                     | Treatment                                                                | Use for                                    |
-| ------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------ |
-| `Text variant="title"` / `titleClass` | `font-heading text-base leading-snug font-medium`                        | Section titles, card titles, dialog titles |
-| `Text variant="body"`                 | `text-sm` (14px)                                                         | Body, labels, buttons, data — the default  |
-| `Text variant="meta"`                 | `text-xs text-muted-foreground`                                          | Timestamps, counts, helper copy            |
-| `Text variant="code"` / `monoClass`   | `font-mono text-[0.9em]`                                                 | Inline ids, cron expressions, tokens       |
-| `Text variant="stat"` / `statClass`   | `text-xl font-semibold tabular-nums`                                     | Standalone metric values (not headings)    |
-| `PageLayout` h1 / `h1Class`           | `text-xl font-semibold sm:text-2xl`                                      | Routed-page title — the only `<h1>`        |
-| `displayClass`                        | `text-3xl font-semibold leading-tight`                                   | Marketing/display moments (auth panels)    |
-| `metaLabelClass`                      | `text-[11px] font-medium uppercase tracking-wider text-muted-foreground` | Column headers, dl labels, stat captions   |
+| Class / component                   | Treatment                                                                | Use for                                    |
+| ----------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------ |
+| `Text variant="title"`              | `font-heading text-base leading-snug font-medium`                        | Section titles, card titles, dialog titles |
+| `Text variant="body"`               | `text-sm` (14px)                                                         | Body, labels, buttons, data — the default  |
+| `Text variant="meta"`               | `text-xs text-muted-foreground`                                          | Timestamps, counts, helper copy            |
+| `Text variant="code"` / `monoClass` | `font-mono text-[0.9em]`                                                 | Inline ids, cron expressions, tokens       |
+| `Text variant="stat"` / `statClass` | `text-xl font-semibold tabular-nums`                                     | Standalone metric values (not headings)    |
+| `PageLayout` h1 / `h1Class`         | `text-xl font-semibold sm:text-2xl`                                      | Routed-page title — the only `<h1>`        |
+| `displayClass`                      | `text-3xl font-semibold leading-tight`                                   | Marketing/display moments (auth panels)    |
+| `metaLabelClass`                    | `text-[11px] font-medium uppercase tracking-wider text-muted-foreground` | Column headers, dl labels, stat captions   |
 
 Content text is 14px (`text-sm`) — 16px+ is reserved for titles and display.
-`titleClass` matches `CardTitle`/`DialogTitle` by design.
+The `title` variant matches `CardTitle`/`DialogTitle` by design.
 
 ## Shape and size
 

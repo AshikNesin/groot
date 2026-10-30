@@ -198,7 +198,7 @@ export function Layout({
               {brand.label}
             </Link>
             <div className="ml-auto">
-              <CommandPaletteTrigger iconOnly />
+              <CommandPaletteTrigger />
             </div>
           </header>
         )}
