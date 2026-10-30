@@ -1,5 +1,14 @@
 # @groot/web
 
+## 0.2.26
+
+### Patch Changes
+
+- Updated dependencies [[`68254db`](https://github.com/AshikNesin/groot/commit/68254db6c9f7f4378a93cb8f5c89746877295bb2)]:
+  - @groot/shell@1.1.0
+  - @groot/ui@0.8.0
+  - @groot/jobs@1.0.1
+
 ## 0.2.25
 
 ### Patch Changes
