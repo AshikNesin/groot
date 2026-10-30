@@ -20,7 +20,7 @@ feature end to end.
 | `pnpm db:migrate` · `pnpm db:migrate:worker`                                  | Apply migrations to the local SQLite file · to remote D1 ahead of a deploy (optional; the Worker migrates on first request) |
 | `pnpm db:seed`                                                                | Demo user + three todos (idempotent; also applies migrations)                                                               |
 | `pnpm db:studio`                                                              | Drizzle Studio on the local database                                                                                        |
-| `pnpm check:tokens` · `check:closure` · `check:coverage` · `check:changesets` | Design tokens · bundle imports are declared deps · workflow/test-area coverage · changeset gate                             |
+| `pnpm check:tokens` · `check:closure` · `check:coverage` · `check:changesets` | Design tokens · bundle imports are declared deps · test-area ownership coverage · changeset gate                            |
 
 ## Conventions
 

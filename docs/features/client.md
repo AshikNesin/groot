@@ -79,17 +79,13 @@ classes (`gray-*`, `red-*`, …) are allowed _only_ in
 
 ### Enforcement
 
-`scripts/check-design-tokens.ts` greps every client dir
-(`packages/ui/src`, `packages/shell/src`, `packages/jobs/src/client`,
-`apps/web/src/client`) for both token and structural drift. It runs:
+`scripts/check-design-tokens.ts` greps every client dir (`packages/*/src` and
+`apps/*/src/client`, so a new package or app is covered without an edit) for
+both token and structural drift. It runs:
 
 - on every commit via the `vp staged` pre-commit hook (`vite.config.ts`), and
-- in CI via `.github/workflows/check-design-tokens.yml`, which catches
+- in CI as a step of `.github/workflows/test.yml`, which catches
   `--no-verify` commits.
-
-When adding a new client source directory, add it to **both** `SRC_DIRS` in the
-script and the workflow's `paths:` filters — a missing filter makes the CI job
-silently skip instead of fail.
 
 ## Layering (import rules)
 

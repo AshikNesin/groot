@@ -95,27 +95,6 @@ function ownedTestPath(filePath: string): boolean {
   return bestArea !== "";
 }
 
-/**
- * UI source roots: every directory that ships client-side UI. One list for
- * the design-token check, the checks-coverage script, and the workflow path
- * filters, replacing the hand-synced copies (audit: check-design-tokens.ts
- * SRC_DIRS vs the check-design-tokens.yml paths could drift separately).
- *
- * Both sides are globs, so a new UI root is created, never listed: a new
- * package UI root is `packages/<name>/src`, a new app UI tree is any
- * `apps/<name>/src/client`. scripts/check-checks-coverage.ts maps these
- * globs onto concrete directories and fails when the workflow path filters
- * do not carry the same globs.
- */
-const PACKAGE_UI_ROOT_GLOBS = ["packages/*/src", "packages/jobs/src/client"];
-
-/** Glob covering every app's client UI directory. */
-const APP_UI_ROOT_GLOBS = ["apps/*/src/client"];
-
-export function uiSourceRoots(): string[] {
-  return [...PACKAGE_UI_ROOT_GLOBS, ...APP_UI_ROOT_GLOBS];
-}
-
 // ============================================================
 // SYNC PATTERNS - Files that should be synced (and upstreamed)
 // ============================================================

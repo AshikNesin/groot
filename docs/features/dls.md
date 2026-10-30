@@ -134,7 +134,7 @@ for the Kumo-dependency reasoning).
 ## Enforcement
 
 `scripts/check-design-tokens.ts` greps all client dirs for drift and runs from
-the pre-commit hook and CI (`.github/workflows/check-design-tts.yml`). It now
+the pre-commit hook and CI (a step of `.github/workflows/test.yml`). It now
 has 9 rules: the original 5 plus `tracking-modified`, `font-bold`,
 `transition-colors-hover`, and `inline-mono-full-step`. Exemptions are
 intentional and documented in the rule's `allow` list:
