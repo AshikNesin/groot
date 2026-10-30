@@ -46,7 +46,7 @@
     "check:changesets": "node scripts/check-changesets.mjs",
     "changeset:version": "changeset version",
     "changeset:status": "changeset status",
-    "doctor": "npx react-doctor@latest",
+    "doctor": "pnpm dlx react-doctor@latest",
     "dev:worker": "pnpm build:client && wrangler dev",
     "build:client": "vp build",
     "deploy:worker": "pnpm build:client && wrangler deploy",

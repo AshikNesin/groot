@@ -8,11 +8,6 @@
 - Prefer arrow functions over regular functions when refactoring or writing new code. Confidence: 0.75
 - Use standard libraries like lodash for common utilities instead of implementing from scratch, but don't over-engineer. Confidence: 0.80
 
-# Express Patterns
-
-- Remove asyncHandler wrapper since Express 5 handles async errors natively. Confidence: 0.85
-- Use parseId utility instead of Number() for parsing route parameters to validate positive integers. Confidence: 0.80
-
 # Configuration
 
 - Keep configuration simple; avoid reinventing the wheel when standard solutions exist. Confidence: 0.75
