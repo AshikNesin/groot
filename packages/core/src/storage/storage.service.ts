@@ -106,11 +106,9 @@ export async function downloadFile(params: { filePath: string }): Promise<{
   };
 }
 
-export async function deleteFiles(params: {
-  filePaths: string[];
-}): Promise<{ deletedCount: number }> {
-  if (!params.filePaths.length) throw Boom.badRequest("No files specified for deletion");
-  return { deletedCount: await storage.delete(params.filePaths) };
+/** Delete the given files; missing ones are ignored. */
+export async function deleteFiles(params: { filePaths: string[] }): Promise<void> {
+  await storage.delete(params.filePaths);
 }
 
 export async function getFileMetadata(params: { filePath: string }): Promise<{
@@ -140,6 +138,7 @@ export async function createFolder({
   return { folderPath };
 }
 
+/** Delete every object under the prefix. `deletedCount` is how many were listed and removed. */
 export async function deleteFolder({
   folderPath,
 }: {
@@ -150,7 +149,10 @@ export async function deleteFolder({
   let cursor: string | undefined;
   do {
     const page = await storage.list({ prefix: folderPath, cursor, limit: 1000 });
-    if (page.objects.length) deletedCount += await storage.delete(page.objects.map((o) => o.key));
+    if (page.objects.length) {
+      await storage.delete(page.objects.map((o) => o.key));
+      deletedCount += page.objects.length;
+    }
     cursor = page.cursor;
   } while (cursor);
   return { deletedCount };

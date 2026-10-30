@@ -150,7 +150,7 @@ curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/storage/folders \
 curl -H "Authorization: Bearer $TOKEN" -X PUT $BASE/api/v1/storage/files/rename \
   -H "Content-Type: application/json" -d '{"oldPath":"docs/old.pdf","newPath":"docs/new.pdf"}'
 
-# Delete files → 200 { deletedCount }
+# Delete files → 204 (missing files are ignored)
 curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/storage/files \
   -H "Content-Type: application/json" -d '{"filePaths":["docs/document.pdf"]}'
 

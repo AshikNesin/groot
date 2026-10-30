@@ -68,7 +68,7 @@ describe("storage API", () => {
       json: { filePaths: ["docs/hi.txt"] },
       token,
     });
-    expect(deleted.body.data).toEqual({ deletedCount: 1 });
+    expect(deleted.status).toBe(204);
     expect(
       (await api(app, "/api/v1/storage/files/download?filePath=docs/hi.txt", { token })).status,
     ).toBe(404);

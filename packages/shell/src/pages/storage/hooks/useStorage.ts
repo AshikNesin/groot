@@ -48,8 +48,7 @@ export function useUploadFile() {
 export function useDeleteFiles() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (filePaths: string[]) =>
-      apiClient.delete<{ deletedCount: number }>("/storage/files", { filePaths }),
+    mutationFn: (filePaths: string[]) => apiClient.delete<void>("/storage/files", { filePaths }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: storageKeys.root });
     },

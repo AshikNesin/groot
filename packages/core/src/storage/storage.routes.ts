@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { storageRateLimiter, uploadRateLimiter } from "../middlewares/rate-limit.middleware";
 import { Boom } from "../errors";
 import { parseBody, parseQuery } from "../utils/controller.utils";
-import { ok } from "../utils/api-response.utils";
+import { noContent, ok } from "../utils/api-response.utils";
 import * as storageService from "./storage.service";
 import {
   createFolderSchema,
@@ -74,7 +74,8 @@ router.get("/files/download", async (c) => {
 
 router.delete("/files", async (c) => {
   const body = await parseBody(c, deleteFilesSchema);
-  return ok(c, await storageService.deleteFiles({ filePaths: body.filePaths }));
+  await storageService.deleteFiles({ filePaths: body.filePaths });
+  return noContent(c);
 });
 
 router.get("/files/metadata", async (c) => {
