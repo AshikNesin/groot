@@ -138,6 +138,8 @@
 
 .dark {
   color-scheme: dark;
+  /* Muted and secondary sit one step above the card so hover and selected
+     fills stay visible on cards, not only on the page background. */
   --background: oklch(0.183 0.0026 67.7);
   --foreground: oklch(0.991 0 0);
   --card: oklch(0.24 0.004 84.6);
@@ -146,9 +148,9 @@
   --popover-foreground: oklch(0.991 0 0);
   --primary: oklch(0.991 0 0);
   --primary-foreground: oklch(0.115 0 0);
-  --secondary: oklch(0.24 0.004 84.6);
+  --secondary: oklch(0.281 0.0039 84.6);
   --secondary-foreground: oklch(0.991 0 0);
-  --muted: oklch(0.24 0.004 84.6);
+  --muted: oklch(0.281 0.0039 84.6);
   --muted-foreground: oklch(0.699 0 0);
   --accent: oklch(0.281 0.0039 84.6);
   --accent-foreground: oklch(0.991 0 0);
@@ -169,6 +171,23 @@
   --sidebar-accent-foreground: oklch(0.991 0 0);
   --sidebar-border: oklch(0.991 0 0 / 8%);
   --sidebar-ring: oklch(0.991 0 0 / 30%);
+}
+
+/* CodeMirror chrome follows the theme tokens; syntax colours stay
+   CodeMirror's. The wrapper class (from @uiw/react-codemirror) adds the
+   specificity needed to beat its injected light / One Dark theme. */
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor {
+  background-color: transparent;
+  color: var(--foreground);
+}
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor .cm-gutters {
+  background-color: transparent;
+  color: var(--muted-foreground);
+  border-right: 1px solid var(--border);
+}
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor .cm-activeLine,
+:is(.cm-theme-light, .cm-theme-dark) .cm-editor .cm-activeLineGutter {
+  background-color: color-mix(in oklch, var(--foreground) 4%, transparent);
 }
 
 .cm-json-link {

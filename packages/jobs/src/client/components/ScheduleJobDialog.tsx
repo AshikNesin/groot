@@ -43,7 +43,7 @@ export function ScheduleJobDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline">
           <CalendarIcon className="size-4" />
           <span className="hidden md:inline">Schedule</span>
         </Button>

@@ -44,7 +44,7 @@ export function AddJobDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button>
           <Plus className="size-4" />
           <span className="hidden md:inline">Add Job</span>
         </Button>
@@ -70,7 +70,7 @@ export function AddJobDialog({
             htmlFor="job-data"
             hint="The payload passed to the job handler."
           >
-            <div className="overflow-hidden rounded-md border">
+            <div className="overflow-hidden rounded-xl border border-input">
               <Suspense fallback={<div className="h-[200px]" />}>
                 <CodeMirrorEditor value={data} height="200px" onChange={onDataChange} />
               </Suspense>

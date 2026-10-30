@@ -211,7 +211,7 @@ export function SidebarNav({
 
         {/* Desktop collapsed rail — only on desktop when collapsed. */}
         <div className={cn("hidden h-full flex-col", collapsed ? "lg:flex" : "lg:hidden")}>
-          <div className="flex h-14 shrink-0 items-center justify-center px-3">
+          <div className="flex shrink-0 flex-col items-center gap-1 px-3 py-3">
             <button
               type="button"
               onClick={() => onCollapsedChange(false)}
@@ -220,8 +220,12 @@ export function SidebarNav({
             >
               <PanelLeft className="size-4" />
             </button>
+            <CommandPaletteTrigger iconOnly />
           </div>
-          <nav className="flex flex-col items-center gap-0.5 px-2 py-2">{iconNavLinks}</nav>
+          <nav className="flex flex-1 flex-col items-center gap-0.5 px-2 py-2">{iconNavLinks}</nav>
+          {/* The account menu stays reachable on the rail (Layout's footer
+              collapses to the avatar when `collapsed`). */}
+          {footer && <div className="flex shrink-0 justify-center p-2.5">{footer}</div>}
         </div>
 
         {/* Desktop expanded — only on desktop when not collapsed. */}
