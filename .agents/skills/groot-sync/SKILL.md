@@ -92,12 +92,14 @@ messages explaining the change.
 
 ### Upstream (child → groot)
 
-Push child-repo bug fixes back to the boilerplate:
+Push child-repo bug fixes back to the boilerplate. Upstream is sync with the
+sides swapped (`planUpstream` in `.groot/lib/engine.ts`):
 
-1. **Compares local files** against last synced version
-2. **Shows modified synced files** with diff stats
-3. **Interactive selection** of which files to upstream
-4. **Creates PR on groot** via GitHub CLI (`gh`)
+1. **Finds changed synced files** — every synced file modified locally since the last sync, against the same base sync uses (baseline snapshot, else groot at `last_sync.commit`)
+2. **Three-way merges onto groot HEAD** — groot's changes since the last sync are kept; overlapping edits are listed as conflicts and left out (sync first, then upstream); files groot deleted are skipped
+3. **Shows the clean candidates** with diff stats against groot HEAD
+4. **Interactive selection** of which files to upstream (`--all` takes every clean one)
+5. **Creates PR on groot** via GitHub CLI (`gh`), re-merging onto a fresh clone first
 
 ### Versioning (changesets)
 
