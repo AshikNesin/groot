@@ -13,7 +13,6 @@ export const verifyRegistrationSchema = z.object({
  */
 export const verifyAuthenticationSchema = z.object({
   response: z.any(), // AuthenticationResponseJSON from @simplewebauthn/types
-  email: z.email().trim().toLowerCase().optional(),
 });
 
 /**
@@ -32,11 +31,3 @@ export const updatePasskeyNameSchema = z.object({
     .min(1, "Passkey name must not be empty")
     .max(100, "Passkey name must be at most 100 characters"),
 });
-
-/**
- * Type definitions
- */
-export type VerifyRegistrationDTO = z.infer<typeof verifyRegistrationSchema>;
-export type VerifyAuthenticationDTO = z.infer<typeof verifyAuthenticationSchema>;
-export type GenerateAuthenticationOptionsDTO = z.infer<typeof generateAuthenticationOptionsSchema>;
-export type UpdatePasskeyNameDTO = z.infer<typeof updatePasskeyNameSchema>;

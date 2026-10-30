@@ -5,16 +5,19 @@ import type {
   RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
 
+/** A passkey as the server presents it (`PasskeySummary` in `@groot/core`). */
 interface Passkey {
   id: number;
-  userId: number;
-  deviceType: string | null;
-  backedUp: boolean;
-  transports: string[];
   credentialName: string | null;
-  lastUsedAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
+  /** Which authenticator holds it; pick the icon from this. */
+  kind: "security-key" | "synced" | "device";
+  /** What to call that authenticator, e.g. "Security key (USB)". */
+  label: string;
+  backedUp: boolean;
+  /** False for the last passkey: the server refuses to delete it. */
+  canDelete: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
 }
 
 class PasskeyService {
@@ -89,32 +92,6 @@ class PasskeyService {
     }
 
     return passkey;
-  }
-
-  /**
-   * Check if passkeys are supported in the current browser
-   */
-  isPasskeySupported(): boolean {
-    return (
-      typeof window !== "undefined" &&
-      window.PublicKeyCredential !== undefined &&
-      typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function"
-    );
-  }
-
-  /**
-   * Check if platform authenticator (e.g., Face ID, Touch ID, Windows Hello) is available
-   */
-  async isPlatformAuthenticatorAvailable(): Promise<boolean> {
-    if (!this.isPasskeySupported()) {
-      return false;
-    }
-
-    try {
-      return await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    } catch {
-      return false;
-    }
   }
 }
 

@@ -14,9 +14,11 @@ import { generateToken } from "../utils/jwt.utils";
 import { fromBase64Url, utf8Decode } from "../utils/encoding.utils";
 import { createNamespaceKv } from "../kv";
 import {
+  describePasskey,
   generateDeviceName,
   generatePasskeyAuthenticationOptions,
   generatePasskeyRegistrationOptions,
+  type PasskeyKind,
   verifyPasskeyAuthentication,
   verifyPasskeyRegistration,
 } from "./webauthn.utils";
@@ -24,11 +26,40 @@ import {
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const challengeKv = createNamespaceKv("passkey:challenge");
 
-/** Public shape of a passkey: no key material, no credential id. */
-export type PasskeySummary = Omit<Passkey, "publicKey" | "credentialId">;
+/**
+ * What the client shows for one passkey: no key material, no credential id.
+ * `kind` and `label` describe the authenticator; `canDelete` is false for a
+ * user's last passkey, which the server refuses to delete.
+ */
+export interface PasskeySummary {
+  id: number;
+  credentialName: string | null;
+  kind: PasskeyKind;
+  label: string;
+  backedUp: boolean;
+  canDelete: boolean;
+  lastUsedAt: Date | null;
+  createdAt: Date;
+}
 
-function toSummary({ publicKey: _publicKey, credentialId: _credentialId, ...rest }: Passkey) {
-  return rest;
+function toSummary(passkey: Passkey, total: number): PasskeySummary {
+  return {
+    id: passkey.id,
+    credentialName: passkey.credentialName,
+    ...describePasskey(passkey),
+    backedUp: passkey.backedUp,
+    canDelete: total > 1,
+    lastUsedAt: passkey.lastUsedAt,
+    createdAt: passkey.createdAt,
+  };
+}
+
+async function countPasskeys(userId: number): Promise<number> {
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(passkeys)
+    .where(eq(passkeys.userId, userId));
+  return total;
 }
 
 async function storeChallenge(challenge: string): Promise<void> {
@@ -132,7 +163,7 @@ export async function verifyRegistration({
     .returning();
 
   logger.info({ userId, passkeyId: passkey!.id, credentialName: name }, "Passkey registered");
-  return toSummary(passkey!);
+  return toSummary(passkey!, await countPasskeys(userId));
 }
 
 export async function generateAuthenticationOptions({
@@ -154,7 +185,6 @@ export async function verifyAuthentication({
   response,
 }: {
   response: AuthenticationResponseJSON;
-  email?: string;
 }): Promise<{ token: string; user: Omit<User, "password"> }> {
   const challenge = extractChallengeFromResponse(response);
   if (!(await consumeChallenge(challenge))) {
@@ -193,7 +223,8 @@ export async function verifyAuthentication({
 }
 
 export async function listPasskeys({ userId }: { userId: number }): Promise<PasskeySummary[]> {
-  return (await passkeysForUser(userId)).map(toSummary);
+  const rows = await passkeysForUser(userId);
+  return rows.map((passkey) => toSummary(passkey, rows.length));
 }
 
 async function findOwnedPasskey(userId: number, passkeyId: number): Promise<Passkey> {
@@ -214,12 +245,7 @@ export async function deletePasskey({
   userId: number;
 }): Promise<void> {
   await findOwnedPasskey(userId, passkeyId);
-
-  const [{ total }] = await db
-    .select({ total: count() })
-    .from(passkeys)
-    .where(eq(passkeys.userId, userId));
-  if (total === 1) {
+  if ((await countPasskeys(userId)) === 1) {
     throw Boom.badRequest("Cannot delete the last passkey. Please add another passkey first.");
   }
 
@@ -243,5 +269,5 @@ export async function updatePasskeyName({
     .where(eq(passkeys.id, passkeyId))
     .returning();
   logger.info({ userId, passkeyId, credentialName }, "Passkey renamed");
-  return toSummary(updated!);
+  return toSummary(updated!, await countPasskeys(userId));
 }
