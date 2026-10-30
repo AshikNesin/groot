@@ -101,11 +101,12 @@ import { JobOverview } from "@groot/jobs/client/components/JobOverview";
 import { JobTypeSelect } from "@groot/jobs/client/components/JobTypeSelect";
 import { AddJobDialog } from "@groot/jobs/client/components/AddJobDialog";
 import { ScheduleJobDialog } from "@groot/jobs/client/components/ScheduleJobDialog";
-import { EditScheduledJobDialog } from "@groot/jobs/client/components/EditScheduledJobDialog";
+import { JobDataEditor } from "@groot/jobs/client/components/JobDataEditor";
 import { ScheduledJobsPanel } from "@groot/jobs/client/components/ScheduledJobsPanel";
 import { JobsProvider, useJobDataLink } from "@groot/jobs/client/components/JobDataLinkContext";
 import { JobsTableSkeleton } from "@groot/jobs/client/components/skeletons";
 import { useJobs } from "@groot/jobs/client/useJobs";
+import { jobsKeys, useAvailableJobs } from "@groot/jobs/client/queries";
 import { useJobActions } from "@groot/jobs/client/useJobActions";
 import { useJobDetail } from "@groot/jobs/client/useJobDetail";
 
@@ -215,7 +216,7 @@ const checks = {
     JobTypeSelect,
     AddJobDialog,
     ScheduleJobDialog,
-    EditScheduledJobDialog,
+    JobDataEditor,
     ScheduledJobsPanel,
     JobsProvider,
     useJobDataLink,
@@ -223,6 +224,8 @@ const checks = {
     useJobs,
     useJobActions,
     useJobDetail,
+    useAvailableJobs,
+    jobsKeys,
     STATE_TABS,
   ],
   shell: [

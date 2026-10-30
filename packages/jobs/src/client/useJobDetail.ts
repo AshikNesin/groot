@@ -1,5 +1,5 @@
 import { jobsApi } from "./api";
-import { jobsKeys } from "./constants";
+import { JOBS_STALE_TIME, jobsKeys } from "./queries";
 import { isTerminalJobState } from "../lifecycle";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +25,7 @@ export function useJobDetail() {
       return { job, logs };
     },
     enabled: Boolean(queueName && jobId),
-    staleTime: 0,
+    staleTime: JOBS_STALE_TIME,
     refetchInterval: (q) => {
       const job = q.state.data?.job;
       return job && !isTerminalJobState(job.state) ? POLL_INTERVAL_MS : false;

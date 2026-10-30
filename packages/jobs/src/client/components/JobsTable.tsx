@@ -17,15 +17,11 @@ import { formatDuration, formatLocaleDateTime, formatRelativeTime } from "@groot
 import { formatJobId } from "@groot/jobs/client/utils";
 import type { Job } from "@groot/jobs/client/types";
 import type { JobsQueryPatch } from "@groot/jobs/client/constants";
-import { JOB_ACTION_UI, STATE_TABS } from "@groot/jobs/client/constants";
+import { JOB_ACTION_UI, stateLabel } from "@groot/jobs/client/constants";
 import { useJobActions } from "@groot/jobs/client/useJobActions";
 import { allowedJobActions } from "../../lifecycle";
 import { JobsTableSkeleton } from "./skeletons";
 
-/** Human-readable, capitalized label for a job state (e.g. "Active", "Failed"). */
-function stateLabel(state: string): string {
-  return STATE_TABS.find((t) => t.value === state)?.label ?? state;
-}
 import { ChevronRight, FileText, MoreVertical, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -50,8 +46,7 @@ type Props = {
   selectedJobs: Set<string>;
   toggleJobSelection: (queueName: string, jobId: string) => void;
   toggleSelectAll: () => void;
-  handleBulkRerun: () => void;
-  handlePurge: (state: string) => void;
+  clearSelection: () => void;
 };
 
 /** Jobs list: bulk-action bar + desktop grid table + mobile cards + pagination. */
@@ -66,16 +61,22 @@ export function JobsTable({
   selectedJobs,
   toggleJobSelection,
   toggleSelectAll,
-  handleBulkRerun,
-  handlePurge,
+  clearSelection,
 }: Props) {
-  const { run } = useJobActions();
+  const { run, rerunMany, purge } = useJobActions();
+  const handleBulkRerun = async () => {
+    const targets = [...selectedJobs].map((key) => {
+      const { queueName, jobId } = JSON.parse(key) as { queueName: string; jobId: string };
+      return { name: queueName, id: jobId };
+    });
+    if (await rerunMany(targets)) clearSelection();
+  };
   const pageSize = 50;
 
   const sectionActions = (
     <>
       {selectedJobs.size > 0 && (
-        <Button variant="outline" size="sm" onClick={handleBulkRerun}>
+        <Button variant="outline" size="sm" onClick={() => void handleBulkRerun()}>
           <Play className="size-3.5" />
           Rerun {selectedJobs.size}
         </Button>
@@ -84,7 +85,7 @@ export function JobsTable({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => handlePurge(queryParams.state)}
+          onClick={() => void purge(queryParams.state)}
           className="text-destructive hover:text-destructive"
         >
           <Trash2 className="size-3.5" />

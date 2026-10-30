@@ -108,6 +108,7 @@ export const jobsApi = {
     return apiClient.get<JobSchedule[]>("/jobs/schedule");
   },
 
+  /** Create or replace the schedule for `jobName` (one per name). */
   async scheduleJob(
     jobName: JobName,
     cron: string,
@@ -120,14 +121,5 @@ export const jobsApi = {
   /** Schedules are keyed by job name — one per name — so this removes that name's schedule. */
   async cancelScheduledJob(jobName: string): Promise<void> {
     await apiClient.delete(`/jobs/schedule/${jobName}`);
-  },
-
-  async editScheduledJob(
-    jobName: string,
-    cron: string,
-    data: Record<string, unknown>,
-    options?: ScheduleJobOptions,
-  ): Promise<JobSchedule> {
-    return apiClient.put<JobSchedule>(`/jobs/schedule/${jobName}`, { cron, data, options });
   },
 };

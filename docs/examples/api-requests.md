@@ -81,15 +81,14 @@ curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs \
   -H "Content-Type: application/json" \
   -d '{"jobName":"todo-summary","data":{},"options":{"retryLimit":1,"delaySeconds":0}}'
 
-# Schedule with cron (nightly at 3am, optional timezone) → 201
+# Schedule with cron (nightly at 3am, optional timezone) → 201.
+# Posting again for the same jobName replaces that schedule (this is how you edit one).
 curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/schedule \
   -H "Content-Type: application/json" \
   -d '{"jobName":"todo-cleanup","cron":"0 3 * * *","data":{"daysToKeep":45},"options":{"timezone":"UTC"}}'
 
-# Schedules: list → 200, edit → 200, remove → 200 (unknown name → 404)
+# Schedules: list → 200, remove → 200 (unknown name → 404)
 curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/schedule
-curl -H "Authorization: Bearer $TOKEN" -X PUT $BASE/api/v1/jobs/schedule/todo-cleanup \
-  -H "Content-Type: application/json" -d '{"cron":"0 4 * * *"}'
 curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/schedule/todo-cleanup
 
 # Dashboard queries → 200

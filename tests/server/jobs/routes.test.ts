@@ -117,12 +117,21 @@ describe("jobs API", () => {
       token,
     });
     expect(created.status).toBe(201);
-    const edited = await api(app, "/api/v1/jobs/schedule/report", {
-      method: "PUT",
-      json: { cron: "0 10 * * *" },
+    const edited = await api(app, "/api/v1/jobs/schedule", {
+      method: "POST",
+      json: { jobName: "report", cron: "0 10 * * *", data: { weekly: false } },
       token,
     });
-    expect(edited.body.data).toMatchObject({ cron: "0 10 * * *" });
+    expect(edited.body.data).toMatchObject({ cron: "0 10 * * *", data: { weekly: false } });
+    expect(
+      (
+        await api(app, "/api/v1/jobs/schedule/report", {
+          method: "PUT",
+          json: { cron: "0 10 * * *" },
+          token,
+        })
+      ).status,
+    ).toBe(404);
     const list = await api<Array<{ name: string }>>(app, "/api/v1/jobs/schedule", { token });
     expect(list.body.data?.map((s) => s.name)).toEqual(["report"]);
     expect(

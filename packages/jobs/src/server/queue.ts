@@ -82,7 +82,10 @@ function assertCron(cron: string, timezone?: string): void {
   }
 }
 
-/** Create or replace the recurring schedule for `name`. */
+/**
+ * Create or replace the recurring schedule for `name`. Replacing keeps
+ * `lastRunAt`, so editing a schedule does not re-fire a run it already made.
+ */
 export async function scheduleJob(
   name: string,
   data: unknown,
@@ -99,23 +102,6 @@ export async function scheduleJob(
     .returning();
   logger.info({ name, cron }, "Job scheduled");
   return schedule!;
-}
-
-export async function editScheduledJob(
-  name: string,
-  cron: string,
-  data: unknown,
-  options: ScheduleJobOptions = {},
-): Promise<JobSchedule> {
-  assertCron(cron, options.timezone);
-  const [schedule] = await db
-    .update(jobSchedules)
-    .set({ cron, data: data ?? null, timezone: options.timezone ?? null, updatedAt: new Date() })
-    .where(eq(jobSchedules.name, name))
-    .returning();
-  if (!schedule) throw Boom.notFound(`Schedule not found: ${name}`);
-  logger.info({ name, cron }, "Job schedule updated");
-  return schedule;
 }
 
 export async function cancelScheduledJob(name: string): Promise<void> {

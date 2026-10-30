@@ -8,7 +8,6 @@ import * as queries from "./queries";
 import {
   bulkRerunSchema,
   createJobSchema,
-  editScheduledJobSchema,
   getJobsSchema,
   getLogsQuerySchema,
   paginationQuerySchema,
@@ -35,12 +34,6 @@ jobRoutes.get("/schedule", async (c) => ok(c, await queries.getScheduledJobs()))
 jobRoutes.post("/schedule", async (c) => {
   const { jobName, data, cron, options } = await parseBody(c, scheduleJobSchema);
   return ok(c, await queue.scheduleJob(jobName, data, cron, options), 201);
-});
-
-jobRoutes.put("/schedule/:jobName", async (c) => {
-  const jobName = parseStringParam(c.req.param("jobName"), "jobName");
-  const { cron, data, options } = await parseBody(c, editScheduledJobSchema);
-  return ok(c, await queue.editScheduledJob(jobName, cron, data, options));
 });
 
 jobRoutes.delete("/schedule/:jobName", async (c) => {

@@ -88,13 +88,13 @@ await addJob(
 await scheduleJob("todo-cleanup", { daysToKeep: 30 }, "0 3 * * *", { timezone: "Asia/Kolkata" });
 ```
 
-| Function                                                                                                                                                | Does                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `addJob(name, data, options?)` → id                                                                                                                     | Insert a `created` row; triggers an inline tick when due                 |
-| `scheduleJob(name, data, cron, { timezone? })`                                                                                                          | Create or replace the one schedule for `name` (cron validated by croner) |
-| `editScheduledJob(name, cron, data, options?)`, `cancelScheduledJob(name)`                                                                              | Update / delete a schedule                                               |
-| `retryJob`, `cancelJob`, `resumeJob`, `rerunJob`, `deleteJob` (`{ queueName, jobId }`)                                                                  | The [lifecycle](#lifecycle-grootjobslifecycle) actions                   |
-| `getJobs`, `getJobById`, `getJobsByState`, `getFailedJobs`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                   |
+| Function                                                                                                                                                | Does                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `addJob(name, data, options?)` → id                                                                                                                     | Insert a `created` row; triggers an inline tick when due                                              |
+| `scheduleJob(name, data, cron, { timezone? })`                                                                                                          | Create or replace the one schedule for `name` (cron validated by croner); replacing keeps `lastRunAt` |
+| `cancelScheduledJob(name)`                                                                                                                              | Delete a schedule                                                                                     |
+| `retryJob`, `cancelJob`, `resumeJob`, `rerunJob`, `deleteJob` (`{ queueName, jobId }`)                                                                  | The [lifecycle](#lifecycle-grootjobslifecycle) actions                                                |
+| `getJobs`, `getJobById`, `getJobsByState`, `getFailedJobs`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                |
 
 ## The tick (`packages/jobs/src/server/tick.ts`)
 
@@ -156,9 +156,8 @@ tick does this before marking a job done).
 | Method | Path                                               | Body / query                                       | Returns                                        |
 | ------ | -------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
 | POST   | `/`                                                | `{ jobName, data?, options? }`                     | `201` `{ jobId, jobName, data }`               |
-| POST   | `/schedule`                                        | `{ jobName, cron, data?, options?: { timezone } }` | `201` the schedule                             |
+| POST   | `/schedule`                                        | `{ jobName, cron, data?, options?: { timezone } }` | `201` the schedule (creates or replaces)       |
 | GET    | `/schedule`                                        |                                                    | schedules                                      |
-| PUT    | `/schedule/:jobName`                               | `{ cron, data?, options? }`                        | the schedule                                   |
 | DELETE | `/schedule/:jobName`                               |                                                    | `200` `{ success: true }`                      |
 | GET    | `/stats`                                           |                                                    | counts per state                               |
 | GET    | `/available`                                       |                                                    | `{ jobs: string[] }` (names seen + registered) |
@@ -185,6 +184,14 @@ stats, filter, log and dialog components. It talks to the API above through
 - The table's row menu and the detail page's buttons both render
   `allowedJobActions(job.state)` and run them through `useJobActions()`, which
   owns the toasts, the delete confirmation and the query invalidation.
+- `useJobs()` holds only the list: URL filters, the page of jobs and the row
+  selection. `JobsStats`, `ScheduledJobsPanel` and the job-type pickers load
+  their own data through the hooks in `@groot/jobs/client/queries`.
+- `AddJobDialog` and `ScheduleJobDialog` own their drafts, submit, toast and
+  refresh the queries they affect. Both edit the payload in `JobDataEditor`
+  (CodeMirror). `ScheduleJobDialog` creates a schedule, or edits one when
+  given `schedule` (the name is fixed, the timezone is kept, and it saves
+  through `POST /schedule`).
 - The detail page fetches the job and its logs on load and polls both every
   2 s while the job is `created` or `active`; polling stops once it finishes.
 

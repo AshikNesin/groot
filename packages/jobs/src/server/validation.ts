@@ -25,12 +25,6 @@ export const scheduleJobSchema = z.object({
   options: scheduleOptionsSchema,
 });
 
-export const editScheduledJobSchema = z.object({
-  cron: z.string().min(1),
-  data: z.unknown().optional(),
-  options: scheduleOptionsSchema,
-});
-
 export const bulkRerunSchema = z.object({
   jobs: z.array(z.object({ queueName: z.string().min(1), jobId: z.string().min(1) })).min(1),
 });
@@ -53,4 +47,3 @@ export const getLogsQuerySchema = z.object({
 
 export type CreateJobDTO = z.infer<typeof createJobSchema>;
 export type ScheduleJobDTO = z.infer<typeof scheduleJobSchema>;
-export type EditScheduledJobDTO = z.infer<typeof editScheduledJobSchema>;

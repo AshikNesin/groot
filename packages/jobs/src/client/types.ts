@@ -78,7 +78,7 @@ export interface AddJobOptions {
   singletonKey?: string;
 }
 
-/** Options accepted by `POST /api/v1/jobs/schedule` and `PUT /api/v1/jobs/schedule/:jobName`. */
+/** Options accepted by `POST /api/v1/jobs/schedule`. */
 export interface ScheduleJobOptions {
   /** IANA timezone for the cron expression. Defaults to UTC. */
   timezone?: string;
