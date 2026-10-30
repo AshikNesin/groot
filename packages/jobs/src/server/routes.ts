@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "@groot/core/types";
-import { Boom } from "@groot/core/errors";
+import { Boom, ErrorCode } from "@groot/core/errors";
 import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as queue from "./queue";
@@ -24,8 +24,8 @@ jobRoutes.post("/", async (c) => {
 });
 
 jobRoutes.post("/bulk-rerun", async (c) => {
-  const { jobs } = await parseBody(c, bulkRerunSchema);
-  return ok(c, await queue.rerunJobs(jobs));
+  const { jobIds } = await parseBody(c, bulkRerunSchema);
+  return ok(c, await queue.rerunJobs(jobIds));
 });
 
 // Schedules
@@ -65,45 +65,41 @@ jobRoutes.delete("/state/:state", async (c) => {
 
 jobRoutes.get("/", async (c) => ok(c, await queries.getJobs(parseQuery(c, getJobsSchema))));
 
-// Single job
-const target = (c: { req: { param(name: string): string | undefined } }) => ({
-  queueName: parseStringParam(c.req.param("queueName"), "queueName"),
-  jobId: parseStringParam(c.req.param("jobId"), "jobId"),
-});
+// Single job (`:jobId` is the uuid primary key)
+const jobIdParam = (c: { req: { param(name: string): string | undefined } }) =>
+  parseStringParam(c.req.param("jobId"), "jobId");
 
-jobRoutes.get("/:queueName/:jobId", async (c) => {
-  const job = await queries.getJobById(target(c));
-  if (!job) throw Boom.notFound("Job not found");
+jobRoutes.get("/:jobId", async (c) => {
+  const job = await queries.getJobById(jobIdParam(c));
+  if (!job) throw Boom.notFound("Job not found", null, ErrorCode.JOB_NOT_FOUND.code);
   return ok(c, job);
 });
 
-jobRoutes.get("/:queueName/:jobId/logs", async (c) => {
+jobRoutes.get("/:jobId/logs", async (c) => {
   const { afterId } = parseQuery(c, getLogsQuerySchema);
-  return ok(c, await queries.getJobLogs({ jobId: target(c).jobId, afterId }));
+  return ok(c, await queries.getJobLogs({ jobId: jobIdParam(c), afterId }));
 });
 
-jobRoutes.delete("/:queueName/:jobId", async (c) => {
-  await queue.deleteJob(target(c));
+jobRoutes.delete("/:jobId", async (c) => {
+  await queue.deleteJob(jobIdParam(c));
   return ok(c, { success: true });
 });
 
-jobRoutes.post("/:queueName/:jobId/retry", async (c) => {
-  await queue.retryJob(target(c));
+jobRoutes.post("/:jobId/retry", async (c) => {
+  await queue.retryJob(jobIdParam(c));
   return ok(c, { success: true });
 });
 
-jobRoutes.post("/:queueName/:jobId/cancel", async (c) => {
-  await queue.cancelJob(target(c));
+jobRoutes.post("/:jobId/cancel", async (c) => {
+  await queue.cancelJob(jobIdParam(c));
   return ok(c, { success: true });
 });
 
-jobRoutes.post("/:queueName/:jobId/resume", async (c) => {
-  await queue.resumeJob(target(c));
+jobRoutes.post("/:jobId/resume", async (c) => {
+  await queue.resumeJob(jobIdParam(c));
   return ok(c, { success: true });
 });
 
-jobRoutes.post("/:queueName/:jobId/rerun", async (c) => {
-  const { queueName } = target(c);
-  const newJobId = await queue.rerunJob(target(c));
-  return ok(c, { newJobId, queueName });
+jobRoutes.post("/:jobId/rerun", async (c) => {
+  return ok(c, { newJobId: await queue.rerunJob(jobIdParam(c)) });
 });

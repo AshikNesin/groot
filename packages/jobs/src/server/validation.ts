@@ -26,7 +26,7 @@ export const scheduleJobSchema = z.object({
 });
 
 export const bulkRerunSchema = z.object({
-  jobs: z.array(z.object({ queueName: z.string().min(1), jobId: z.string().min(1) })).min(1),
+  jobIds: z.array(z.string().min(1)).min(1),
 });
 
 export const paginationQuerySchema = z.object({

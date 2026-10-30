@@ -8,6 +8,8 @@ import { Play, RefreshCw, Trash2, X, type LucideIcon } from "lucide-react";
 
 export type StateTab = "all" | JobState;
 
+export const JOBS_PAGE_SIZE = 50;
+
 export const STATE_TABS: { value: StateTab; label: string }[] = [
   { value: "all", label: "All" },
   { value: "active", label: "Active" },

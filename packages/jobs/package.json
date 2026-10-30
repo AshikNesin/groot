@@ -6,7 +6,6 @@
   "exports": {
     "./lifecycle": "./src/lifecycle.ts",
     "./server": "./src/server/index.ts",
-    "./server/constants": "./src/server/constants.ts",
     "./server/schema": "./src/server/schema.ts",
     "./server/types": "./src/server/types.ts",
     "./server/config": "./src/server/config.ts",

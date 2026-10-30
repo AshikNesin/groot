@@ -2,16 +2,14 @@ import { jobsApi } from "./api";
 import { endOfDay, startOfDay, startOfMonth, subtractDays } from "@groot/shell/lib/utils";
 import type { Job } from "./types";
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
-import { useEffect, useState } from "react";
-import { secondaryOptions } from "./constants";
+import { JOBS_PAGE_SIZE, secondaryOptions } from "./constants";
 import { JOBS_STALE_TIME, jobsKeys } from "./queries";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-const PAGE_SIZE = 50;
-
 /**
- * The jobs list: URL-synced filters, the page of jobs they select, and the
- * row selection. Stats, schedules and the dialogs load and mutate on their own.
+ * The jobs list: URL-synced filters and the page of jobs they select. Row
+ * selection lives in `JobsTable`; stats, schedules and the dialogs load and
+ * mutate on their own.
  */
 export function useJobs() {
   const [queryParams, setQueryParams] = useQueryStates({
@@ -23,8 +21,6 @@ export function useJobs() {
     endDate: parseAsString,
     datePreset: parseAsString.withDefault("all"),
   });
-
-  const [selectedJobs, setSelectedJobs] = useState<Set<string>>(new Set());
 
   const jobsQuery = useQuery({
     queryKey: [
@@ -43,7 +39,7 @@ export function useJobs() {
         offset: number;
         startDate?: string;
         endDate?: string;
-      } = { limit: PAGE_SIZE, offset: queryParams.page * PAGE_SIZE };
+      } = { limit: JOBS_PAGE_SIZE, offset: queryParams.page * JOBS_PAGE_SIZE };
       if (queryParams.state !== "all") filters.state = queryParams.state;
       if (queryParams.queue !== "all") filters.name = queryParams.queue;
       if (queryParams.startDate) filters.startDate = queryParams.startDate;
@@ -63,18 +59,6 @@ export function useJobs() {
       })
     : fetchedJobs;
   const total = queryParams.search.trim() ? jobs.length : (jobsQuery.data?.total ?? 0);
-
-  // Clear selection whenever the filter / page changes
-  useEffect(() => {
-    setSelectedJobs(new Set());
-  }, [
-    queryParams.state,
-    queryParams.queue,
-    queryParams.page,
-    queryParams.startDate,
-    queryParams.endDate,
-    queryParams.search,
-  ]);
 
   const handlePresetChange = (value: string) => {
     const now = new Date();
@@ -103,31 +87,6 @@ export function useJobs() {
       page: 0,
     });
   };
-
-  const toggleJobSelection = (queueName: string, jobId: string) => {
-    const key = JSON.stringify({ queueName, jobId });
-    const newSelection = new Set(selectedJobs);
-    if (newSelection.has(key)) {
-      newSelection.delete(key);
-    } else {
-      newSelection.add(key);
-    }
-    setSelectedJobs(newSelection);
-  };
-
-  const toggleSelectAll = () => {
-    if (selectedJobs.size === jobs.length) {
-      setSelectedJobs(new Set());
-    } else {
-      const newSelection = new Set<string>();
-      for (const job of jobs) {
-        newSelection.add(JSON.stringify({ queueName: job.name, jobId: job.id }));
-      }
-      setSelectedJobs(newSelection);
-    }
-  };
-
-  const clearSelection = () => setSelectedJobs(new Set());
 
   const handleClearFilters = () => {
     setQueryParams({
@@ -165,9 +124,5 @@ export function useJobs() {
     hasActiveFilters,
     handlePresetChange,
     handleClearFilters,
-    selectedJobs,
-    toggleJobSelection,
-    toggleSelectAll,
-    clearSelection,
   };
 }

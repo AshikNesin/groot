@@ -34,12 +34,12 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
   const run = async (action: JobAction, job: JobRef): Promise<void> => {
     if (action === "rerun") {
       return withJobToast(
-        () => jobsApi.rerunJob(job.name, job.id),
+        () => jobsApi.rerunJob(job.id),
         (result) => (
           <span>
             Job re-run created.{" "}
             <Link
-              to={`/jobs/${result.queueName}/${result.newJobId}`}
+              to={`/jobs/${result.newJobId}`}
               className="underline font-medium hover:text-foreground"
             >
               View new job ({formatJobId(result.newJobId)})
@@ -60,7 +60,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
       });
       if (!confirmed) return;
       return withJobToast(
-        () => jobsApi.deleteJob(job.name, job.id),
+        () => jobsApi.deleteJob(job.id),
         () => "Job has been deleted",
         "Failed to delete job",
         () => {
@@ -73,7 +73,7 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
 
     const { call, success } = STATE_CHANGES[action];
     return withJobToast(
-      () => call(job.name, job.id),
+      () => call(job.id),
       () => success,
       `Failed to ${action} job`,
       () => {
@@ -84,18 +84,16 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
   };
 
   /** Re-run several jobs after confirmation. Resolves true when the request went through. */
-  const rerunMany = async (jobs: JobRef[]): Promise<boolean> => {
-    if (jobs.length === 0) return false;
+  const rerunMany = async (jobIds: string[]): Promise<boolean> => {
+    if (jobIds.length === 0) return false;
     const confirmed = await confirm({
-      title: `Re-run ${jobs.length} selected job${jobs.length === 1 ? "" : "s"}?`,
+      title: `Re-run ${jobIds.length} selected job${jobIds.length === 1 ? "" : "s"}?`,
       description: "Each job will be enqueued again as a new job.",
       confirmLabel: "Re-run",
     });
     if (!confirmed) return false;
     try {
-      const results = await jobsApi.rerunJobs(
-        jobs.map((job) => ({ queueName: job.name, jobId: job.id })),
-      );
+      const results = await jobsApi.rerunJobs(jobIds);
       const successCount = results.filter((r) => r.success).length;
       toast.success("Bulk Action Completed", {
         description: `Successfully triggered re-run for ${successCount} of ${results.length} jobs.`,

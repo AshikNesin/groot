@@ -54,12 +54,8 @@ export interface JobQueryResponse {
 
 export type JobStats = Record<JobState, number>;
 
-export interface RerunJobOptions {
-  queueName: string;
+export interface BulkRerunResult {
   jobId: string;
-}
-
-export interface BulkRerunResult extends RerunJobOptions {
   success: boolean;
   newJobId?: string;
   error?: string;

@@ -98,21 +98,21 @@ curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/jobs?state=completed&name=t
 curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/jobs/state/failed?limit=20"
 curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/jobs/status/failed?limit=20"
 
-# One job (queueName = job name) → 200; unknown → 404
-curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/todo-summary/$JOB_ID
-curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/todo-summary/$JOB_ID/logs
+# One job by id → 200; unknown → 404
+curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/$JOB_ID
+curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/$JOB_ID/logs
 
 # Actions → 200 { success: true }; wrong state → 400
-curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/todo-summary/$JOB_ID/retry
-curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/todo-summary/$JOB_ID/cancel
-curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/todo-summary/$JOB_ID/resume
-curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/todo-summary/$JOB_ID/rerun   # 200 { newJobId, queueName }
-curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/todo-summary/$JOB_ID       # 200 { success: true }
+curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/$JOB_ID/retry
+curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/$JOB_ID/cancel
+curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/$JOB_ID/resume
+curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/$JOB_ID/rerun   # 200 { newJobId }
+curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/$JOB_ID       # 200 { success: true }
 
 # Bulk rerun → 200 per-job results
 curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/bulk-rerun \
   -H "Content-Type: application/json" \
-  -d '{"jobs":[{"queueName":"todo-summary","jobId":"'$JOB_ID'"}]}'
+  -d '{"jobIds":["'$JOB_ID'"]}'
 
 # Purge every job in a state → 200 { count }
 curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/state/cancelled
@@ -189,7 +189,7 @@ Passkey flows need the browser (`navigator.credentials`), so drive them from
 ## Combined workflow
 
 1. Create a few todos.
-2. Queue `todo-summary`; a moment later `GET /api/v1/jobs/todo-summary/<id>`
+2. Queue `todo-summary`; a moment later `GET /api/v1/jobs/<id>`
    shows `state: "completed"` with the counts in `output`.
 3. Schedule `todo-cleanup` nightly.
 4. Open `/todos` and `/jobs` in the client to verify.

@@ -51,6 +51,15 @@ export function Jobs() {
       />
 
       <JobsTable
+        // Remounting per filter set clears the row selection.
+        key={JSON.stringify([
+          j.queryParams.state,
+          j.queryParams.queue,
+          j.queryParams.page,
+          j.queryParams.startDate,
+          j.queryParams.endDate,
+          j.queryParams.search,
+        ])}
         jobs={j.jobs}
         loading={j.loading}
         total={j.total}
@@ -58,10 +67,6 @@ export function Jobs() {
         onErrorRetry={refresh}
         queryParams={j.queryParams}
         setQueryParams={j.setQueryParams}
-        selectedJobs={j.selectedJobs}
-        toggleJobSelection={j.toggleJobSelection}
-        toggleSelectAll={j.toggleSelectAll}
-        clearSelection={j.clearSelection}
       />
 
       <ScheduledJobsPanel />

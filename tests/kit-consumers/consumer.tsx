@@ -62,7 +62,6 @@ import { Button as ButtonFromBarrel, Toaster as ToasterFromBarrel } from "@groot
 
 // @groot/jobs server surface.
 import { addJob as addJobFromBarrel, runTick, type JobHandler } from "@groot/jobs/server";
-import { isReservedQueueName } from "@groot/jobs/server/constants";
 import {
   JOB_STATES,
   allowedJobActions,
@@ -177,7 +176,6 @@ const checks = {
   jobsServer: [
     addJobFromBarrel,
     runTick,
-    isReservedQueueName,
     JOB_STATES,
     allowedJobActions,
     canApplyJobAction,

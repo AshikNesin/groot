@@ -54,6 +54,14 @@ export type ScheduledJob = JobSchedule;
 /** Per-state job counts from `/api/v1/jobs/stats`. */
 export type JobStats = Record<JobState, number>;
 
+/** One entry of the `POST /api/v1/jobs/bulk-rerun` response. */
+export interface BulkRerunResult {
+  jobId: string;
+  success: boolean;
+  newJobId?: string;
+  error?: string;
+}
+
 export interface JobLog {
   id: number;
   jobId: string;

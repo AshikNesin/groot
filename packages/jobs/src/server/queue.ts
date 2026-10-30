@@ -5,15 +5,14 @@ import { config } from "@groot/core/config";
 import { Boom, ErrorCode } from "@groot/core/errors";
 import { logger, waitUntil } from "@groot/core/logger";
 import { JOB_ACTIONS, canApplyJobAction, type JobAction, type JobState } from "../lifecycle";
-import { isReservedQueueName } from "./constants";
 import { defaultJobOptions } from "./config";
 import { jobs, jobSchedules, type Job, type JobSchedule, type NewJob } from "./schema";
 import { getJobHandler } from "./worker";
 import { runTick } from "./tick";
-import type { BulkRerunResult, RerunJobOptions, ScheduleJobOptions, SendJobOptions } from "./types";
+import type { BulkRerunResult, ScheduleJobOptions, SendJobOptions } from "./types";
 
 function assertJobName(name: string): void {
-  if (!name || isReservedQueueName(name)) {
+  if (!name) {
     throw Boom.badRequest(`Invalid job name: ${name}`, null, ErrorCode.JOB_NAME_INVALID.code);
   }
 }
@@ -110,17 +109,13 @@ export async function cancelScheduledJob(name: string): Promise<void> {
   logger.info({ name }, "Job schedule removed");
 }
 
-async function findJob(queueName: string, jobId: string): Promise<Job | undefined> {
-  const [job] = await db
-    .select()
-    .from(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.name, queueName)))
-    .limit(1);
+async function findJob(jobId: string): Promise<Job | undefined> {
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
   return job;
 }
 
-function jobNotFound(queueName: string, jobId: string) {
-  return Boom.notFound(`Job not found: ${queueName}/${jobId}`, null, ErrorCode.JOB_NOT_FOUND.code);
+function jobNotFound(jobId: string) {
+  return Boom.notFound(`Job not found: ${jobId}`, null, ErrorCode.JOB_NOT_FOUND.code);
 }
 
 function actionNotAllowed(action: JobAction, state: JobState) {
@@ -135,39 +130,26 @@ function actionNotAllowed(action: JobAction, state: JobState) {
  * the caller's read and this write is never overwritten. When no row changes,
  * a follow-up read tells "not found" apart from "wrong state".
  */
-async function applyAction(
-  action: JobAction,
-  { queueName, jobId }: RerunJobOptions,
-  set: Partial<NewJob>,
-): Promise<void> {
+async function applyAction(action: JobAction, jobId: string, set: Partial<NewJob>): Promise<void> {
   const changed = await db
     .update(jobs)
     .set(set)
-    .where(
-      and(
-        eq(jobs.id, jobId),
-        eq(jobs.name, queueName),
-        inArray(jobs.state, [...JOB_ACTIONS[action]]),
-      ),
-    )
+    .where(and(eq(jobs.id, jobId), inArray(jobs.state, [...JOB_ACTIONS[action]])))
     .returning({ id: jobs.id });
   if (changed.length > 0) return;
-  const job = await findJob(queueName, jobId);
-  if (!job) throw jobNotFound(queueName, jobId);
+  const job = await findJob(jobId);
+  if (!job) throw jobNotFound(jobId);
   throw actionNotAllowed(action, job.state);
 }
 
-export async function deleteJob({ queueName, jobId }: RerunJobOptions): Promise<void> {
-  const deleted = await db
-    .delete(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.name, queueName)))
-    .returning({ id: jobs.id });
-  if (deleted.length === 0) throw jobNotFound(queueName, jobId);
+export async function deleteJob(jobId: string): Promise<void> {
+  const deleted = await db.delete(jobs).where(eq(jobs.id, jobId)).returning({ id: jobs.id });
+  if (deleted.length === 0) throw jobNotFound(jobId);
 }
 
 /** Put a failed or cancelled job back on the queue. */
-export async function retryJob(target: RerunJobOptions): Promise<void> {
-  await applyAction("retry", target, {
+export async function retryJob(jobId: string): Promise<void> {
+  await applyAction("retry", jobId, {
     state: "created",
     runAt: new Date(),
     startedAt: null,
@@ -179,18 +161,18 @@ export async function retryJob(target: RerunJobOptions): Promise<void> {
   }
 }
 
-export async function cancelJob(target: RerunJobOptions): Promise<void> {
-  await applyAction("cancel", target, { state: "cancelled", completedAt: new Date() });
+export async function cancelJob(jobId: string): Promise<void> {
+  await applyAction("cancel", jobId, { state: "cancelled", completedAt: new Date() });
 }
 
-export async function resumeJob(target: RerunJobOptions): Promise<void> {
-  await applyAction("resume", target, { state: "created", runAt: new Date(), completedAt: null });
+export async function resumeJob(jobId: string): Promise<void> {
+  await applyAction("resume", jobId, { state: "created", runAt: new Date(), completedAt: null });
 }
 
-/** Queue a fresh copy of a finished job. */
-export async function rerunJob({ queueName, jobId }: RerunJobOptions): Promise<string> {
-  const job = await findJob(queueName, jobId);
-  if (!job) throw jobNotFound(queueName, jobId);
+/** Queue a fresh copy of a finished job. Returns the new job's id. */
+export async function rerunJob(jobId: string): Promise<string> {
+  const job = await findJob(jobId);
+  if (!job) throw jobNotFound(jobId);
   if (!canApplyJobAction("rerun", job.state)) throw actionNotAllowed("rerun", job.state);
   return addJob(job.name, job.data, {
     priority: job.priority,
@@ -198,14 +180,15 @@ export async function rerunJob({ queueName, jobId }: RerunJobOptions): Promise<s
     retryDelaySeconds: job.retryDelay,
   });
 }
-export async function rerunJobs(targets: RerunJobOptions[]): Promise<BulkRerunResult[]> {
-  const results = await Promise.allSettled(targets.map((target) => rerunJob(target)));
+
+export async function rerunJobs(jobIds: string[]): Promise<BulkRerunResult[]> {
+  const results = await Promise.allSettled(jobIds.map((jobId) => rerunJob(jobId)));
   return results.map((result, index) => {
-    const target = targets[index]!;
+    const jobId = jobIds[index]!;
     return result.status === "fulfilled"
-      ? { ...target, success: true, newJobId: result.value }
+      ? { jobId, success: true, newJobId: result.value }
       : {
-          ...target,
+          jobId,
           success: false,
           error: result.reason instanceof Error ? result.reason.message : String(result.reason),
         };

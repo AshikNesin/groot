@@ -36,7 +36,7 @@ function App() {
               <Route path="todos" element={<Todos />} />
               <Route path="storage" element={<Storage />} />
               <Route path="jobs" element={<Jobs />} />
-              <Route path="jobs/:queueName/:jobId" element={<JobDetail />} />
+              <Route path="jobs/:jobId" element={<JobDetail />} />
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

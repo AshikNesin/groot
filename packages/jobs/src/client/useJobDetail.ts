@@ -13,18 +13,18 @@ const POLL_INTERVAL_MS = 2000;
  * resume) invalidates the query and polling resumes.
  */
 export function useJobDetail() {
-  const { queueName, jobId } = useParams<{ queueName: string; jobId: string }>();
+  const { jobId } = useParams<{ jobId: string }>();
 
   const query = useQuery({
     queryKey: jobsKeys.detail(jobId ?? ""),
     queryFn: async () => {
-      if (!queueName || !jobId) throw new Error("Missing job reference");
-      const job = await jobsApi.getJob(queueName, jobId);
+      if (!jobId) throw new Error("Missing job id");
+      const job = await jobsApi.getJob(jobId);
       // Logs after the job: a job seen as finished has flushed all its logs.
-      const logs = await jobsApi.getJobLogs(queueName, jobId);
+      const logs = await jobsApi.getJobLogs(jobId);
       return { job, logs };
     },
-    enabled: Boolean(queueName && jobId),
+    enabled: Boolean(jobId),
     staleTime: JOBS_STALE_TIME,
     refetchInterval: (q) => {
       const job = q.state.data?.job;

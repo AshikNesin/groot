@@ -7,13 +7,13 @@ Query.
 
 Routes are defined in `apps/web/src/client/App.tsx`:
 
-| Route                   | Component            | Auth      |
-| ----------------------- | -------------------- | --------- |
-| `/login`                | `Login`              | Public    |
-| `/` → `/todos` (index)  | `Todos`              | Protected |
-| `/storage`              | `Storage`            | Protected |
-| `/jobs`, `/jobs/:q/:id` | `Jobs` / `JobDetail` | Protected |
-| `/settings`             | `Settings`           | Protected |
+| Route                  | Component            | Auth      |
+| ---------------------- | -------------------- | --------- |
+| `/login`               | `Login`              | Public    |
+| `/` → `/todos` (index) | `Todos`              | Protected |
+| `/storage`             | `Storage`            | Protected |
+| `/jobs`, `/jobs/:id`   | `Jobs` / `JobDetail` | Protected |
+| `/settings`            | `Settings`           | Protected |
 
 `ProtectedRoute` checks `useAuthStore` and redirects unauthenticated users to
 `/login`. `Layout` renders the nav bar, user info, and an `<Outlet>` for nested

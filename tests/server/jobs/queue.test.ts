@@ -118,9 +118,10 @@ describe("queue + tick", () => {
     expect(third).not.toBe(first);
   });
 
-  it("rejects reserved names", async () => {
-    await expect(addJob("stats", {})).rejects.toThrow(/Invalid job name/);
-    expect(() => registerJobHandler("schedule", () => undefined)).toThrow(/reserved/);
+  it("rejects an empty job name; route words are fine as names", async () => {
+    await expect(addJob("", {})).rejects.toThrow(/Invalid job name/);
+    registerJobHandler("stats", () => undefined);
+    expect((await load(await addJob("stats", {}))).name).toBe("stats");
   });
 
   it("supports cancel, resume, retry, rerun and delete", async () => {
@@ -129,37 +130,30 @@ describe("queue + tick", () => {
     });
     const id = await addJob("manual", { x: 1 }, { retryLimit: 0 });
 
-    await cancelJob({ queueName: "manual", jobId: id });
+    await cancelJob(id);
     expect((await load(id)).state).toBe("cancelled");
-    await expect(cancelJob({ queueName: "manual", jobId: id })).rejects.toThrow(
-      /Cannot cancel a cancelled job/,
-    );
+    await expect(cancelJob(id)).rejects.toThrow(/Cannot cancel a cancelled job/);
 
-    await resumeJob({ queueName: "manual", jobId: id });
+    await resumeJob(id);
     expect((await load(id)).state).toBe("created");
 
     await runTick();
     expect((await load(id)).state).toBe("failed");
 
-    await retryJob({ queueName: "manual", jobId: id });
+    await retryJob(id);
     expect(await load(id)).toMatchObject({ state: "created", error: null });
-    await expect(resumeJob({ queueName: "manual", jobId: id })).rejects.toThrow(
-      /Cannot resume a created job/,
-    );
-    await expect(rerunJob({ queueName: "manual", jobId: id })).rejects.toThrow(
-      /Cannot rerun a created job/,
-    );
+    await expect(resumeJob(id)).rejects.toThrow(/Cannot resume a created job/);
+    await expect(rerunJob(id)).rejects.toThrow(/Cannot rerun a created job/);
 
     await runTick();
-    const copy = await rerunJob({ queueName: "manual", jobId: id });
+    const copy = await rerunJob(id);
     expect((await load(copy)).data).toEqual({ x: 1 });
 
-    await deleteJob({ queueName: "manual", jobId: copy });
-    expect(await getJobById({ queueName: "manual", jobId: copy })).toBeNull();
-    await expect(deleteJob({ queueName: "other", jobId: id })).rejects.toThrow(/Job not found/);
-    await expect(cancelJob({ queueName: "manual", jobId: "missing" })).rejects.toThrow(
-      /Job not found/,
-    );
+    await deleteJob(copy);
+    expect(await getJobById(copy)).toBeNull();
+    await deleteJob(id);
+    await expect(deleteJob(id)).rejects.toThrow(/Job not found/);
+    await expect(cancelJob("missing")).rejects.toThrow(/Job not found/);
   });
 
   it("accepts exactly the actions the lifecycle allows from each state", async () => {
@@ -174,7 +168,7 @@ describe("queue + tick", () => {
       for (const action of Object.keys(JOB_ACTIONS) as JobAction[]) {
         const id = await addJob("matrix", null);
         await db.update(jobs).set({ state }).where(eq(jobs.id, id));
-        const accepted = await calls[action]({ queueName: "matrix", jobId: id }).then(
+        const accepted = await calls[action](id).then(
           () => true,
           () => false,
         );
@@ -188,12 +182,8 @@ describe("queue + tick", () => {
     const id = await addJob("quick", null);
     // The dashboard still shows the job as created; the tick finishes it first.
     await runTick();
-    await expect(cancelJob({ queueName: "quick", jobId: id })).rejects.toThrow(
-      /Cannot cancel a completed job/,
-    );
-    await expect(retryJob({ queueName: "quick", jobId: id })).rejects.toThrow(
-      /Cannot retry a completed job/,
-    );
+    await expect(cancelJob(id)).rejects.toThrow(/Cannot cancel a completed job/);
+    await expect(retryJob(id)).rejects.toThrow(/Cannot retry a completed job/);
     expect(await load(id)).toMatchObject({ state: "completed", output: "done" });
   });
 
@@ -211,7 +201,7 @@ describe("queue + tick", () => {
 
     const tick = runTick();
     await running;
-    await cancelJob({ queueName: "slow", jobId: id });
+    await cancelJob(id);
     release();
 
     expect(await tick).toMatchObject({ claimed: 1 });

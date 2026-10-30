@@ -15,15 +15,8 @@ function assertState(state: string): JobState {
   return state;
 }
 
-export async function getJobById(options: {
-  queueName: string;
-  jobId: string;
-}): Promise<Job | null> {
-  const [job] = await db
-    .select()
-    .from(jobs)
-    .where(and(eq(jobs.id, options.jobId), eq(jobs.name, options.queueName)))
-    .limit(1);
+export async function getJobById(jobId: string): Promise<Job | null> {
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
   return job ?? null;
 }
 

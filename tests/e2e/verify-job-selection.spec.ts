@@ -4,33 +4,35 @@ test.describe("Jobs page selection", () => {
   // null = job created but id not yet captured; undefined = nothing to clean.
   let createdJobId: string | null | undefined = undefined;
 
-  /**
-   * The table only renders `formatJobId(id)` as visible text — UUIDs are
-   * truncated to their first 6 chars, short numeric ids are shown in full.
-   * `hasText` matches against text content (not attributes like the link
-   * href), so we must filter on the *displayed* id, not the raw one.
-   */
+  /** The table shows `formatJobId(id)`: UUIDs truncated to their first 6 chars. */
   function displayJobId(id: string): string {
     return id.length > 8 ? id.substring(0, 6) : id;
   }
 
-  /** Desktop job-row locator matching a specific raw job id. */
+  /** The table row of a todo-summary job; rows are named "Job <name> (<short id>)". */
   function jobRowLocator(page: Page, rawJobId: string) {
-    return page
-      .locator(".hidden.md\\:block .divide-y > div")
-      .filter({ hasText: "todo-summary" })
-      .filter({ hasText: displayJobId(rawJobId) })
-      .first();
+    return page.getByRole("row", {
+      name: `Job todo-summary (${displayJobId(rawJobId)})`,
+      exact: true,
+    });
   }
 
-  /** Delete a job row via its row overflow dropdown and the confirm dialog. */
+  /** Delete a job row via its row actions menu and the confirm dialog. */
   async function deleteJobRow(page: Page, jobRow: Locator) {
     await jobRow.hover();
-    const dropdownTrigger = jobRow.getByRole("button").last();
-    await dropdownTrigger.click();
-    await page.getByRole("menuitem", { name: /delete/i }).click();
+    await jobRow.getByRole("button", { name: /^Actions for job/ }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(jobRow).not.toBeVisible();
+  }
+
+  /** Ids of the todo-summary jobs listed, read from each row's detail link (`/jobs/<id>`). */
+  async function listedJobIds(page: Page): Promise<Set<string>> {
+    const links = page.getByRole("link", { name: /^View details for job todo-summary / });
+    const hrefs = await links.evaluateAll((els) =>
+      els.map((el) => (el as HTMLAnchorElement).getAttribute("href") ?? ""),
+    );
+    return new Set(hrefs.map((h) => h.split("/").pop()!));
   }
 
   test.beforeEach(async ({ page }) => {
@@ -65,18 +67,10 @@ test.describe("Jobs page selection", () => {
     await page.goto("/jobs");
     await expect(page.getByRole("heading", { name: "Jobs", level: 1 })).toBeVisible();
 
-    // Snapshot existing todo-summary job ids (read from row link hrefs) so we
-    // can identify the newly created row by diffing — even if the success
-    // toast never appears or vanishes before we can read it.
-    async function existingJobIds(): Promise<Set<string>> {
-      const links = page.locator('.hidden.md\\:block a[href*="/jobs/todo-summary/"]');
-      const hrefs = await links.evaluateAll((els) =>
-        els.map((el) => (el as HTMLAnchorElement).getAttribute("href") ?? ""),
-      );
-      return new Set(hrefs.map((h) => h.split("/").pop()!));
-    }
-
-    const beforeIds = await existingJobIds();
+    // Snapshot existing todo-summary job ids so we can identify the newly
+    // created row by diffing — even if the success toast never appears or
+    // vanishes before we can read it.
+    const beforeIds = await listedJobIds(page);
 
     // Trigger a new job so we have at least one job in the table
     await page.getByRole("button", { name: /add job/i }).click();
@@ -102,23 +96,21 @@ test.describe("Jobs page selection", () => {
       // Toast didn't appear or vanished — fall through to table diffing.
     }
 
-    // If the toast didn't give us the id, diff the table's link hrefs against
-    // the pre-submit snapshot to find the new job deterministically.
+    // If the toast didn't give us the id, diff the listed ids against the
+    // pre-submit snapshot to find the new job deterministically.
     if (createdJobId === null) {
       await expect(async () => {
-        const afterIds = await existingJobIds();
+        const afterIds = await listedJobIds(page);
         const newIds = [...afterIds].filter((id) => !beforeIds.has(id));
         expect(newIds, "expected exactly one new todo-summary job").toHaveLength(1);
         createdJobId = newIds[0];
       }).toPass({ timeout: 10000 });
     }
 
-    // Wait for the exact desktop job row to appear.
     const jobRow = jobRowLocator(page, createdJobId!);
     await expect(jobRow).toBeVisible();
 
-    // Click the checkbox inside our specific job row
-    const checkbox = jobRow.getByRole("checkbox");
+    const checkbox = jobRow.getByRole("checkbox", { name: /^Select job todo-summary/ });
     await checkbox.click();
 
     // Verify we are STILL on the /jobs page and haven't navigated

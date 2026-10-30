@@ -36,14 +36,10 @@ describe("jobs API", () => {
       ).status,
     ).toBe(400);
     expect(
-      (await api(app, "/api/v1/jobs/bulk-rerun", { method: "POST", json: { jobs: [] }, token }))
+      (await api(app, "/api/v1/jobs/bulk-rerun", { method: "POST", json: { jobIds: [] }, token }))
         .status,
     ).toBe(400);
     expect((await api(app, "/api/v1/jobs/state/bogus", { token })).status).toBe(400);
-    expect(
-      (await api(app, "/api/v1/jobs", { method: "POST", json: { jobName: "stats" }, token }))
-        .status,
-    ).toBe(400);
   });
 
   it("creates, lists, inspects and acts on jobs", async () => {
@@ -66,13 +62,15 @@ describe("jobs API", () => {
 
     await runTick();
 
-    const job = await api<{ state: string; output: unknown }>(app, `/api/v1/jobs/report/${jobId}`, {
+    const job = await api<{ state: string; output: unknown }>(app, `/api/v1/jobs/${jobId}`, {
       token,
     });
     expect(job.body.data).toMatchObject({ state: "completed", output: { ok: true } });
-    expect((await api(app, `/api/v1/jobs/other/${jobId}`, { token })).status).toBe(404);
+    const unknown = await api(app, "/api/v1/jobs/00000000-0000-0000-0000-000000000000", { token });
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error?.code).toBe("JOB_NOT_FOUND");
 
-    const logs = await api<Array<{ message: string }>>(app, `/api/v1/jobs/report/${jobId}/logs`, {
+    const logs = await api<Array<{ message: string }>>(app, `/api/v1/jobs/${jobId}/logs`, {
       token,
     });
     expect(logs.body.data?.map((l) => l.message)).toContain("Starting job report");
@@ -87,16 +85,31 @@ describe("jobs API", () => {
       (await api<{ jobs: string[] }>(app, "/api/v1/jobs/available", { token })).body.data?.jobs,
     ).toContain("report");
 
-    const rerun = await api<{ newJobId: string }>(app, `/api/v1/jobs/report/${jobId}/rerun`, {
+    const rerun = await api<{ newJobId: string }>(app, `/api/v1/jobs/${jobId}/rerun`, {
       method: "POST",
       token,
     });
     expect(rerun.status).toBe(200);
-    const cancelled = await api(app, `/api/v1/jobs/report/${rerun.body.data!.newJobId}/cancel`, {
+    const cancelled = await api(app, `/api/v1/jobs/${rerun.body.data!.newJobId}/cancel`, {
       method: "POST",
       token,
     });
     expect(cancelled.status).toBe(200);
+    const cancelAgain = await api(app, `/api/v1/jobs/${rerun.body.data!.newJobId}/cancel`, {
+      method: "POST",
+      token,
+    });
+    expect(cancelAgain.status).toBe(400);
+
+    const bulk = await api<Array<{ jobId: string; success: boolean; newJobId?: string }>>(
+      app,
+      "/api/v1/jobs/bulk-rerun",
+      { method: "POST", json: { jobIds: [jobId, rerun.body.data!.newJobId] }, token },
+    );
+    expect(bulk.body.data).toMatchObject([
+      { jobId, success: true, newJobId: expect.any(String) },
+      { jobId: rerun.body.data!.newJobId, success: false },
+    ]);
 
     const purged = await api<{ count: number }>(app, "/api/v1/jobs/state/cancelled", {
       method: "DELETE",
@@ -104,10 +117,8 @@ describe("jobs API", () => {
     });
     expect(purged.body.data).toEqual({ count: 1 });
 
-    expect(
-      (await api(app, `/api/v1/jobs/report/${jobId}`, { method: "DELETE", token })).status,
-    ).toBe(200);
-    expect((await api(app, `/api/v1/jobs/report/${jobId}`, { token })).status).toBe(404);
+    expect((await api(app, `/api/v1/jobs/${jobId}`, { method: "DELETE", token })).status).toBe(200);
+    expect((await api(app, `/api/v1/jobs/${jobId}`, { token })).status).toBe(404);
   });
 
   it("manages schedules", async () => {

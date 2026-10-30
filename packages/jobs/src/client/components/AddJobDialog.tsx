@@ -58,10 +58,7 @@ function AddJobForm({ onDone }: { onDone: () => void }) {
       (jobId) => (
         <span>
           Job has been added to the queue.{" "}
-          <Link
-            to={`/jobs/${name}/${jobId}`}
-            className="underline font-medium hover:text-foreground"
-          >
+          <Link to={`/jobs/${jobId}`} className="underline font-medium hover:text-foreground">
             View job ({formatJobId(jobId)})
           </Link>
         </span>
