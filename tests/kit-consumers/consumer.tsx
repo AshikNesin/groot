@@ -117,7 +117,7 @@ import { apiClient, type ApiResponse } from "@groot/shell/lib/api";
 import { formatRelativeTime } from "@groot/shell/lib/utils";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { useStorageFiles, type StorageFile } from "@groot/shell/pages/storage/hooks/useStorage";
-import { settingsService } from "@groot/shell/services/settings";
+import { useAppSettings, type AppSetting } from "@groot/shell/hooks/useAppSettings";
 
 // @groot/core database singleton, errors, config, kv.
 import { db, users, type Database, type User } from "@groot/core/database";
@@ -231,7 +231,7 @@ const checks = {
     formatRelativeTime,
     useAuthStore,
     useStorageFiles,
-    settingsService,
+    useAppSettings,
   ],
   core: [db, users, HttpError, config, defineConfig, kv, getContentType, sanitizeFileName, logger],
   ai: [AIClient],
@@ -321,6 +321,7 @@ export type ConfirmOptionsShape = ConfirmOptions;
 export type JobQueryShape = JobQueryResponse;
 export type DashboardJob = Job;
 export type StoredFile = StorageFile;
+export type KitSetting = AppSetting;
 export type AppConfig = CoreConfig;
 export const jobStatesProbed: boolean = jobStates !== undefined;
 export const confirmHookShape: string = typeof useConfirm();
@@ -371,7 +372,9 @@ function KitConsumerPage({ children }: { children: ReactNode }) {
 export function KitConsumers() {
   const confirm = useConfirm();
   const storageFiles = useStorageFiles("tmp/");
+  const appSettings = useAppSettings();
   void confirm;
   void storageFiles;
+  void appSettings;
   return <KitConsumerPage>consumer fixture compiled</KitConsumerPage>;
 }

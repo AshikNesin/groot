@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { h1Class } from "@groot/ui/typography";
+import { cn } from "@groot/ui/lib/utils";
 import { PageContainer } from "./PageContainer";
-import { PageHeader } from "./PageHeader";
 
 interface PageLayoutProps {
   children: ReactNode;
@@ -16,11 +17,13 @@ interface PageLayoutProps {
 }
 
 /**
- * Complete page layout with container, header, and content area.
+ * A routed page: max-width container, header (title, description, actions)
+ * and content.
  *
- * Every routed page should render through this (or `PageContainer` +
- * `PageHeader`) so titles, max-widths, and header-to-content spacing stay
- * identical across the app.
+ * Every routed page renders through this so titles, max-widths and
+ * header-to-content spacing stay identical across the app; it owns the one
+ * sanctioned `<h1>`. Detail pages that need a breadcrumb trail or a status
+ * pill beside the title use the `breadcrumb` / `titleAdornment` slots.
  *
  * @example
  * ```tsx
@@ -45,13 +48,17 @@ export function PageLayout({
 }: PageLayoutProps) {
   return (
     <PageContainer maxWidth={maxWidth} className={className}>
-      <PageHeader
-        title={title}
-        description={description}
-        actions={actions}
-        breadcrumb={breadcrumb}
-        titleAdornment={titleAdornment}
-      />
+      {breadcrumb && <div className="mb-4">{breadcrumb}</div>}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2.5">
+            <h1 className={cn("truncate", h1Class)}>{title}</h1>
+            {titleAdornment}
+          </div>
+          {description && <div className="mt-1 text-sm text-muted-foreground">{description}</div>}
+        </div>
+        {actions && <div className="flex flex-shrink-0 items-center gap-2">{actions}</div>}
+      </div>
       <div className="mt-8 space-y-6">{children}</div>
     </PageContainer>
   );

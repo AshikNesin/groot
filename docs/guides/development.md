@@ -207,14 +207,14 @@ model is in [Background jobs](../features/jobs.md).
 
 ## Client tips
 
-| Concern           | Where                                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Routes            | `apps/web/src/client/App.tsx` (React Router)                                                                                                                  |
-| Data fetching     | React Query hooks next to the page (e.g. `pages/todo/hooks`)                                                                                                  |
-| API calls         | `apiClient` from `@groot/shell/lib/api` (unwraps the envelope, sends the cookie)                                                                              |
-| Auth state        | `useAuthStore` (Zustand)                                                                                                                                      |
-| UI components     | `@groot/ui`; rules in [Client](../features/client.md) and [DLS](../features/dls.md), enforced by `pnpm check:tokens`                                          |
-| Layout components | `@groot/shell/components/layout/index` (the case-safe barrel; the bare `…/layout` path collides with `components/Layout.tsx` on case-insensitive filesystems) |
+| Concern           | Where                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Routes            | `apps/web/src/client/App.tsx` (React Router)                                                                         |
+| Data fetching     | React Query hooks next to the page (e.g. `pages/todo/hooks`)                                                         |
+| API calls         | `apiClient` from `@groot/shell/lib/api` (unwraps the envelope, sends the cookie)                                     |
+| Auth state        | `useAuthStore` (Zustand)                                                                                             |
+| UI components     | `@groot/ui`; rules in [Client](../features/client.md) and [DLS](../features/dls.md), enforced by `pnpm check:tokens` |
+| Layout components | `@groot/shell/components/layout/PageLayout` (deep path; the bare `…/layout` collides with `components/Layout.tsx`)   |
 
 ## Iteration loop
 

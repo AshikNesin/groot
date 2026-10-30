@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "@groot/ui/button";
-import { displayClass, h1Class } from "@groot/ui";
+import { displayClass, h1Class } from "@groot/ui/typography";
 import { Input } from "@groot/ui/input";
 import { Form, FormField } from "@groot/ui/form";
 import { loginErrorDescription, useAuthStore } from "@groot/shell/store/auth";

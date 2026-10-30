@@ -41,7 +41,7 @@ are _enforced_ by `pnpm check:tokens` (see [enforcement](#enforcement)).
 | `Text variant="meta"`                 | `text-xs text-muted-foreground`                                          | Timestamps, counts, helper copy            |
 | `Text variant="code"` / `monoClass`   | `font-mono text-[0.9em]`                                                 | Inline ids, cron expressions, tokens       |
 | `Text variant="stat"` / `statClass`   | `text-xl font-semibold tabular-nums`                                     | Standalone metric values (not headings)    |
-| `PageHeader` h1 / `h1Class`           | `text-xl font-semibold sm:text-2xl`                                      | Routed-page title — the only `<h1>`        |
+| `PageLayout` h1 / `h1Class`           | `text-xl font-semibold sm:text-2xl`                                      | Routed-page title — the only `<h1>`        |
 | `displayClass`                        | `text-3xl font-semibold leading-tight`                                   | Marketing/display moments (auth panels)    |
 | `metaLabelClass`                      | `text-[11px] font-medium uppercase tracking-wider text-muted-foreground` | Column headers, dl labels, stat captions   |
 

@@ -2,7 +2,7 @@ import { AppSettings } from "@groot/shell/components/AppSettings";
 import { PasskeyManager } from "@groot/shell/components/PasskeyManager";
 import { ThemeSettings } from "@groot/shell/components/ThemeSettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@groot/ui/tabs";
-import { PageLayout } from "@groot/shell/components/layout/index";
+import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { Settings as SettingsIcon, ShieldCheck } from "lucide-react";
 
 export function Settings() {
