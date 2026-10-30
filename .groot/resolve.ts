@@ -53,7 +53,6 @@ import {
   type ConflictManifest,
   type MergeBase,
 } from "./lib/sync-state";
-import { PACKAGE_JSON_FILENAME, parseDiff3Markers, mergePackageJson } from "./package-json-merge";
 
 // ============================================================
 // PI CLI - prerequisite check and model selection
@@ -313,77 +312,6 @@ function runCheck(projectRoot: string): Promise<number> {
 }
 
 // ============================================================
-// DETERMINISTIC PACKAGE.JSON RESOLUTION
-// ============================================================
-
-/**
- * Resolve a `package.json` conflict deterministically, without the AI agent.
- *
- * Sources the three sides (ours/base/theirs) from the diff3 markers already in
- * the file (no boilerplate checkout needed in the common case), falling back to
- * the baseline ref / manifest commits when markers are absent or 2-way. Only
- * `scripts` / `dependencies` / `devDependencies` are 3-way-merged; all other
- * top-level keys are copied verbatim from the local file.
- *
- * Returns:
- *   `"resolved"`      — file written, conflict gone
- *   `"fallback"`      — could not merge cleanly; caller should use the AI flow
- *   `"missing-local"` — local file does not exist
- *   `"clean"`         — ours === theirs (no change needed)
- */
-async function resolvePackageJson(
-  file: string,
-  projectRoot: string,
-  manifest: ConflictManifest,
-  sides: BoilerplateSides,
-): Promise<"resolved" | "fallback" | "missing-local" | "clean"> {
-  const localPath = join(projectRoot, file);
-  let content: string;
-  try {
-    content = await readFile(localPath, "utf-8");
-  } catch {
-    return "missing-local";
-  }
-
-  let oursText: string;
-  let baseText: string | null = null;
-  let theirsText: string | null = null;
-
-  const parsed = parseDiff3Markers(content);
-  if (parsed) {
-    // Common case: markers are already in the file (written by sync).
-    oursText = parsed.ours;
-    theirsText = parsed.theirs;
-    baseText = parsed.base; // null when 2-way (no base sections)
-  } else {
-    // No markers — e.g. sync ran with --skip-conflicts. Treat the local file
-    // as ours and source base/theirs from local git state / the checkout.
-    oursText = content;
-  }
-
-  if (baseText === null) {
-    baseText = await readBase(sides, file);
-    if (baseText === null) return "fallback";
-  }
-  if (theirsText === null) {
-    try {
-      theirsText = await readTheirs(manifest, file, sides);
-    } catch {
-      return "fallback";
-    }
-    if (theirsText === null) return "clean"; // deleted upstream — nothing to merge
-  }
-
-  if (oursText === theirsText) return "clean";
-
-  const merged = mergePackageJson(oursText, baseText, theirsText);
-  if (!merged.ok) return "fallback";
-
-  await writeFile(localPath, merged.text);
-  return "resolved";
-}
-
-// ============================================================
 // MAIN
 // ============================================================
 
@@ -448,9 +376,10 @@ async function main() {
     return;
   }
 
-  // 2. Lazy resources: the pi CLI and the boilerplate checkout are only
-  //    required when actually needed. package.json resolves deterministically
-  //    with neither.
+  // 2. The pi CLI is required up front; the boilerplate checkout is only
+  //    acquired when markers must be regenerated.
+  await checkPiCli();
+
   let repo: AcquiredRepo | undefined;
   let base: Promise<MergeBase | null> | undefined;
   const sides: BoilerplateSides = {
@@ -472,14 +401,6 @@ async function main() {
         .catch(() => null)),
   };
 
-  let piChecked = false;
-  const ensurePiCli = async (): Promise<void> => {
-    if (!piChecked) {
-      await checkPiCli();
-      piChecked = true;
-    }
-  };
-
   const resolved: string[] = [];
   const failed: string[] = [];
   const skipped: string[] = [];
@@ -487,32 +408,6 @@ async function main() {
   try {
     for (const c of conflicts) {
       console.log(`\n── Resolving ${c.file} ──\n`);
-
-      // package.json is merged deterministically (never via the AI agent) so the
-      // file can never be left in a malformed state by an LLM edit. Only falls
-      // back to the AI flow when the programmatic merge can't handle it.
-      if (c.file === PACKAGE_JSON_FILENAME) {
-        const outcome = await resolvePackageJson(c.file, projectRoot, manifest, sides);
-        if (outcome === "resolved") {
-          console.log(`  ✓ Resolved ${c.file} via deterministic package.json merge`);
-          resolved.push(c.file);
-          continue;
-        }
-        if (outcome === "clean") {
-          console.log(`  ✓ ${c.file} has no conflict markers — already resolved.`);
-          resolved.push(c.file);
-          continue;
-        }
-        if (outcome === "missing-local") {
-          console.log(`  ⚠ ${c.file} does not exist locally — skipping.`);
-          skipped.push(c.file);
-          continue;
-        }
-        console.log(`  → Deterministic merge unavailable for ${c.file}; falling back to AI.`);
-      }
-
-      // AI resolution path
-      await ensurePiCli();
 
       const state = await ensureMarkers(c.file, projectRoot, manifest, sides);
 

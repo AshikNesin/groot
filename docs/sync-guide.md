@@ -291,6 +291,17 @@ npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 export ZAI_API_KEY=...   # any pi-supported provider key, or `pi` + /login
 ```
 
+### Upgrading a pre-2.0 project
+
+Projects still on the flat `client/src` + `server/src` layout must move to the
+workspace layout before syncing. The one-time `migrate-layout.ts` script that
+does this was removed after v2.4.1; run it from that tag, in the project root:
+
+```bash
+git -C ~/Code/groot show v2.4.1:.groot/migrate-layout.ts > /tmp/migrate-layout.ts
+pnpm exec tsx /tmp/migrate-layout.ts --check   # dry run; drop --check to apply
+```
+
 ### Changeset version not detected
 
 Make sure groot has git tags in `v*` format (e.g., `v1.3.0`). The sync tool resolves versions from tags. If no tags exist, it falls back to commit SHAs.

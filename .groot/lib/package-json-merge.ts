@@ -20,7 +20,8 @@
  *   - deleted locally (in base, not in ours) → stay deleted (local wins).
  *
  * This module is pure (no filesystem, no network, no side effects) so it can
- * be unit-tested in isolation. `resolve.ts` owns the I/O orchestration.
+ * be unit-tested in isolation. `reconcile.ts` calls it for the root
+ * `package.json` during sync and upstream.
  */
 
 export const PACKAGE_JSON_FILENAME = "package.json";
@@ -31,91 +32,6 @@ export const PACKAGE_JSON_MERGE_KEYS = ["scripts", "dependencies", "devDependenc
 /** A plain, non-null, non-array object. */
 export function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-export interface ParsedDiff3 {
-  /** The local side, reconstructed with conflict markers stripped. */
-  ours: string;
-  /**
-   * The common-ancestor side, or `null` when the markers are 2-way (no
-   * `|||||||` base sections) or when any hunk lacks a base section. Callers
-   * must source base from elsewhere (e.g. the manifest base commit) when null.
-   */
-  base: string | null;
-  /** The upstream side, reconstructed with conflict markers stripped. */
-  theirs: string;
-}
-
-const MARKER_OURS = "<<<<<<<";
-const MARKER_BASE = "|||||||";
-const MARKER_SEP = "=======";
-const MARKER_THEIRS = ">>>>>>>";
-
-function isMarker(line: string, marker: string): boolean {
-  return line === marker || line.startsWith(marker + " ");
-}
-
-/**
- * Reconstruct the three sides of a diff3 merge from conflict markers embedded
- * in a file. Returns `null` if no conflict markers are present.
- *
- * Handles multiple conflict hunks. If any hunk is 2-way (no `|||||||` base
- * section) the whole `base` is reported as `null`, since a partial base cannot
- * be parsed as valid JSON — the caller then falls back to sourcing base from
- * the recorded base commit.
- */
-export function parseDiff3Markers(content: string): ParsedDiff3 | null {
-  const lines = content.split("\n");
-  const ours: string[] = [];
-  const base: string[] = [];
-  const theirs: string[] = [];
-  let sawConflict = false;
-  let allHunksHaveBase = true;
-
-  type State = "common" | "ours" | "base" | "theirs";
-  let state: State = "common";
-  let hunkHasBase = false;
-
-  for (const line of lines) {
-    if (isMarker(line, MARKER_OURS)) {
-      state = "ours";
-      sawConflict = true;
-      hunkHasBase = false;
-    } else if (isMarker(line, MARKER_BASE)) {
-      state = "base";
-      hunkHasBase = true;
-    } else if (isMarker(line, MARKER_SEP)) {
-      // Reaching the separator directly from "ours" means this hunk is 2-way.
-      if (state === "ours" && !hunkHasBase) allHunksHaveBase = false;
-      state = "theirs";
-    } else if (isMarker(line, MARKER_THEIRS)) {
-      state = "common";
-    } else {
-      switch (state) {
-        case "common":
-          ours.push(line);
-          base.push(line);
-          theirs.push(line);
-          break;
-        case "ours":
-          ours.push(line);
-          break;
-        case "base":
-          base.push(line);
-          break;
-        case "theirs":
-          theirs.push(line);
-          break;
-      }
-    }
-  }
-
-  if (!sawConflict) return null;
-  return {
-    ours: ours.join("\n"),
-    base: allHunksHaveBase ? base.join("\n") : null,
-    theirs: theirs.join("\n"),
-  };
 }
 
 /** Detect the indentation (spaces or a tab) of a JSON document. */
@@ -182,7 +98,7 @@ export type PackageJsonMergeResult = { ok: true; text: string } | { ok: false; r
  * other top-level key is copied verbatim from `ours`. Formatting (indent +
  * trailing newline) is inferred from `ours`. Returns `{ ok: false }` on any
  * anomaly (unparseable JSON, non-object sides, non-object managed sections) so
- * the caller can fall back to the AI flow rather than writing a broken file.
+ * the caller can fall back to a marker-based merge rather than writing a broken file.
  */
 export function mergePackageJson(
   oursText: string,
