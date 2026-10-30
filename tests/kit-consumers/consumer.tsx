@@ -62,7 +62,13 @@ import { Button as ButtonFromBarrel, Toaster as ToasterFromBarrel } from "@groot
 
 // @groot/jobs server surface.
 import { addJob as addJobFromBarrel, runTick, type JobHandler } from "@groot/jobs/server";
-import { JOB_STATES, isReservedQueueName } from "@groot/jobs/server/constants";
+import { isReservedQueueName } from "@groot/jobs/server/constants";
+import {
+  JOB_STATES,
+  allowedJobActions,
+  canApplyJobAction,
+  type JobAction,
+} from "@groot/jobs/lifecycle";
 import { jobs as jobsTable, type Job as JobRow } from "@groot/jobs/server/schema";
 import {
   type JobContext,
@@ -100,6 +106,7 @@ import { ScheduledJobsPanel } from "@groot/jobs/client/components/ScheduledJobsP
 import { JobsProvider, useJobDataLink } from "@groot/jobs/client/components/JobDataLinkContext";
 import { JobsTableSkeleton } from "@groot/jobs/client/components/skeletons";
 import { useJobs } from "@groot/jobs/client/useJobs";
+import { useJobActions } from "@groot/jobs/client/useJobActions";
 import { useJobDetail } from "@groot/jobs/client/useJobDetail";
 
 // @groot/shell pages, transport, and state.
@@ -171,6 +178,8 @@ const checks = {
     runTick,
     isReservedQueueName,
     JOB_STATES,
+    allowedJobActions,
+    canApplyJobAction,
     jobsTable,
     defaultJobOptions,
     createJobSchema,
@@ -212,6 +221,7 @@ const checks = {
     useJobDataLink,
     JobsTableSkeleton,
     useJobs,
+    useJobActions,
     useJobDetail,
     STATE_TABS,
   ],
@@ -299,6 +309,7 @@ const status: StatusVariant = "info";
 export type JobHandlerPrompt = PromptDefinition<string, JobStats>;
 export type ErrorShape = HttpErrorOutput["code"];
 export const jobStates: typeof JOB_STATES = JOB_STATES;
+export const failedJobActions: JobAction[] = allowedJobActions("failed");
 export type ConfirmHook = ReturnType<typeof useConfirm>;
 export type ButtonSize = ButtonProps["size"];
 export type ConfirmOptionsShape = ConfirmOptions;

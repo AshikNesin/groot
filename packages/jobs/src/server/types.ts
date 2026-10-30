@@ -1,8 +1,8 @@
 import type { Logger } from "@groot/core/logger";
-import type { JobState } from "./constants";
+import type { JobState } from "../lifecycle";
 
 export type { Job, NewJob, JobSchedule, JobLog } from "./schema";
-export type { JobState } from "./constants";
+export type { JobAction, JobState } from "../lifecycle";
 
 /** What a handler receives. */
 export interface JobContext<T = unknown> {

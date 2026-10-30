@@ -4,9 +4,10 @@ import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
 import { Boom, ErrorCode } from "@groot/core/errors";
 import { logger, waitUntil } from "@groot/core/logger";
+import { JOB_ACTIONS, canApplyJobAction, type JobAction, type JobState } from "../lifecycle";
 import { isReservedQueueName } from "./constants";
 import { defaultJobOptions } from "./config";
-import { jobs, jobSchedules, type Job, type JobSchedule } from "./schema";
+import { jobs, jobSchedules, type Job, type JobSchedule, type NewJob } from "./schema";
 import { getJobHandler } from "./worker";
 import { runTick } from "./tick";
 import type { BulkRerunResult, RerunJobOptions, ScheduleJobOptions, SendJobOptions } from "./types";
@@ -123,70 +124,94 @@ export async function cancelScheduledJob(name: string): Promise<void> {
   logger.info({ name }, "Job schedule removed");
 }
 
-async function requireJob(queueName: string, jobId: string): Promise<Job> {
+async function findJob(queueName: string, jobId: string): Promise<Job | undefined> {
   const [job] = await db
     .select()
     .from(jobs)
     .where(and(eq(jobs.id, jobId), eq(jobs.name, queueName)))
     .limit(1);
-  if (!job) {
-    throw Boom.notFound(`Job not found: ${queueName}/${jobId}`, null, ErrorCode.JOB_NOT_FOUND.code);
-  }
   return job;
 }
 
+function jobNotFound(queueName: string, jobId: string) {
+  return Boom.notFound(`Job not found: ${queueName}/${jobId}`, null, ErrorCode.JOB_NOT_FOUND.code);
+}
+
+function actionNotAllowed(action: JobAction, state: JobState) {
+  return Boom.badRequest(
+    `Cannot ${action} a ${state} job (allowed from: ${JOB_ACTIONS[action].join(", ")})`,
+  );
+}
+
+/**
+ * Apply `set` only while the job is still in a state `action` is allowed
+ * from: one compare-and-set UPDATE, so a tick that finishes the job between
+ * the caller's read and this write is never overwritten. When no row changes,
+ * a follow-up read tells "not found" apart from "wrong state".
+ */
+async function applyAction(
+  action: JobAction,
+  { queueName, jobId }: RerunJobOptions,
+  set: Partial<NewJob>,
+): Promise<void> {
+  const changed = await db
+    .update(jobs)
+    .set(set)
+    .where(
+      and(
+        eq(jobs.id, jobId),
+        eq(jobs.name, queueName),
+        inArray(jobs.state, [...JOB_ACTIONS[action]]),
+      ),
+    )
+    .returning({ id: jobs.id });
+  if (changed.length > 0) return;
+  const job = await findJob(queueName, jobId);
+  if (!job) throw jobNotFound(queueName, jobId);
+  throw actionNotAllowed(action, job.state);
+}
+
 export async function deleteJob({ queueName, jobId }: RerunJobOptions): Promise<void> {
-  await requireJob(queueName, jobId);
-  await db.delete(jobs).where(eq(jobs.id, jobId));
+  const deleted = await db
+    .delete(jobs)
+    .where(and(eq(jobs.id, jobId), eq(jobs.name, queueName)))
+    .returning({ id: jobs.id });
+  if (deleted.length === 0) throw jobNotFound(queueName, jobId);
 }
 
 /** Put a failed or cancelled job back on the queue. */
-export async function retryJob({ queueName, jobId }: RerunJobOptions): Promise<void> {
-  const job = await requireJob(queueName, jobId);
-  if (job.state !== "failed" && job.state !== "cancelled") {
-    throw Boom.badRequest(`Only failed or cancelled jobs can be retried (state: ${job.state})`);
-  }
-  await db
-    .update(jobs)
-    .set({ state: "created", runAt: new Date(), startedAt: null, completedAt: null, error: null })
-    .where(eq(jobs.id, jobId));
+export async function retryJob(target: RerunJobOptions): Promise<void> {
+  await applyAction("retry", target, {
+    state: "created",
+    runAt: new Date(),
+    startedAt: null,
+    completedAt: null,
+    error: null,
+  });
   if (config.jobs.enabled && config.jobs.runInline) {
     waitUntil(runTick({ schedules: false, housekeeping: false }));
   }
 }
 
-export async function cancelJob({ queueName, jobId }: RerunJobOptions): Promise<void> {
-  const job = await requireJob(queueName, jobId);
-  if (job.state !== "created" && job.state !== "active") {
-    throw Boom.badRequest(`Only pending or active jobs can be cancelled (state: ${job.state})`);
-  }
-  await db
-    .update(jobs)
-    .set({ state: "cancelled", completedAt: new Date() })
-    .where(eq(jobs.id, jobId));
+export async function cancelJob(target: RerunJobOptions): Promise<void> {
+  await applyAction("cancel", target, { state: "cancelled", completedAt: new Date() });
 }
 
-export async function resumeJob({ queueName, jobId }: RerunJobOptions): Promise<void> {
-  const job = await requireJob(queueName, jobId);
-  if (job.state !== "cancelled") {
-    throw Boom.badRequest(`Only cancelled jobs can be resumed (state: ${job.state})`);
-  }
-  await db
-    .update(jobs)
-    .set({ state: "created", runAt: new Date(), completedAt: null })
-    .where(eq(jobs.id, jobId));
+export async function resumeJob(target: RerunJobOptions): Promise<void> {
+  await applyAction("resume", target, { state: "created", runAt: new Date(), completedAt: null });
 }
 
-/** Queue a fresh copy of an existing job. */
+/** Queue a fresh copy of a finished job. */
 export async function rerunJob({ queueName, jobId }: RerunJobOptions): Promise<string> {
-  const job = await requireJob(queueName, jobId);
+  const job = await findJob(queueName, jobId);
+  if (!job) throw jobNotFound(queueName, jobId);
+  if (!canApplyJobAction("rerun", job.state)) throw actionNotAllowed("rerun", job.state);
   return addJob(job.name, job.data, {
     priority: job.priority,
     retryLimit: job.retryLimit,
     retryDelaySeconds: job.retryDelay,
   });
 }
-
 export async function rerunJobs(targets: RerunJobOptions[]): Promise<BulkRerunResult[]> {
   const results = await Promise.allSettled(targets.map((target) => rerunJob(target)));
   return results.map((result, index) => {

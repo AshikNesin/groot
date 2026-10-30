@@ -4,11 +4,9 @@
  */
 export type JobName = string;
 
-/**
- * Lifecycle states of a job row. Mirrors `JOB_STATES` in the server package;
- * defined here (not imported) so the client bundle has no server coupling.
- */
-export type JobState = "created" | "active" | "completed" | "failed" | "cancelled";
+import type { JobState } from "../lifecycle";
+
+export type { JobAction, JobState } from "../lifecycle";
 
 /**
  * A job as served by `/api/v1/jobs`. Same shape as the server `Job` row, but

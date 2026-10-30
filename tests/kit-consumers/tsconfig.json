@@ -10,6 +10,7 @@
       "@groot/ui/*": ["../../packages/ui/src/*"],
       "@groot/shell/*": ["../../packages/shell/src/*"],
       "@groot/core/*": ["../../packages/core/src/*"],
+      "@groot/jobs/lifecycle": ["../../packages/jobs/src/lifecycle.ts"],
       "@groot/jobs/client": ["../../packages/jobs/src/client/index.ts"],
       "@groot/jobs/client/*": ["../../packages/jobs/src/client/*"],
       "@groot/jobs/server": ["../../packages/jobs/src/server/index.ts"],

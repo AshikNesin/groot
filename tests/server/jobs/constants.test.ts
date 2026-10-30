@@ -4,7 +4,7 @@ import {
   VALID_JOB_STATES,
   isReservedQueueName,
   isValidJobState,
-} from "@groot/jobs/server/constants";
+} from "@groot/jobs/server";
 
 describe("job constants", () => {
   it("exposes the five states", () => {

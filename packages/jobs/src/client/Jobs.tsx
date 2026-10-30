@@ -102,11 +102,6 @@ export function Jobs() {
         toggleSelectAll={j.toggleSelectAll}
         handleBulkRerun={j.handleBulkRerun}
         handlePurge={j.handlePurge}
-        onRetry={j.handleRetry}
-        onRerun={j.handleRerun}
-        onResume={j.handleResume}
-        onCancel={j.handleCancel}
-        onDelete={j.handleDelete}
       />
 
       <ScheduledJobsPanel

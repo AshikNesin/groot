@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./lifecycle": "./src/lifecycle.ts",
     "./server": "./src/server/index.ts",
     "./server/constants": "./src/server/constants.ts",
     "./server/schema": "./src/server/schema.ts",
@@ -37,7 +38,8 @@
     "./client/components/skeletons": "./src/client/components/skeletons.tsx",
     "./client/constants": "./src/client/constants.ts",
     "./client/types": "./src/client/types.ts",
-    "./client/useJobDetail": "./src/client/useJobDetail.tsx",
+    "./client/useJobActions": "./src/client/useJobActions.tsx",
+    "./client/useJobDetail": "./src/client/useJobDetail.ts",
     "./client/useJobs": "./src/client/useJobs.tsx",
     "./client/utils": "./src/client/utils.ts"
   },

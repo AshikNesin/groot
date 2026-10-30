@@ -6,7 +6,7 @@ import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { secondaryOptions, STATE_TABS } from "./constants";
+import { jobsKeys, secondaryOptions, STATE_TABS } from "./constants";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useConfirm } from "@groot/ui/primitives";
 
@@ -15,10 +15,10 @@ const PAGE_SIZE = 50;
 // 5-minute-cached list (overrides the global QueryClient staleTime).
 const JOBS_STALE_TIME = 0;
 
-const STATS_KEY = ["jobs", "stats"] as const;
-const AVAILABLE_KEY = ["jobs", "available"] as const;
-const SCHEDULED_KEY = ["jobs", "scheduled"] as const;
-const LIST_KEY = ["jobs", "list"] as const;
+const STATS_KEY = jobsKeys.stats;
+const AVAILABLE_KEY = jobsKeys.available;
+const SCHEDULED_KEY = jobsKeys.scheduled;
+const LIST_KEY = jobsKeys.list;
 
 /** Human-readable, capitalized label for a job state (e.g. "Active", "Failed"). */
 function stateLabel(state: string): string {
@@ -173,56 +173,6 @@ export function useJobs() {
     ]);
     setRefreshing(false);
   };
-
-  const handleRetry = (queueName: string, jobId: string) =>
-    withJobToast(
-      () => jobsApi.retryJob(queueName, jobId),
-      () => "Job has been queued for retry",
-      "Failed to retry job",
-      invalidateJobs,
-    );
-
-  const handleCancel = (queueName: string, jobId: string) =>
-    withJobToast(
-      () => jobsApi.cancelJob(queueName, jobId),
-      () => "Job has been cancelled",
-      "Failed to cancel job",
-      invalidateJobs,
-    );
-
-  const handleResume = (queueName: string, jobId: string) =>
-    withJobToast(
-      () => jobsApi.resumeJob(queueName, jobId),
-      () => "Job has been resumed",
-      "Failed to resume job",
-      invalidateJobs,
-    );
-
-  const handleDelete = (queueName: string, jobId: string) =>
-    withJobToast(
-      () => jobsApi.deleteJob(queueName, jobId),
-      () => "Job has been deleted",
-      "Failed to delete job",
-      invalidateJobs,
-    );
-
-  const handleRerun = (queueName: string, jobId: string) =>
-    withJobToast(
-      () => jobsApi.rerunJob(queueName, jobId),
-      (result) => (
-        <span>
-          Job re-run created.{" "}
-          <Link
-            to={`/jobs/${result.queueName}/${result.newJobId}`}
-            className="underline font-medium hover:text-foreground"
-          >
-            View new job ({formatJobId(result.newJobId)})
-          </Link>
-        </span>
-      ),
-      "Failed to re-run job",
-      invalidateJobs,
-    );
 
   const handleBulkRerun = async () => {
     if (selectedJobs.size === 0) return;
@@ -452,11 +402,6 @@ export function useJobs() {
     handleClearFilters,
     handleRefresh,
     handlePurge,
-    handleRetry,
-    handleRerun,
-    handleResume,
-    handleCancel,
-    handleDelete,
     handleBulkRerun,
     toggleJobSelection,
     toggleSelectAll,

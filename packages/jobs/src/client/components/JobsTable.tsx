@@ -17,14 +17,16 @@ import { formatDuration, formatLocaleDateTime, formatRelativeTime } from "@groot
 import { formatJobId } from "@groot/jobs/client/utils";
 import type { Job } from "@groot/jobs/client/types";
 import type { JobsQueryPatch } from "@groot/jobs/client/constants";
-import { STATE_TABS } from "@groot/jobs/client/constants";
+import { JOB_ACTION_UI, STATE_TABS } from "@groot/jobs/client/constants";
+import { useJobActions } from "@groot/jobs/client/useJobActions";
+import { allowedJobActions } from "../../lifecycle";
 import { JobsTableSkeleton } from "./skeletons";
 
 /** Human-readable, capitalized label for a job state (e.g. "Active", "Failed"). */
 function stateLabel(state: string): string {
   return STATE_TABS.find((t) => t.value === state)?.label ?? state;
 }
-import { ChevronRight, FileText, MoreVertical, Play, RefreshCw, Trash2, X } from "lucide-react";
+import { ChevronRight, FileText, MoreVertical, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 function formatJobDuration(start: string | null, end: string | null): string {
@@ -35,14 +37,6 @@ function formatJobDuration(start: string | null, end: string | null): string {
 type QueryParams = {
   state: string;
   page: number;
-};
-
-type JobActions = {
-  onRetry: (queueName: string, jobId: string) => void;
-  onRerun: (queueName: string, jobId: string) => void;
-  onResume: (queueName: string, jobId: string) => void;
-  onCancel: (queueName: string, jobId: string) => void;
-  onDelete: (queueName: string, jobId: string) => void;
 };
 
 type Props = {
@@ -58,7 +52,7 @@ type Props = {
   toggleSelectAll: () => void;
   handleBulkRerun: () => void;
   handlePurge: (state: string) => void;
-} & JobActions;
+};
 
 /** Jobs list: bulk-action bar + desktop grid table + mobile cards + pagination. */
 export function JobsTable({
@@ -74,12 +68,8 @@ export function JobsTable({
   toggleSelectAll,
   handleBulkRerun,
   handlePurge,
-  onRetry,
-  onRerun,
-  onResume,
-  onCancel,
-  onDelete,
 }: Props) {
+  const { run } = useJobActions();
   const pageSize = 50;
 
   const sectionActions = (
@@ -211,37 +201,23 @@ export function JobsTable({
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            {(job.state === "failed" || job.state === "cancelled") && (
-                              <DropdownMenuItem onClick={() => onRetry(job.name, job.id)}>
-                                <RefreshCw className="size-3.5" />
-                                Retry
-                              </DropdownMenuItem>
-                            )}
-                            {(job.state === "completed" || job.state === "failed") && (
-                              <DropdownMenuItem onClick={() => onRerun(job.name, job.id)}>
-                                <Play className="size-3.5" />
-                                Re-run
-                              </DropdownMenuItem>
-                            )}
-                            {job.state === "cancelled" && (
-                              <DropdownMenuItem onClick={() => onResume(job.name, job.id)}>
-                                <Play className="size-3.5" />
-                                Resume
-                              </DropdownMenuItem>
-                            )}
-                            {(job.state === "active" || job.state === "created") && (
-                              <DropdownMenuItem onClick={() => onCancel(job.name, job.id)}>
-                                <X className="size-3.5" />
-                                Cancel
-                              </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem
-                              onClick={() => onDelete(job.name, job.id)}
-                              className="text-destructive focus:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" />
-                              Delete
-                            </DropdownMenuItem>
+                            {allowedJobActions(job.state).map((action) => {
+                              const { label, icon: Icon, destructive } = JOB_ACTION_UI[action];
+                              return (
+                                <DropdownMenuItem
+                                  key={action}
+                                  onClick={() => void run(action, job)}
+                                  className={
+                                    destructive
+                                      ? "text-destructive focus:text-destructive"
+                                      : undefined
+                                  }
+                                >
+                                  <Icon className="size-3.5" />
+                                  {label}
+                                </DropdownMenuItem>
+                              );
+                            })}
                           </DropdownMenuContent>
                         </DropdownMenu>
                         <ChevronRight className="size-4 text-muted-foreground" />

@@ -3,7 +3,10 @@ import { eq } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
 import {
+  JOB_ACTIONS,
+  VALID_JOB_STATES,
   addJob,
+  canApplyJobAction,
   cancelJob,
   clearJobHandlers,
   deleteJob,
@@ -17,6 +20,7 @@ import {
   resumeJob,
   retryJob,
   runTick,
+  type JobAction,
 } from "@groot/jobs/server";
 
 async function load(id: string) {
@@ -128,7 +132,7 @@ describe("queue + tick", () => {
     await cancelJob({ queueName: "manual", jobId: id });
     expect((await load(id)).state).toBe("cancelled");
     await expect(cancelJob({ queueName: "manual", jobId: id })).rejects.toThrow(
-      /Only pending or active/,
+      /Cannot cancel a cancelled job/,
     );
 
     await resumeJob({ queueName: "manual", jobId: id });
@@ -139,14 +143,79 @@ describe("queue + tick", () => {
 
     await retryJob({ queueName: "manual", jobId: id });
     expect(await load(id)).toMatchObject({ state: "created", error: null });
-    await expect(resumeJob({ queueName: "manual", jobId: id })).rejects.toThrow(/Only cancelled/);
+    await expect(resumeJob({ queueName: "manual", jobId: id })).rejects.toThrow(
+      /Cannot resume a created job/,
+    );
+    await expect(rerunJob({ queueName: "manual", jobId: id })).rejects.toThrow(
+      /Cannot rerun a created job/,
+    );
 
+    await runTick();
     const copy = await rerunJob({ queueName: "manual", jobId: id });
     expect((await load(copy)).data).toEqual({ x: 1 });
 
     await deleteJob({ queueName: "manual", jobId: copy });
     expect(await getJobById({ queueName: "manual", jobId: copy })).toBeNull();
     await expect(deleteJob({ queueName: "other", jobId: id })).rejects.toThrow(/Job not found/);
+    await expect(cancelJob({ queueName: "manual", jobId: "missing" })).rejects.toThrow(
+      /Job not found/,
+    );
+  });
+
+  it("accepts exactly the actions the lifecycle allows from each state", async () => {
+    const calls = {
+      retry: retryJob,
+      rerun: rerunJob,
+      resume: resumeJob,
+      cancel: cancelJob,
+      delete: deleteJob,
+    } satisfies Record<JobAction, unknown>;
+    for (const state of VALID_JOB_STATES) {
+      for (const action of Object.keys(JOB_ACTIONS) as JobAction[]) {
+        const id = await addJob("matrix", null);
+        await db.update(jobs).set({ state }).where(eq(jobs.id, id));
+        const accepted = await calls[action]({ queueName: "matrix", jobId: id }).then(
+          () => true,
+          () => false,
+        );
+        expect(accepted, `${action} from ${state}`).toBe(canApplyJobAction(action, state));
+      }
+    }
+  });
+
+  it("does not let a stale cancel or retry overwrite a job that moved on", async () => {
+    registerJobHandler("quick", () => "done");
+    const id = await addJob("quick", null);
+    // The dashboard still shows the job as created; the tick finishes it first.
+    await runTick();
+    await expect(cancelJob({ queueName: "quick", jobId: id })).rejects.toThrow(
+      /Cannot cancel a completed job/,
+    );
+    await expect(retryJob({ queueName: "quick", jobId: id })).rejects.toThrow(
+      /Cannot retry a completed job/,
+    );
+    expect(await load(id)).toMatchObject({ state: "completed", output: "done" });
+  });
+
+  it("keeps a job cancelled while it was running", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let started!: () => void;
+    const running = new Promise<void>((resolve) => (started = resolve));
+    registerJobHandler("slow", async () => {
+      started();
+      await gate;
+      return "late";
+    });
+    const id = await addJob("slow", null);
+
+    const tick = runTick();
+    await running;
+    await cancelJob({ queueName: "slow", jobId: id });
+    release();
+
+    expect(await tick).toMatchObject({ claimed: 1 });
+    expect(await load(id)).toMatchObject({ state: "cancelled", output: null });
   });
 
   it("recovers jobs stuck in active past the timeout", async () => {

@@ -23,12 +23,13 @@ test.describe("Jobs page selection", () => {
       .first();
   }
 
-  /** Delete a job row via its row overflow dropdown. */
+  /** Delete a job row via its row overflow dropdown and the confirm dialog. */
   async function deleteJobRow(page: Page, jobRow: Locator) {
     await jobRow.hover();
     const dropdownTrigger = jobRow.getByRole("button").last();
     await dropdownTrigger.click();
     await page.getByRole("menuitem", { name: /delete/i }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(jobRow).not.toBeVisible();
   }
 

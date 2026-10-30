@@ -21,6 +21,30 @@ app-owned (`apps/web/src/server/api/<feature>/<feature>.jobs.ts`).
 
 States: `created` → `active` → `completed` | `failed` | `cancelled`.
 
+## Lifecycle (`@groot/jobs/lifecycle`)
+
+One runtime-neutral module holds the state machine; the queue and the
+dashboard both import it, so the buttons a page shows and the requests the
+server accepts cannot drift apart.
+
+| Action   | Allowed from          | Does                                   |
+| -------- | --------------------- | -------------------------------------- |
+| `retry`  | `failed`, `cancelled` | back to `created`, error cleared       |
+| `rerun`  | `completed`, `failed` | queue a fresh copy; the original stays |
+| `resume` | `cancelled`           | back to `created`                      |
+| `cancel` | `created`, `active`   | to `cancelled`                         |
+| `delete` | any state             | remove the row                         |
+
+`JOB_STATES`, `isValidJobState`, `isTerminalJobState`, `JOB_ACTIONS`,
+`canApplyJobAction(action, state)` and `allowedJobActions(state)` are exported
+from `@groot/jobs/lifecycle` (and re-exported by `@groot/jobs/server`).
+
+Each state change is one compare-and-set `UPDATE … WHERE id = ? AND state IN
+(<allowed>) RETURNING`. A cancel that arrives after the tick completed the job
+changes nothing and answers `400`; an unknown job answers `404`
+(`JOB_NOT_FOUND`). The tick guards its own writes the same way (`WHERE state =
+'active'`), so a job cancelled mid-run stays cancelled.
+
 ## Handlers
 
 ```ts
@@ -64,13 +88,13 @@ await addJob(
 await scheduleJob("todo-cleanup", { daysToKeep: 30 }, "0 3 * * *", { timezone: "Asia/Kolkata" });
 ```
 
-| Function                                                                                                                                                | Does                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `addJob(name, data, options?)` → id                                                                                                                     | Insert a `created` row; triggers an inline tick when due                                                    |
-| `scheduleJob(name, data, cron, { timezone? })`                                                                                                          | Create or replace the one schedule for `name` (cron validated by croner)                                    |
-| `editScheduledJob(name, cron, data, options?)`, `cancelScheduledJob(name)`                                                                              | Update / delete a schedule                                                                                  |
-| `retryJob`, `cancelJob`, `resumeJob`, `rerunJob`, `deleteJob` (`{ queueName, jobId }`)                                                                  | failed/cancelled → created · created/active → cancelled · cancelled → created · queue a fresh copy · delete |
-| `getJobs`, `getJobById`, `getJobsByState`, `getFailedJobs`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                      |
+| Function                                                                                                                                                | Does                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `addJob(name, data, options?)` → id                                                                                                                     | Insert a `created` row; triggers an inline tick when due                 |
+| `scheduleJob(name, data, cron, { timezone? })`                                                                                                          | Create or replace the one schedule for `name` (cron validated by croner) |
+| `editScheduledJob(name, cron, data, options?)`, `cancelScheduledJob(name)`                                                                              | Update / delete a schedule                                               |
+| `retryJob`, `cancelJob`, `resumeJob`, `rerunJob`, `deleteJob` (`{ queueName, jobId }`)                                                                  | The [lifecycle](#lifecycle-grootjobslifecycle) actions                   |
+| `getJobs`, `getJobById`, `getJobsByState`, `getFailedJobs`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                   |
 
 ## The tick (`packages/jobs/src/server/tick.ts`)
 
@@ -154,8 +178,15 @@ tick does this before marking a job done).
 ## Dashboard
 
 The `/jobs` page comes from `@groot/jobs/client`: `Jobs` and `JobDetail` pages,
-`useJobs` / `useJobDetail` hooks, `jobsApi`, and the table, stats, filter, log
-and dialog components. It talks to the API above through `apiClient`.
+`useJobs` / `useJobDetail` / `useJobActions` hooks, `jobsApi`, and the table,
+stats, filter, log and dialog components. It talks to the API above through
+`apiClient`.
+
+- The table's row menu and the detail page's buttons both render
+  `allowedJobActions(job.state)` and run them through `useJobActions()`, which
+  owns the toasts, the delete confirmation and the query invalidation.
+- The detail page fetches the job and its logs on load and polls both every
+  2 s while the job is `created` or `active`; polling stops once it finishes.
 
 ## Reference jobs
 

@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gt, gte, lte, sql } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { Boom } from "@groot/core/errors";
-import { JOB_STATES, VALID_JOB_STATES, isValidJobState, type JobState } from "./constants";
+import { JOB_STATES, VALID_JOB_STATES, isValidJobState, type JobState } from "../lifecycle";
 import { jobs, jobLogs, jobSchedules, type Job, type JobLog, type JobSchedule } from "./schema";
 import { getRegisteredHandlers } from "./worker";
 import type { GetJobsOptions, JobQueryResponse, JobStats } from "./types";
