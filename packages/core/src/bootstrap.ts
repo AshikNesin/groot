@@ -4,7 +4,7 @@ import { configureLogger } from "./logger/core";
 import { setDb, type Database } from "./database";
 import { setStorageAdapter } from "./storage/storage";
 import type { StorageAdapter } from "./storage/adapter";
-import { setErrorReporter, type ErrorReporter } from "./errors/report";
+import { setErrorReporter, type ErrorReporter } from "./errors";
 
 export interface BootstrapOptions {
   /** `process.env` on Node, the bindings object on Workers. */

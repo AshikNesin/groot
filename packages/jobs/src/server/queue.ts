@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Cron } from "croner";
 import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
-import { Boom, ErrorCode } from "@groot/core/errors";
+import { Boom } from "@groot/core/errors";
 import { logger, waitUntil } from "@groot/core/logger";
 import { JOB_ACTIONS, canApplyJobAction, type JobAction, type JobState } from "../lifecycle";
 import { defaultJobOptions } from "./config";
@@ -13,7 +13,7 @@ import type { BulkRerunResult, ScheduleJobOptions, SendJobOptions } from "./type
 
 function assertJobName(name: string): void {
   if (!name) {
-    throw Boom.badRequest(`Invalid job name: ${name}`, null, ErrorCode.JOB_NAME_INVALID.code);
+    throw Boom.badRequest(`Invalid job name: ${name}`, null, "JOB_NAME_INVALID");
   }
 }
 
@@ -76,7 +76,7 @@ function assertCron(cron: string, timezone?: string): void {
     throw Boom.badRequest(
       `Invalid cron expression: ${error instanceof Error ? error.message : String(error)}`,
       null,
-      ErrorCode.JOB_SCHEDULE_VALIDATION_ERROR.code,
+      "JOB_SCHEDULE_VALIDATION_ERROR",
     );
   }
 }
@@ -115,7 +115,7 @@ async function findJob(jobId: string): Promise<Job | undefined> {
 }
 
 function jobNotFound(jobId: string) {
-  return Boom.notFound(`Job not found: ${jobId}`, null, ErrorCode.JOB_NOT_FOUND.code);
+  return Boom.notFound(`Job not found: ${jobId}`, null, "JOB_NOT_FOUND");
 }
 
 function actionNotAllowed(action: JobAction, state: JobState) {

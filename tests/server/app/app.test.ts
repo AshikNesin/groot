@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Hono } from "hono";
 import { createApp } from "@groot/core/app";
+import { db, users } from "@groot/core/database";
 import { Boom } from "@groot/core/errors";
 import type { AppEnv } from "@groot/core/types";
 import { ok } from "@groot/core/utils/api-response.utils";
@@ -19,6 +20,12 @@ function buildApp(readiness?: () => string | undefined) {
       });
       r.get("/crash", () => {
         throw new Error("kaboom");
+      });
+      r.get("/duplicate", async (c) => {
+        const row = { email: "dupe@example.com", password: "x" };
+        await db.insert(users).values(row);
+        await db.insert(users).values(row);
+        return ok(c, {});
       });
       r.post("/validate", async (c) =>
         ok(c, await parseBody(c, z.object({ name: z.string().min(2) }))),
@@ -85,6 +92,16 @@ describe("createApp", () => {
     const crash = await api(app, "/api/v1/t/crash");
     expect(crash.status).toBe(500);
     expect(crash.body.error?.code).toBe("INTERNAL_ERROR");
+  });
+
+  it("maps UNIQUE violations to a 409 conflict envelope", async () => {
+    const app = buildApp();
+    const duplicate = await api(app, "/api/v1/t/duplicate");
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error).toMatchObject({
+      code: "CONFLICT",
+      message: "A record with this email already exists",
+    });
   });
 
   it("limits JSON bodies on API routes", async () => {

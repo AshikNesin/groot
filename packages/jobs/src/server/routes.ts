@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "@groot/core/types";
-import { Boom, ErrorCode } from "@groot/core/errors";
+import { Boom } from "@groot/core/errors";
 import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as queue from "./queue";
@@ -59,7 +59,7 @@ const jobIdParam = (c: { req: { param(name: string): string | undefined } }) =>
 
 jobRoutes.get("/:jobId", async (c) => {
   const job = await queries.getJobById(jobIdParam(c));
-  if (!job) throw Boom.notFound("Job not found", null, ErrorCode.JOB_NOT_FOUND.code);
+  if (!job) throw Boom.notFound("Job not found", null, "JOB_NOT_FOUND");
   return ok(c, job);
 });
 
