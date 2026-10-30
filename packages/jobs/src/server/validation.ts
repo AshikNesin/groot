@@ -44,6 +44,3 @@ export const getJobsSchema = paginationQuerySchema.extend({
 export const getLogsQuerySchema = z.object({
   afterId: z.coerce.number().int().min(0).optional(),
 });
-
-export type CreateJobDTO = z.infer<typeof createJobSchema>;
-export type ScheduleJobDTO = z.infer<typeof scheduleJobSchema>;

@@ -373,9 +373,6 @@ importers:
       croner:
         specifier: ^10.0.0
         version: 10.0.1
-      dayjs:
-        specifier: ^1.11.21
-        version: 1.11.21
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@4.20260702.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)

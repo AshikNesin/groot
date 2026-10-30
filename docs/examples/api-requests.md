@@ -95,8 +95,6 @@ curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/schedule/todo
 curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/stats
 curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/available
 curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/jobs?state=completed&name=todo-summary&limit=20"
-curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/jobs/state/failed?limit=20"
-curl -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/jobs/status/failed?limit=20"
 
 # One job by id → 200; unknown → 404
 curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/jobs/$JOB_ID

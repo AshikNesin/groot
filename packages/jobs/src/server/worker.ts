@@ -59,7 +59,3 @@ export async function stopWorkers(): Promise<void> {
   timer = null;
   await tickInFlight();
 }
-
-export function workersRunning(): boolean {
-  return timer !== null;
-}

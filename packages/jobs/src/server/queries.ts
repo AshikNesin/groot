@@ -36,27 +36,6 @@ export async function getAvailableQueues(): Promise<string[]> {
   return [...new Set([...rows.map((r) => r.name), ...getRegisteredHandlers()])].sort();
 }
 
-export async function getFailedJobs(options: { limit?: number } = {}): Promise<Job[]> {
-  return db
-    .select()
-    .from(jobs)
-    .where(eq(jobs.state, "failed"))
-    .orderBy(desc(jobs.completedAt))
-    .limit(options.limit ?? 50);
-}
-
-export async function getJobsByState(options: {
-  state: string;
-  limit?: number;
-  offset?: number;
-}): Promise<JobQueryResponse> {
-  return getJobs({
-    state: assertState(options.state),
-    limit: options.limit,
-    offset: options.offset,
-  });
-}
-
 export async function getJobs(options: GetJobsOptions = {}): Promise<JobQueryResponse> {
   const { state, name, startDate, endDate, limit = 50, offset = 0 } = options;
   const filters = [];

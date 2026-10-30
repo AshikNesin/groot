@@ -10,7 +10,6 @@ import {
   createJobSchema,
   getJobsSchema,
   getLogsQuerySchema,
-  paginationQuerySchema,
   scheduleJobSchema,
 } from "./validation";
 
@@ -46,17 +45,6 @@ jobRoutes.delete("/schedule/:jobName", async (c) => {
 jobRoutes.get("/stats", async (c) => ok(c, await queries.getQueueStats()));
 
 jobRoutes.get("/available", async (c) => ok(c, { jobs: await queries.getAvailableQueues() }));
-
-jobRoutes.get("/status/failed", async (c) => {
-  const { limit } = parseQuery(c, paginationQuerySchema);
-  return ok(c, await queries.getFailedJobs({ limit }));
-});
-
-jobRoutes.get("/state/:state", async (c) => {
-  const state = parseStringParam(c.req.param("state"), "state");
-  const { limit, offset } = parseQuery(c, paginationQuerySchema);
-  return ok(c, await queries.getJobsByState({ state, limit, offset }));
-});
 
 jobRoutes.delete("/state/:state", async (c) => {
   const state = parseStringParam(c.req.param("state"), "state");

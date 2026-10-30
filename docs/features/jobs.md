@@ -87,13 +87,13 @@ await addJob(
 await scheduleJob("todo-cleanup", { daysToKeep: 30 }, "0 3 * * *", { timezone: "Asia/Kolkata" });
 ```
 
-| Function                                                                                                                                                    | Does                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `addJob(name, data, options?)` → id                                                                                                                         | Insert a `created` row; triggers an inline tick when due                                              |
-| `scheduleJob(name, data, cron, { timezone? })`                                                                                                              | Create or replace the one schedule for `name` (cron validated by croner); replacing keeps `lastRunAt` |
-| `cancelScheduledJob(name)`                                                                                                                                  | Delete a schedule                                                                                     |
-| `retryJob(id)`, `cancelJob(id)`, `resumeJob(id)`, `rerunJob(id)` → new id, `deleteJob(id)`, `rerunJobs(ids)`                                                | The [lifecycle](#lifecycle-grootjobslifecycle) actions                                                |
-| `getJobs`, `getJobById(id)`, `getJobsByState`, `getFailedJobs`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                |
+| Function                                                                                                                 | Does                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `addJob(name, data, options?)` → id                                                                                      | Insert a `created` row; triggers an inline tick when due                                              |
+| `scheduleJob(name, data, cron, { timezone? })`                                                                           | Create or replace the one schedule for `name` (cron validated by croner); replacing keeps `lastRunAt` |
+| `cancelScheduledJob(name)`                                                                                               | Delete a schedule                                                                                     |
+| `retryJob(id)`, `cancelJob(id)`, `resumeJob(id)`, `rerunJob(id)` → new id, `deleteJob(id)`, `rerunJobs(ids)`             | The [lifecycle](#lifecycle-grootjobslifecycle) actions                                                |
+| `getJobs`, `getJobById(id)`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                |
 
 ## The tick (`packages/jobs/src/server/tick.ts`)
 
@@ -160,8 +160,6 @@ tick does this before marking a job done).
 | DELETE | `/schedule/:jobName`                    |                                                    | `200` `{ success: true }`                      |
 | GET    | `/stats`                                |                                                    | counts per state                               |
 | GET    | `/available`                            |                                                    | `{ jobs: string[] }` (names seen + registered) |
-| GET    | `/status/failed`                        | `?limit`                                           | failed jobs                                    |
-| GET    | `/state/:state`                         | `?limit&offset`                                    | `{ jobs, total }`                              |
 | DELETE | `/state/:state`                         |                                                    | `{ count }` purged                             |
 | GET    | `/`                                     | `?state&name&startDate&endDate&limit&offset`       | `{ jobs, total }`                              |
 | GET    | `/:jobId`                               |                                                    | the job                                        |

@@ -119,11 +119,11 @@ The DLS ships the recurring higher-order patterns as components (evidence:
 each was hand-rolled in ≥3 places across groot/child projects before
 centralization):
 
-| Component                           | Idiom                                                                                           | Predecessors                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `DataField` / `DataFields`          | Read-only label/value grid (`dt`/`dd`) — display counterpart to form-`Field` (`@groot/ui/form`) | JobOverview local `Field`, JobDetail hand-rolled ×2, JobDataView xs variant |
-| `StatTile`                          | Metric tile (meta label + icon + `statClass` value); button variant for filter-stats            | JobsStats inline tile                                                       |
-| `listRowClass` / `listRowGridClass` | Interactive list-row treatments as class constants (rows stay semantic `<li>`/`<button>`)       | 5 hand-rolled rows across jobs/shell/web; 86 files in child projects        |
+| Component                           | Idiom                                                                                           | Predecessors                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `DataField` / `DataFields`          | Read-only label/value grid (`dt`/`dd`) — display counterpart to form-`Field` (`@groot/ui/form`) | JobOverview local `Field`, JobDetail hand-rolled ×2                  |
+| `StatTile`                          | Metric tile (meta label + icon + `statClass` value); button variant for filter-stats            | JobsStats inline tile                                                |
+| `listRowClass` / `listRowGridClass` | Interactive list-row treatments as class constants (rows stay semantic `<li>`/`<button>`)       | 5 hand-rolled rows across jobs/shell/web; 86 files in child projects |
 
 **Pull, don't push:** components are added when a pattern recurs, not
 preemptively. Charts, date pickers, comboboxes, tag inputs, meters, and

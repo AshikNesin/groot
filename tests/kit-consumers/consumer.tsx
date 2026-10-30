@@ -75,8 +75,8 @@ import {
   type SendJobOptions,
 } from "@groot/jobs/server/types";
 import { defaultJobOptions } from "@groot/jobs/server/config";
+import { getJobs } from "@groot/jobs/server/queries";
 import { addJob, scheduleJob, deleteJob } from "@groot/jobs/server/queue";
-import { getJobsByState } from "@groot/jobs/server/queries";
 import { registerJobHandler, startWorkers, stopWorkers } from "@groot/jobs/server/worker";
 import { housekeeping, nextCronRun } from "@groot/jobs/server/tick";
 import { createJobLogger, flushJobLogs } from "@groot/jobs/server/logger";
@@ -90,7 +90,6 @@ import { type Job, type JobStats, type JobName } from "@groot/jobs/client/types"
 import { formatJobId } from "@groot/jobs/client/utils";
 import { STATE_TABS } from "@groot/jobs/client/constants";
 import { JobJsonBlock } from "@groot/jobs/client/components/JobJsonBlock";
-import { JobDataView } from "@groot/jobs/client/components/JobDataView";
 import { JobsTable } from "@groot/jobs/client/components/JobsTable";
 import { JobLogs } from "@groot/jobs/client/components/JobLogs";
 import { JobsFilters } from "@groot/jobs/client/components/JobsFilters";
@@ -102,7 +101,6 @@ import { AddJobDialog } from "@groot/jobs/client/components/AddJobDialog";
 import { ScheduleJobDialog } from "@groot/jobs/client/components/ScheduleJobDialog";
 import { JobDataEditor } from "@groot/jobs/client/components/JobDataEditor";
 import { ScheduledJobsPanel } from "@groot/jobs/client/components/ScheduledJobsPanel";
-import { JobsProvider, useJobDataLink } from "@groot/jobs/client/components/JobDataLinkContext";
 import { JobsTableSkeleton } from "@groot/jobs/client/components/skeletons";
 import { useJobs } from "@groot/jobs/client/useJobs";
 import { jobsKeys, useAvailableJobs } from "@groot/jobs/client/queries";
@@ -181,8 +179,8 @@ const checks = {
     canApplyJobAction,
     jobsTable,
     defaultJobOptions,
+    getJobs,
     createJobSchema,
-    getJobsByState,
     registerJobHandler,
     startWorkers,
     stopWorkers,
@@ -204,7 +202,6 @@ const checks = {
     JobDetailPage,
     formatJobId,
     JobJsonBlock,
-    JobDataView,
     JobsTable,
     JobLogs,
     JobsFilters,
@@ -216,8 +213,6 @@ const checks = {
     ScheduleJobDialog,
     JobDataEditor,
     ScheduledJobsPanel,
-    JobsProvider,
-    useJobDataLink,
     JobsTableSkeleton,
     useJobs,
     useJobActions,

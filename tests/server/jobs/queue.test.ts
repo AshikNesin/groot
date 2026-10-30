@@ -157,6 +157,7 @@ describe("queue + tick", () => {
   });
 
   it("accepts exactly the actions the lifecycle allows from each state", async () => {
+    expect(VALID_JOB_STATES).toEqual(["created", "active", "completed", "failed", "cancelled"]);
     const calls = {
       retry: retryJob,
       rerun: rerunJob,
