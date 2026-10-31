@@ -7,17 +7,18 @@ on Cloudflare Workers a cron trigger calls it once a minute; and `addJob()`
 kicks off an inline tick so a job queued from a request runs right after the
 response.
 
-Everything lives in `@groot/jobs`: `@groot/jobs/server` (queue, tick, worker,
-routes, logger, schema) and `@groot/jobs/client` (the dashboard). Handlers are
-app-owned (`apps/web/src/server/api/<feature>/<feature>.jobs.ts`).
+Everything lives in `@groot/jobs`: `@groot/jobs/lifecycle` (the state machine),
+`@groot/jobs/server` (queue, tick, worker, routes, logger, schema) and
+`@groot/jobs/client` (the dashboard). Handlers are app-owned
+(`apps/web/src/server/api/<feature>/<feature>.jobs.ts`).
 
 ## Tables (`packages/jobs/src/server/schema.ts`)
 
-| Table           | Row                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `jobs`          | `id` (uuid), `name`, `data` (JSON), `state`, `priority`, `retryLimit`, `retryCount`, `retryDelay` (s), `runAt`, `startedAt`, `completedAt`, `output` (JSON), `error`, `singletonKey` |
-| `job_schedules` | one per job name: `cron`, `data`, `timezone`, `lastRunAt`                                                                                                                            |
-| `job_logs`      | `jobId`, `level`, `message`, `data`, `timestamp` (info and above)                                                                                                                    |
+| Table           | Row                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jobs`          | `id` (uuid), `name`, `data` (JSON), `state`, `priority`, `retryLimit`, `retryCount`, `retryDelay` (s), `runAt`, `startedAt`, `completedAt`, `createdAt`, `output` (JSON), `error`, `singletonKey` |
+| `job_schedules` | one per job name (`name` is the primary key): `cron`, `data`, `timezone`, `lastRunAt`                                                                                                             |
+| `job_logs`      | `jobId`, `jobName`, `level`, `message`, `data`, `timestamp` (info and above)                                                                                                                      |
 
 States: `created` → `active` → `completed` | `failed` | `cancelled`.
 
@@ -43,7 +44,12 @@ Each state change is one compare-and-set `UPDATE … WHERE id = ? AND state IN
 (<allowed>) RETURNING`. A cancel that arrives after the tick completed the job
 changes nothing and answers `400`; an unknown job answers `404`
 (`JOB_NOT_FOUND`). The tick guards its own writes the same way (`WHERE state =
-'active'`), so a job cancelled mid-run stays cancelled.
+'active'`), so a job cancelled mid-run stays cancelled (the handler itself is
+not interrupted).
+
+`retry` and `resume` keep `retryCount`, so a job that used up its retries gets
+one more attempt, not a fresh set. `rerun` queues a new job with the same
+name, data, priority and retry settings and a `retryCount` of 0.
 
 ## Handlers
 
@@ -62,11 +68,14 @@ export function registerDigestJobs(): void {
 ```
 
 `JobContext<T>` is `{ id, name, data, attempt, logger }` (`attempt` is 1 for the
-Register handlers in `startWebApp()`
-(`apps/web/src/server/app.ts`), the one boot sequence both entries run.
-Any non-empty name works (routes address a job by its id, never its name). A
-job whose name has no registered handler is
-never claimed and stays `created`.
+first run, 2 for the first retry).
+
+Call your `register…Jobs()` from `registerJobHandlers()` in
+`apps/web/src/server/app.ts`; `startWebApp()`, the one boot sequence both
+entries run, calls it before the poller or the first cron tick. Registering a
+name again replaces its handler. Any non-empty name works (routes address a job
+by its id, never its name). A job whose name has no registered handler is
+accepted but never claimed, and stays `created` until one is registered.
 
 ## Queueing and managing
 
@@ -80,134 +89,142 @@ await addJob(
   {
     delaySeconds: 60, // or runAt: new Date(...)
     priority: 5, // higher runs first
-    retryLimit: 5, // default config.jobs.retryLimit (3)
-    retryDelaySeconds: 30, // base delay, doubles per attempt; default 60
+    retryLimit: 5, // default config.jobs.retryLimit
+    retryDelaySeconds: 30, // base delay, doubles per attempt; default config.jobs.retryDelaySeconds
     singletonKey: "user:1", // at most one created/active job per name + key; returns the existing id
   },
 );
 await scheduleJob("todo-cleanup", { daysToKeep: 30 }, "0 3 * * *", { timezone: "Asia/Kolkata" });
 ```
 
-| Function                                                                                                                 | Does                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `addJob(name, data, options?)` → id                                                                                      | Insert a `created` row; triggers an inline tick when due                                              |
-| `scheduleJob(name, data, cron, { timezone? })`                                                                           | Create or replace the one schedule for `name` (cron validated by croner); replacing keeps `lastRunAt` |
-| `cancelScheduledJob(name)`                                                                                               | Delete a schedule                                                                                     |
-| `retryJob(id)`, `cancelJob(id)`, `resumeJob(id)`, `rerunJob(id)` → new id, `deleteJob(id)`, `rerunJobs(ids)`             | The [lifecycle](#lifecycle-grootjobslifecycle) actions                                                |
-| `getJobs`, `getJobById(id)`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                |
+| Function                                                                                                                 | Does                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `addJob(name, data, options?)` → id                                                                                      | Insert a `created` row; triggers an [inline tick](#who-calls-the-tick) when it is due                                               |
+| `scheduleJob(name, data, cron, { timezone? })`                                                                           | Create or replace the one schedule for `name`; replacing keeps `lastRunAt`. A bad cron is a `400` (`JOB_SCHEDULE_VALIDATION_ERROR`) |
+| `cancelScheduledJob(name)`                                                                                               | Delete a schedule; `404` when there is none                                                                                         |
+| `retryJob(id)`, `cancelJob(id)`, `resumeJob(id)`, `rerunJob(id)` → new id, `deleteJob(id)`, `rerunJobs(ids)`             | The [lifecycle](#lifecycle-grootjobslifecycle) actions                                                                              |
+| `getJobs`, `getJobById(id)`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                                              |
+
+Cron expressions are evaluated by croner. Without a `timezone` they use the
+process's local time zone: UTC on Workers, the host's `TZ` on Node. Pass
+`timezone` when the schedule must not depend on the host.
 
 ## The tick (`packages/jobs/src/server/tick.ts`)
 
 One `runTick()` pass:
 
 1. **Schedules** — for each row in `job_schedules`, compute the next fire after
-   `lastRunAt ?? createdAt`; if it is due, compare-and-set `lastRunAt` and
-   insert a job. Two concurrent ticks can never enqueue the same fire.
+   `lastRunAt ?? createdAt`; if it is due, compare-and-set `lastRunAt` to now
+   and insert a job (with the default retry settings). Two concurrent ticks can
+   never enqueue the same fire, and fires missed while nothing was ticking
+   collapse into one job.
 2. **Recover** — `active` jobs whose `startedAt` is older than
-   `config.jobs.activeTimeoutSeconds` (300) are put back to `created` with
+   `config.jobs.activeTimeoutSeconds` are put back to `created` with
    `retryCount + 1`, or `failed` when retries are exhausted.
-3. **Claim** — up to `config.jobs.batchSize` (10) `created` jobs with
+3. **Claim** — up to `config.jobs.batchSize` `created` jobs with
    `runAt ≤ now` and a registered handler, ordered by priority desc, `runAt`,
    `createdAt`, moved to `active` in one `UPDATE … WHERE id IN (subquery) RETURNING`.
 4. **Run** each claimed job sequentially. Success → `completed` with `output`.
    A throw → `created` again with `runAt = now + retryDelay × 2^retryCount`
    seconds (capped at 24 h) while `retryCount < retryLimit`, otherwise `failed`
    with the error message. Failures go to `reportError()`.
-5. **Housekeeping** every 10 minutes: delete `completed`/`cancelled` jobs older
-   than `config.jobs.keepCompletedDays` (7) and their logs, and purge expired
-   kv entries.
+5. **Housekeeping**, at most every 10 minutes per process (per isolate on
+   Workers): delete `completed`
+   and `cancelled` jobs whose `completedAt` is older than
+   `config.jobs.keepCompletedDays`, the logs of jobs that no longer exist, and
+   expired kv entries. Failed jobs stay until you purge them.
 
 Only one tick runs at a time per process; a `runTick()` call during a tick
 schedules one more pass after it.
 
 ## Who calls the tick
 
-| Runtime | Driver                                                                                                                                                                                    |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node    | `startWorkers()` in `entry.node.ts`: one tick immediately, then every `config.jobs.pollIntervalSeconds` (5); `stopWorkers()` on shutdown waits for the in-flight tick                     |
-| Workers | the `scheduled` handler (cron `* * * * *` in `wrangler.jsonc`) → `ctx.waitUntil(runTick())`                                                                                               |
-| Both    | `addJob()` and `retryJob()` run an inline tick (schedules and housekeeping skipped) when `config.jobs.runInline` is true and the job is due; on Workers through the request's `waitUntil` |
-| Tests   | jobs are disabled; call `await runTick()` yourself                                                                                                                                        |
+| Runtime | Driver                                                                                                                                                                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node    | `startWorkers()` in `entry.node.ts` when `config.jobs.enabled`: one tick immediately, then every `config.jobs.pollIntervalSeconds`; `stopWorkers()` on shutdown waits for the in-flight tick. With no handlers registered it logs an error and does not poll |
+| Workers | the `scheduled` handler (cron `* * * * *` in `wrangler.jsonc`) → `ctx.waitUntil(runTick())`. It does not read `config.jobs.enabled`; remove the trigger to stop it                                                                                           |
+| Both    | `addJob()` (when the job is due and has a handler) and `retryJob()` run an inline tick, with schedules and housekeeping skipped, when `config.jobs.enabled` and `config.jobs.runInline` are true; on Workers through the request's `waitUntil`               |
+| Tests   | jobs are disabled, so nothing ticks on its own; call `await runTick()` yourself                                                                                                                                                                              |
 
-## Configuration (`config.jobs`)
-
-| Key                    | Default                   |
-| ---------------------- | ------------------------- |
-| `enabled`              | `true` (`false` in tests) |
-| `pollIntervalSeconds`  | `5` (Node poller)         |
-| `batchSize`            | `10`                      |
-| `retryLimit`           | `3`                       |
-| `retryDelaySeconds`    | `60`                      |
-| `activeTimeoutSeconds` | `300`                     |
-| `keepCompletedDays`    | `7`                       |
-| `runInline`            | `true`                    |
-
-Override in `apps/web/src/server/config.ts`; see [Config](../config.md).
+Every `config.jobs` key and its default is listed in
+[Config](../reference/config.md#settings); override them in
+`apps/web/src/server/config.ts`.
 
 ## Logs
 
 `job.logger` writes to the normal log stream and persists `info` and above to
-`job_logs`, which the dashboard shows per job. `createJobLogger({ jobId, jobName })`
-builds one outside a handler; `flushJobLogs()` waits for pending writes (the
-tick does this before marking a job done).
+`job_logs`, which the dashboard shows per job. Rows are written whatever the
+console log level is, so a `silent` logger in tests still leaves a trail.
+`createJobLogger({ jobId, jobName })` builds one outside a handler;
+`flushJobLogs()` waits for pending writes (the tick does this before marking a
+job done).
 
 ## HTTP API (`/api/v1/jobs`, JWT)
 
-| Method | Path                                    | Body / query                                       | Returns                                        |
-| ------ | --------------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
-| POST   | `/`                                     | `{ jobName, data?, options? }`                     | `201` `{ jobId, jobName, data }`               |
-| POST   | `/schedule`                             | `{ jobName, cron, data?, options?: { timezone } }` | `201` the schedule (creates or replaces)       |
-| GET    | `/schedule`                             |                                                    | schedules                                      |
-| DELETE | `/schedule/:jobName`                    |                                                    | `200` `{ success: true }`                      |
-| GET    | `/stats`                                |                                                    | counts per state                               |
-| GET    | `/available`                            |                                                    | `{ jobs: string[] }` (names seen + registered) |
-| DELETE | `/state/:state`                         |                                                    | `{ count }` purged                             |
-| GET    | `/`                                     | `?state&name&startDate&endDate&limit&offset`       | `{ jobs, total }`                              |
-| GET    | `/:jobId`                               |                                                    | the job                                        |
-| GET    | `/:jobId/logs`                          | `?afterId`                                         | log rows                                       |
-| DELETE | `/:jobId`                               |                                                    | `200` `{ success: true }`                      |
-| POST   | `/:jobId/retry` · `/cancel` · `/resume` |                                                    | `200` `{ success: true }`                      |
-| POST   | `/:jobId/rerun`                         |                                                    | `{ newJobId }`                                 |
-| POST   | `/bulk-rerun`                           | `{ jobIds: string[] }`                             | `[{ jobId, success, newJobId?, error? }]`      |
+| Method | Path                                    | Body / query                                       | Returns                                                         |
+| ------ | --------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| POST   | `/`                                     | `{ jobName, data?, options? }`                     | `201` `{ jobId, jobName, data }`                                |
+| POST   | `/schedule`                             | `{ jobName, cron, data?, options?: { timezone } }` | `201` the schedule (creates or replaces; this is also the edit) |
+| GET    | `/schedule`                             |                                                    | schedules, by name                                              |
+| DELETE | `/schedule/:jobName`                    |                                                    | `200` `{ success: true }`, `404` if none                        |
+| GET    | `/stats`                                |                                                    | a count for every state                                         |
+| GET    | `/available`                            |                                                    | `{ jobs: string[] }` (names seen + registered)                  |
+| DELETE | `/state/:state`                         |                                                    | `{ count }` purged, with their logs                             |
+| GET    | `/`                                     | `?state&name&startDate&endDate&limit&offset`       | `{ jobs, total }`, newest first; `limit` 1–500, default 50      |
+| GET    | `/:jobId`                               |                                                    | the job                                                         |
+| GET    | `/:jobId/logs`                          | `?afterId`                                         | log rows with an id above `afterId`                             |
+| DELETE | `/:jobId`                               |                                                    | `200` `{ success: true }`                                       |
+| POST   | `/:jobId/retry` · `/cancel` · `/resume` |                                                    | `200` `{ success: true }`                                       |
+| POST   | `/:jobId/rerun`                         |                                                    | `{ newJobId }`                                                  |
+| POST   | `/bulk-rerun`                           | `{ jobIds: string[] }`                             | `[{ jobId, success, newJobId?, error? }]`                       |
 
-`:jobId` is the job's uuid. curl examples in [API requests](../examples/api-requests.md#jobs-jwt).
+`:jobId` is the job's uuid. `options` on `POST /` takes the `addJob()` options
+except `runAt`. An unknown state is a `400`, an unknown job a `404`
+(`JOB_NOT_FOUND`), and an action the job's state does not allow a `400`. curl
+examples are in [API requests](../reference/api-requests.md#jobs-jwt).
+
+The response types (`Job`, `JobSchedule`, `JobLog`, `JobStats`,
+`BulkRerunResult`) are published once in `@groot/jobs/server/wire-types`, with
+every timestamp as an ISO string; `@groot/jobs/client/types` re-exports them.
 
 ## Dashboard
 
-The `/jobs` page comes from `@groot/jobs/client`: `Jobs` and `JobDetail` pages,
-`useJobs` / `useJobDetail` / `useJobActions` hooks, `jobsApi`, and the table,
-stats, filter, log and dialog components. It talks to the API above through
-`apiClient`.
+`@groot/jobs/client` exports the `Jobs` and `JobDetail` pages and `jobsApi`
+(typed wrappers over `apiClient`). `apps/web/src/client/App.tsx` mounts `Jobs`
+at `/jobs` and `JobDetail` at `/jobs/:jobId`. The hooks and components behind
+them are separate subpaths (`@groot/jobs/client/useJobActions`,
+`@groot/jobs/client/queries`, `@groot/jobs/client/components/…`).
 
 - The table's row menu and the detail page's buttons both render
   `allowedJobActions(job.state)` and run them through `useJobActions()`, which
-  owns the toasts, the delete confirmation and the query invalidation.
+  owns the toasts, the confirmations (delete, bulk re-run, purge) and the query
+  invalidation.
 - `useJobs()` holds only the list: the URL filters and the page of jobs.
-  `JobsTable` owns the row selection (a `Set` of job ids, cleared when the
-  filters change) and renders one accessible table: each row is a `row` named
-  `Job <name> (<short id>)` with a "Select job …" checkbox, an "Actions for
-  job …" menu and a "View details for job …" link to `/jobs/:jobId`. `JobsStats`, `ScheduledJobsPanel` and the job-type pickers load
-  their own data through the hooks in `@groot/jobs/client/queries`.
+  `JobsTable` owns the row selection (a `Set` of job ids); `Jobs` remounts it
+  per filter set, which clears the selection. Each row is a `row` named
+  `Job <name> (<short id>)` with "Select job …", "Actions for job …" and
+  "View details for job …" controls; the client and e2e tests find rows by
+  these names.
+- Every dashboard query key starts with `["jobs"]` (`jobsKeys` in
+  `@groot/jobs/client/queries`, which also has `useJobStats()`,
+  `useAvailableJobs()` and `useScheduledJobs()`). `JobsStats`,
+  `ScheduledJobsPanel` and the job-type pickers load their own data.
 - `AddJobDialog` and `ScheduleJobDialog` own their drafts, submit, toast and
-  refresh the queries they affect. Both edit the payload in `JobDataEditor`
-  (CodeMirror). `ScheduleJobDialog` creates a schedule, or edits one when
-  given `schedule` (the name is fixed, the timezone is kept, and it saves
-  through `POST /schedule`).
+  refresh the queries they affect; both edit the payload in `JobDataEditor`
+  (CodeMirror). `ScheduleJobDialog` creates a schedule, or edits one when given
+  `schedule` (the name is fixed, the timezone is kept, and it saves through
+  `POST /schedule`).
 - The detail page fetches the job and its logs on load and polls both every
   2 s while the job is `created` or `active`; polling stops once it finishes.
 
-## Reference jobs
-
-| Job            | Handler                                     | Does                                                         |
-| -------------- | ------------------------------------------- | ------------------------------------------------------------ |
-| `todo-cleanup` | `apps/web/src/server/api/todo/todo.jobs.ts` | Deletes completed todos older than `daysToKeep` (default 30) |
-| `todo-summary` | same file                                   | Counts todos; the summary is the job output                  |
+The todo feature's `todo-cleanup` and `todo-summary` are the reference
+handlers; see [Todos](./todos.md#background-jobs).
 
 ## Good practice
 
 - Keep handlers idempotent: a crashed process re-runs them after the active timeout.
-- Keep them short. On the Workers free plan a cron run and a request each get
-  about 10 ms of CPU (waiting on D1 or `fetch` is free, computing is not).
+- Keep them short. On Workers a job shares the CPU budget of the request or
+  cron run that ticks it; see the
+  [free-plan limits](../guides/deploy-cloudflare.md#free-plan-limits-that-shaped-the-design).
 - Use `singletonKey` to collapse duplicate work while a job is pending.
 - Return small outputs; put large results somewhere else and return a reference.
-- Cron expressions are UTC unless a `timezone` is given.

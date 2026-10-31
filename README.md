@@ -37,8 +37,8 @@ pnpm dev          # migrates + seeds SQLite, starts Hono + Vite (HMR) on one por
 Sign in with `demo@example.com` / `demo@example.com`. No `.env` is needed:
 every variable has a development default (see [`.env.example`](./.env.example)).
 
-`pnpm dev` serves `https://groot.localhost` through portless; `PORTLESS=0 pnpm dev`
-gives plain `http://localhost:3000`. See [Portless & HTTPS](./docs/guides/portless-https.md).
+`pnpm dev` serves `https://groot.localhost` through portless (`:8888` when it has
+to start its own proxy); `PORTLESS=0 pnpm dev` gives plain `http://localhost:3000`. See [Portless & HTTPS](./docs/guides/portless-https.md).
 
 → **[Quick start](./docs/quick-start.md)** • **[Setup guide](./docs/setup-guide.md)**
 
@@ -81,9 +81,10 @@ apps/web/                      # App-owned — NOT synced
   src/server/
     app.ts                     # startWebApp(): the boot sequence; createWebApp(): mounts every router
     config.ts                  # defineConfig() overrides
-    entry.node.ts              # Node runtime: better-sqlite3, ./local/uploads, job poller
+    entry.node.ts              # Node runtime: better-sqlite3, uploads on local disk, job poller
     entry.worker.ts            # Cloudflare Workers runtime: D1, R2, cron
     db/schema.ts               # app tables; re-exports core + jobs tables (drizzle-kit entry)
+    db/node.ts                 # openDatabase(): better-sqlite3 + the migrations folder
     api/<feature>/             # feature.routes.ts, .service.ts, .schema.ts (+ .jobs.ts)
   drizzle/                     # generated SQL migrations (+ meta/)
 
@@ -130,12 +131,12 @@ packages/                      # Boilerplate — always synced
 | Testing              | [`docs/guides/testing.md`](./docs/guides/testing.md)                                   |
 | Deploy on Node       | [`docs/guides/deploy.md`](./docs/guides/deploy.md)                                     |
 | Deploy on Cloudflare | [`docs/guides/deploy-cloudflare.md`](./docs/guides/deploy-cloudflare.md)               |
-| Configuration        | [`docs/config.md`](./docs/config.md)                                                   |
+| Configuration        | [`docs/reference/config.md`](./docs/reference/config.md)                               |
 | Background jobs      | [`docs/features/jobs.md`](./docs/features/jobs.md)                                     |
 | File storage         | [`docs/features/storage.md`](./docs/features/storage.md)                               |
 | Passkey auth         | [`docs/features/passkey-authentication.md`](./docs/features/passkey-authentication.md) |
 | AI inference         | [`docs/features/ai-inference.md`](./docs/features/ai-inference.md)                     |
-| API request recipes  | [`docs/examples/api-requests.md`](./docs/examples/api-requests.md)                     |
+| API request recipes  | [`docs/reference/api-requests.md`](./docs/reference/api-requests.md)                   |
 | All docs             | [`docs/README.md`](./docs/README.md)                                                   |
 
 ## License

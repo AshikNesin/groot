@@ -19,7 +19,7 @@ test-results/
 /.screenshots/
 
 
-# Development uploads root (UPLOADS_DIR default: ./local/uploads)
+# Development uploads root (UPLOADS_DIR default outside production: ./local/uploads)
 /local/
 # Local data (dev/e2e SQLite files, production volume uploads and backups).
 # Keep the dir tracked but ignore everything inside it.

@@ -60,9 +60,9 @@ This file is intentionally brief. Detailed guidance lives in `docs/` — start a
 - Migrations (Drizzle, SQLite only): [`docs/guides/database-migrations.md`](./docs/guides/database-migrations.md)
 - Testing: [`docs/guides/testing.md`](./docs/guides/testing.md)
 - Deploying: [`docs/guides/deploy.md`](./docs/guides/deploy.md) (Node), [`docs/guides/deploy-cloudflare.md`](./docs/guides/deploy-cloudflare.md) (Workers)
-- Config (`config.ts`, `defineConfig()`): [`docs/config.md`](./docs/config.md)
+- Config (`config.ts`, `defineConfig()`): [`docs/reference/config.md`](./docs/reference/config.md)
 - Feature modules (reference): [`docs/features/todos.md`](./docs/features/todos.md); jobs: [`docs/features/jobs.md`](./docs/features/jobs.md)
 - Design system rules: [`docs/features/dls.md`](./docs/features/dls.md)
 - Architecture decisions & rationale: [`docs/adr/`](./docs/adr/README.md) — check here for _why_ before reversing a past decision
-- Syncing downstream projects: [`docs/sync-guide.md`](./docs/sync-guide.md)
+- Syncing downstream projects: [`docs/guides/sync.md`](./docs/guides/sync.md)
 - Env vars & setup: [`docs/setup-guide.md`](./docs/setup-guide.md), [`.env.example`](./.env.example), [`packages/core/src/env.ts`](./packages/core/src/env.ts)

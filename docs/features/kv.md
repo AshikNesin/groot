@@ -12,7 +12,7 @@ namespace, five-minute TTL, consumed on first use).
 import { kv, createNamespaceKv, purgeExpiredKv } from "@groot/core/kv";
 
 await kv.set("feature:flags", { beta: true });
-await kv.set("otp:123", "482913", 5 * 60 * 1000); // third argument: ttlMs
+await kv.set("otp:123", "482913", 5 * 60 * 1000); // third argument: ttlMs (0 or omitted: no expiry)
 const flags = await kv.get<{ beta: boolean }>("feature:flags");
 await kv.has("otp:123");
 await kv.delete("otp:123"); // → true when a row was removed
@@ -30,13 +30,19 @@ await cache.set("users", [...], 60_000);
 | `has(key)`                | `get(key) !== undefined`                                                |
 | `delete(key)`             | `true` when a row existed                                               |
 | `list(prefix?)`           | Live entries whose key starts with `prefix` (`_`/`%` are escaped)       |
-| `clear(prefix?)`          | Delete every key with the prefix; returns the count                     |
+| `clear(prefix?)`          | Delete every key with the prefix, expired or not; returns the count     |
+
+A namespaced store applies its prefix to every method, so `cache.clear()` only
+removes `cache:` keys. On the root `kv`, `clear()` with no prefix empties the
+whole table, app settings and passkey challenges included.
 
 ## Expiry
 
 `expiresAt` is enforced on read and swept by `purgeExpiredKv()`, which the job
-tick's housekeeping runs every ten minutes (Node poller or Workers cron).
-Nothing to configure.
+tick's [housekeeping](./jobs.md#the-tick-packagesjobssrcservertickts) runs at
+most every ten minutes (Node poller or Workers cron). On Node with
+`config.jobs.enabled` off there is no poller, so expired rows stay in the table
+until read; they are never returned either way.
 
 ## Schema
 
@@ -52,6 +58,7 @@ export const kv = sqliteTable("kv", {
 ## When to use it
 
 Settings, short-lived tokens and challenges, small caches. Use a real table for
-relational data, and avoid high-frequency counters on the Workers free plan
-(D1 allows 100k row writes per day). This is a table in your SQLite/D1
-database, not Workers KV.
+relational data, and avoid high-frequency counters on the Workers free plan:
+every `set` is a D1 row write, and writes are the scarcest
+[free-plan quota](../guides/deploy-cloudflare.md#free-plan-limits-that-shaped-the-design).
+This is a table in your SQLite/D1 database, not Workers KV.

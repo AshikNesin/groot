@@ -5,6 +5,7 @@
  *   curl -X POST https://<app>/api/v1/auth/users -H 'X-Admin-Auth-Key: ...' \
  *        -H 'content-type: application/json' -d '{"email":"...","password":"..."}'
  */
+import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { eq } from "drizzle-orm";
 import { db, users } from "@groot/core/database";
@@ -52,6 +53,7 @@ export async function seed(): Promise<void> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (existsSync(".env")) process.loadEnvFile(".env");
   seed().catch((error) => {
     console.error(error);
     process.exit(1);

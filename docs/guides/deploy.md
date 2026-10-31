@@ -7,20 +7,23 @@ For a disk-less, free deploy use [Cloudflare Workers](./deploy-cloudflare.md).
 
 ## What Railpack detects
 
-| Signal          | Source                                                          |
-| --------------- | --------------------------------------------------------------- |
-| Runtime         | `package.json` → `engines.node` (24.x)                          |
-| Package manager | `package.json` → `packageManager` (pnpm 10)                     |
-| Install         | `pnpm install --frozen-lockfile`                                |
-| Build           | `package.json` → `scripts.build`                                |
-| Start           | `Procfile` → `web: pnpm start` (also pinned in `railpack.json`) |
+| Signal          | Source                                                 |
+| --------------- | ------------------------------------------------------ |
+| Runtime         | `package.json` → `engines.node` (24.x)                 |
+| Package manager | `package.json` → `packageManager` (pnpm 10)            |
+| Install         | `pnpm install --frozen-lockfile`                       |
+| Build           | `package.json` → `scripts.build`                       |
+| Start           | `railpack.json` → `deploy.startCommand` (`pnpm start`) |
 
 `pnpm build` runs Vite (client → `dist/client`) and esbuild (server →
 `dist/server/bundle.js`, workspace packages inlined, npm dependencies
-external) and copies `apps/web/drizzle` to `dist/server/drizzle`. `pnpm start`
-boots the bundle with `NODE_ENV=production`; there is no `prestart` step, the
-server migrates itself before it listens. `better-sqlite3` is the only native
-module and is installed on the host by `pnpm install`.
+external) and copies `apps/web/drizzle` to `dist/server/drizzle`, where
+`openDatabase()` (`apps/web/src/server/db/node.ts`) finds it next to the
+bundle. `pnpm start` boots the bundle with `NODE_ENV=production`; there is no
+`prestart` step, the server migrates itself before it listens.
+`better-sqlite3` is the only native runtime dependency and is installed on the
+host by `pnpm install`. CI checks this layout by booting the bundle from a
+`pnpm install --prod` copy and waiting for `/health`.
 
 ## Coolify
 
@@ -30,27 +33,27 @@ module and is installed on the host by `pnpm install`.
    no `DATABASE_URL` is needed. Without the volume the data is lost on
    every redeploy. Mount it outside the app directory (Railpack builds into
    `/app`): a path like `/app/data` depends on the build's working directory
-   and hides the repo's own `data/` folder. Set **Container naming** to a consistent name (no rolling
-   updates): two processes must never share the SQLite file.
-3. **Environment variables** (table below).
+   and hides the repo's own `data/` folder. Set **Container naming** to a
+   consistent name (no rolling updates): two processes must never share the
+   SQLite file.
+3. **Environment variables** (below).
 4. **Deploy.** Point the healthcheck at `/health` (returns 503 while shutting
    down) or `/ready`.
 
 ## Production environment
 
-| Variable               | Required | Value                                                               |
-| ---------------------- | -------- | ------------------------------------------------------------------- |
-| `NODE_ENV`             | yes      | `production`                                                        |
-| `DATABASE_URL`         | no       | defaults to `file:/data/prod.db` (on the volume)                    |
-| `UPLOADS_DIR`          | no       | defaults to `/data/uploads` (next to the database)                  |
-| `JWT_SECRET_KEY`       | yes      | ≥ 32 random characters                                              |
-| `ADMIN_AUTH_KEY`       | yes      | random; the `X-Admin-Auth-Key` header for user management           |
-| `RP_ID`, `ORIGIN`      | yes      | `app.example.com`, `https://app.example.com` (passkeys)             |
-| `RP_NAME`              | no       | name shown in passkey prompts                                       |
-| `CORS_ALLOWED_ORIGINS` | no       | only when another origin calls the API                              |
-| `SENTRY_DSN`           | no       | error reporting; see [Sentry source maps](../sentry-source-maps.md) |
-| `SENTRY_RELEASE`       | no       | defaults to the release the build uploaded source maps under        |
-| `PORT`                 | injected | the platform sets it; do not override                               |
+Set these on the host; defaults and the full list are in the
+[setup guide](../setup-guide.md#environment-variables).
+
+- **Required**: `JWT_SECRET_KEY` (≥ 32 random characters), `ADMIN_AUTH_KEY`
+  (the `X-Admin-Auth-Key` header for user management), `RP_ID` and `ORIGIN`
+  (`app.example.com`, `https://app.example.com`; passkeys depend on them).
+- **Not needed**: `NODE_ENV` (`pnpm start` sets it), `DATABASE_URL` and
+  `UPLOADS_DIR` (they default to the `/data` volume). Do not set `PORT`; the
+  platform injects it.
+- **Optional**: `RP_NAME`, `CORS_ALLOWED_ORIGINS` (only when another origin
+  calls the API), `SENTRY_DSN` and `SENTRY_RELEASE` (see
+  [Sentry source maps](./sentry-source-maps.md)).
 
 The server refuses to start in production with the development fallbacks or
 with any of the required variables missing, and lists what is wrong.

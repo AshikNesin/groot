@@ -16,8 +16,9 @@ const queryClient = new QueryClient({
       refetchOnReconnect: true,
       retry: 1,
     },
+    // Mutations are not idempotent: a retried POST can create a duplicate.
     mutations: {
-      retry: 1,
+      retry: false,
     },
   },
 });

@@ -13,4 +13,4 @@ pi CLI is checked once up front. The merge itself moves to
 
 `.groot/migrate-layout.ts` (the one-time pre-2.0 layout and Prisma migration)
 is removed. Projects still on the pre-2.0 layout can run it from the v2.4.1
-tag; see "Upgrading a pre-2.0 project" in `docs/sync-guide.md`.
+tag; see "Upgrading a pre-2.0 project" in `docs/guides/sync.md`.
