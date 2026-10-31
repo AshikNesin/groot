@@ -1,5 +1,21 @@
 # @groot/ai
 
+## 1.0.0
+
+### Major Changes
+
+- [`f9e51f0`](https://github.com/AshikNesin/groot/commit/f9e51f0017b68fca20780de78d260125051b8c39) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `@groot/ai` declares its public surface explicitly and sits under the kit guard.
+
+  - **Breaking:** the `"./*"` wildcard export is replaced by explicit entrypoints: `@groot/ai` (the barrel: `AI`, `AIClient`, `definePrompt`, `getModelCapabilities`, `maxReasoningEffort`, `resolveModel`, `toPiContext`, `zodToTypeBox`, the types) plus `@groot/ai/{client,capabilities,messages,model,prompt,schema,types}`. Any other deep import path no longer resolves; import the same names from the barrel instead. `scripts/check-kit-exports.ts` now keeps the entrypoints, the source files and the consumer fixture in agreement for `@groot/ai` too.
+  - Its SDKs (`@earendil-works/pi-ai`, `openai`) are no longer duplicated as root dependencies of the boilerplate; they live only in `packages/ai/package.json`.
+  - Credentials: unchanged by design — pass `apiKey` (and `baseUrl`/`headers` for a gateway) in the config, or let the SDKs read their own variables from `process.env`. The Cloudflare gateway keys and `DEFAULT_MODEL` are validated in `@groot/core/env` for app code that wants to pass them explicitly; `docs/features/ai-inference.md` shows both.
+
+### Patch Changes
+
+- [`1f59d1b`](https://github.com/AshikNesin/groot/commit/1f59d1b2190274f9a9cc362049e3ea4b29f26977) Thanks [@AshikNesin](https://github.com/AshikNesin)! - - `zodToTypeBox` keeps `.describe()` on objects, arrays, enums, literals and optional/nullable/default wrappers; defaulted fields are optional in the generated schema (Zod applies the default); zod 3 arrays are no longer converted to `Any`.
+  - Images passed as `data:` URLs without a `mimeType` use the URL's media type instead of `image/png`.
+  - Capability detection: only Gemini (not every Vertex-hosted model) is document-capable; `gpt-oss` is text-only; `qwen*-vl` / `glm-*v` vision variants accept images.
+
 ## 0.3.0
 
 ### Minor Changes
