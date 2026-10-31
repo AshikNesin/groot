@@ -14,8 +14,14 @@ export interface CreateAppOptions {
    * the app is not ready and `undefined` once it is.
    */
   readiness?: () => string | undefined;
-  /** Max JSON body size for API routes. Storage uploads set their own limit. */
+  /** Max JSON body size for API routes. Upload endpoints (`uploadPaths`) set their own limit. */
   bodyLimitBytes?: number;
+  /**
+   * Multipart endpoints that enforce their own size caps, so the JSON body
+   * limit skips them (groot's storage upload is always one). Exact paths, or a
+   * prefix ending in `*`.
+   */
+  uploadPaths?: string[];
   /**
    * Public endpoints any website may call without credentials (embeddable
    * widgets, tracking pixels): they answer `Access-Control-Allow-Origin: *`
@@ -56,10 +62,9 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 
   app.use(requestLoggerMiddleware);
   app.use((c, next) => (matchesPath(openPaths, c.req.path) ? openCors(c, next) : appCors(c, next)));
-  // Only the multipart upload sets its own (larger) limit; other storage routes are JSON.
-  app.use("/api/*", (c, next) =>
-    c.req.path === "/api/v1/storage/files/upload" ? next() : limit(c, next),
-  );
+  // Upload endpoints set their own (larger) limits; everything else under /api is JSON.
+  const uploadPaths = ["/api/v1/storage/files/upload", ...(options.uploadPaths ?? [])];
+  app.use("/api/*", (c, next) => (matchesPath(uploadPaths, c.req.path) ? next() : limit(c, next)));
 
   const probe = () => {
     if (shuttingDown) return { status: 503 as const, body: { status: "shutting_down" } };
