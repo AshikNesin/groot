@@ -1,5 +1,31 @@
 # @groot/ui
 
+## 1.0.0
+
+### Major Changes
+
+- [`0eff25d`](https://github.com/AshikNesin/groot/commit/0eff25daff7315a63e28af7e419e13beac5e7ac9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Dead exports trimmed from the kit surface.
+
+  - **`titleClass` is no longer exported** from `@groot/ui/typography` (or the `@groot/ui` barrel). It was the `Text` `title` variant's class list with the export left over; use `<Text variant="title">` — identical classes.
+  - **The deprecated `CommandPalette` wrapper is removed** from `@groot/shell/components/CommandPalette`; render `CommandPaletteTrigger` and `CommandPaletteDialog` directly.
+  - **`CommandPaletteTrigger` drops the `iconOnly` prop** and always renders the icon button — the labeled, input-styled variant had no callers left.
+
+### Minor Changes
+
+- [`a7a0f17`](https://github.com/AshikNesin/groot/commit/a7a0f1739e0de3e8b4770f81033f69cc1ef51863) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `DialogContent` now dismisses on a click outside the dialog (overlay/pointer-down) by default, matching platform modal conventions — previously outside clicks were ignored everywhere except the command palette, which had to opt in explicitly.
+
+  If a dialog holds input that is expensive to re-enter, opt out with `<DialogContent dismissOnOutsideClick={false}>`; the X button, Escape and `DialogClose` keep working either way.
+
+### Patch Changes
+
+- [`1a38cc2`](https://github.com/AshikNesin/groot/commit/1a38cc221122ba029a6820bcab9ea7f3ca9f402b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Button: instant hover colors and a press scale
+
+  The button animated every property (`transition-all`), so hover colors faded
+  in, against the DLS rule of instant color hover. It now transitions only
+  `transform`: pressing scales it to 0.97 over 150ms on a strong ease-out
+  (replacing the 1px nudge); menu triggers (`aria-haspopup`) still don't move,
+  and reduced motion turns the transition off.
+
 ## 0.8.0
 
 ### Minor Changes

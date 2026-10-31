@@ -1,5 +1,100 @@
 # Changelog
 
+## 3.1.0
+
+### Minor Changes
+
+- [`b5b1529`](https://github.com/AshikNesin/groot/commit/b5b1529bea1f45a0eeddcb3f71f59b32b96139e4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - refactor(groot): drop the resolve-time package.json merge and migrate-layout
+
+  `pnpm groot:resolve` no longer re-runs the deterministic `package.json` merge.
+  Sync already applies it, and a `package.json` only reaches the conflict
+  manifest when that merge cannot run (invalid JSON or a non-object managed
+  section), so resolve now hands it to the pi agent like any other file, and the
+  pi CLI is checked once up front. The merge itself moves to
+  `.groot/lib/package-json-merge.ts`.
+
+  `.groot/migrate-layout.ts` (the one-time pre-2.0 layout and Prisma migration)
+  is removed. Projects still on the pre-2.0 layout can run it from the v2.4.1
+  tag; see "Upgrading a pre-2.0 project" in `docs/guides/sync.md`.
+
+- [`3078cde`](https://github.com/AshikNesin/groot/commit/3078cdee69f604c8ef37b2cc98d38dc23ac59c3b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - refactor(groot): run groot:upstream through the sync engine
+
+  `pnpm groot:upstream` now three-way merges each locally changed synced file
+  onto groot HEAD, with the last sync as the base (read from
+  `refs/groot/baseline` like sync does, else groot at `last_sync.commit`),
+  instead of copying the child's file over groot. Groot's changes since the
+  child last synced are kept. Files where both sides changed the same lines are
+  listed as conflicts and left out of the PR; run `pnpm groot:sync` first.
+  Files groot has deleted since are listed and skipped, and `--all` takes every
+  file that merges cleanly. Sync, resolve and upstream now share one merge-base
+  lookup and conflict-manifest schema in `.groot/lib/sync-state.ts`.
+
+### Patch Changes
+
+- [`72d3bde`](https://github.com/AshikNesin/groot/commit/72d3bde964c3f407292720d2f1b7400fb4b1d738) Thanks [@AshikNesin](https://github.com/AshikNesin)! - ci: run the design-token check inside the test workflow
+
+  `pnpm check:tokens` now runs as a step of `.github/workflows/test.yml`, and the
+  separate `check-design-tokens.yml` workflow (whose path filters had to be
+  policed by `pnpm check:coverage`) is gone. `check:coverage` now only guards the
+  declared test ownership map. `uiSourceRoots()` leaves `.groot/lib/patterns.ts`;
+  the token checker owns its UI roots (`packages/*/src`, `apps/*/src/client`).
+
+- [`1f33ccc`](https://github.com/AshikNesin/groot/commit/1f33cccf00d1074e350194cdb03350fc4544b011) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Job housekeeping costs what it deletes, not what the tables hold.
+
+  - **Once per interval across isolates:** the 10-minute housekeeping gate was an
+    in-memory timestamp, so every fresh Workers isolate swept again, up to once
+    per cron fire. The last run time now lives in the `jobs:housekeeping:lastRunAt`
+    kv row, claimed with one compare-and-set upsert; the in-memory check stays as
+    a fast path for the Node poller.
+  - **No more orphan-log scan:** `housekeeping()`, `deleteJob()` and
+    `purgeJobsByState()` delete the logs of the jobs they remove through the new
+    `deleteJobLogs(ids)` (`@groot/jobs/server/logger`, chunked under D1's
+    100-parameter limit) instead of `DELETE … WHERE job_id NOT IN (SELECT id FROM
+jobs)`, which read every `job_logs` row. A job deleted while its handler runs
+    has its late log rows removed when the tick finishes it.
+  - **Indexes:** `kv_expires_at_idx` (`@groot/core`) and
+    `jobs_state_completed_at_idx` (`@groot/jobs`), in migration
+    `0001_housekeeping_indexes.sql`. The Worker applies it on its next first
+    request; Node on boot.
+
+  Logs orphaned before this release are no longer swept. To remove them once:
+  `DELETE FROM job_logs WHERE job_id NOT IN (SELECT id FROM jobs);`
+
+- [`1f59d1b`](https://github.com/AshikNesin/groot/commit/1f59d1b2190274f9a9cc362049e3ea4b29f26977) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Gitleaks' two generic rules now match quoted literal values only, so ordinary code (`password: z.string()`, `const token = makeToken()`) no longer blocks commits; the demo login's credentials carry an inline `gitleaks:allow`. Sync tooling: a malformed conflict manifest or `boilerplate-sync.json` is reported as such instead of being treated as "nothing pending" / "not found"; `package.json` without a sync baseline is merged instead of getting conflict markers. `groot:setup` rejects names that give no usable slug, renames the Worker whatever its current name, and no longer breaks on `|`, `&` or `\` in the app name.
+
+- [`1a38cc2`](https://github.com/AshikNesin/groot/commit/1a38cc221122ba029a6820bcab9ea7f3ca9f402b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - sync: `scripts/seed.ts` is app-owned
+
+  The seed imports the app's own schema (the template seeds todos), so a synced
+  copy crashed `pnpm dev` and `db:seed` in any child without those tables. It is
+  now a skip pattern: children keep and edit their own seed, `groot:sync` no
+  longer overwrites it. Children that already listed it in
+  `additional_exclusions` can drop that entry.
+
+- [`84750cd`](https://github.com/AshikNesin/groot/commit/84750cd5a3b5f8b4553b09573b3e80ebed784ce7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix: staged secret scan, one Sentry release, `.env` in dev scripts
+
+  - The pre-commit hook runs `gitleaks protect --staged`. Without `--staged`
+    gitleaks read the working tree against the index, so already-staged content
+    (what the commit contains) was never scanned.
+  - `vite.config.ts` passes the computed release to `sentryVitePlugin`, so client
+    and server source maps upload under the same release when `SENTRY_RELEASE` is
+    unset.
+  - `pnpm dev`, `pnpm db:seed` and `pnpm db:migrate` load `.env` before resolving
+    `DATABASE_URL`; a `DATABASE_URL` in `.env` was ignored by the seed step and
+    the dev server.
+  - The client `QueryClient` no longer retries mutations, so a flaky network
+    cannot submit a POST twice.
+  - `pnpm groot:setup` treats portless as required (`pnpm dev` runs through it)
+    and installs it by default.
+  - `@groot/jobs`: a schedule without a timezone shows "Server time" on the
+    dashboard instead of "UTC", and the docs comments say what croner does (the
+    process time zone: UTC on Workers, `TZ` on Node). The no-handlers log no
+    longer names the removed `registerJobHandlers()` export.
+
+- [`1a38cc2`](https://github.com/AshikNesin/groot/commit/1a38cc221122ba029a6820bcab9ea7f3ca9f402b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - tooling: `pnpm check:tokens` ignores comment lines
+
+  A comment explaining why a class is avoided (e.g. "replaces the kit's
+  `transition-all`") no longer fails the design-token gate; only code is checked.
+
 ## 3.0.0
 
 ### Major Changes
