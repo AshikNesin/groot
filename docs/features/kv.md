@@ -38,9 +38,12 @@ whole table, app settings and passkey challenges included.
 
 ## Expiry
 
-`expiresAt` is enforced on read and swept by `purgeExpiredKv()`, which the job
-tick's [housekeeping](./jobs.md#the-tick-packagesjobssrcservertickts) runs at
-most every ten minutes (Node poller or Workers cron). On Node with
+`expiresAt` is enforced on read and swept by `purgeExpiredKv()` (through the
+`kv_expires_at_idx` index), which the job tick's
+[housekeeping](./jobs.md#the-tick-packagesjobssrcservertickts) runs at most
+every ten minutes (Node poller or Workers cron). Housekeeping keeps its own
+last-run time in the `jobs:housekeeping:lastRunAt` key, so a root
+`kv.clear()` only makes the next sweep run early. On Node with
 `config.jobs.enabled` off there is no poller, so expired rows stay in the table
 until read; they are never returned either way.
 
@@ -48,11 +51,15 @@ until read; they are never returned either way.
 
 ```ts
 // packages/core/src/database/schema.ts
-export const kv = sqliteTable("kv", {
-  key: text("key").primaryKey(),
-  value: text("value").notNull(), // JSON
-  expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
-});
+export const kv = sqliteTable(
+  "kv",
+  {
+    key: text("key").primaryKey(),
+    value: text("value").notNull(), // JSON
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [index("kv_expires_at_idx").on(table.expiresAt)],
+);
 ```
 
 ## When to use it

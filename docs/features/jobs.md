@@ -128,11 +128,15 @@ One `runTick()` pass:
    A throw → `created` again with `runAt = now + retryDelay × 2^retryCount`
    seconds (capped at 24 h) while `retryCount < retryLimit`, otherwise `failed`
    with the error message. Failures go to `reportError()`.
-5. **Housekeeping**, at most every 10 minutes per process (per isolate on
-   Workers): delete `completed`
-   and `cancelled` jobs whose `completedAt` is older than
-   `config.jobs.keepCompletedDays`, the logs of jobs that no longer exist, and
-   expired kv entries. Failed jobs stay until you purge them.
+5. **Housekeeping**, at most every 10 minutes across every process and
+   isolate: delete `completed` and `cancelled` jobs whose `completedAt` is
+   older than `config.jobs.keepCompletedDays`, their logs, and expired kv
+   entries. Failed jobs stay until you purge them. The last run time is a kv
+   row (`jobs:housekeeping:lastRunAt`) claimed with one compare-and-set upsert,
+   because a fresh Workers isolate has no memory of the last run. Every
+   statement uses an index (`jobs_state_completed_at_idx`, `job_logs_job_id_idx`,
+   `kv_expires_at_idx`), so on D1 the rows read follow what is deleted, not
+   table size.
 
 Only one tick runs at a time per process; a `runTick()` call during a tick
 schedules one more pass after it.
@@ -158,6 +162,11 @@ console log level is, so a `silent` logger in tests still leaves a trail.
 `createJobLogger({ jobId, jobName })` builds one outside a handler;
 `flushJobLogs()` waits for pending writes (the tick does this before marking a
 job done).
+
+Logs are deleted with their job: by `deleteJob()`, by a purge, and by
+housekeeping, all through `deleteJobLogs(ids)`. A job deleted while its
+handler is still running loses the rows written after the delete when the
+tick finishes it.
 
 ## HTTP API (`/api/v1/jobs`, JWT)
 
