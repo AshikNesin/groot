@@ -16,6 +16,18 @@ export interface CreateAppOptions {
   readiness?: () => string | undefined;
   /** Max JSON body size for API routes. Storage uploads set their own limit. */
   bodyLimitBytes?: number;
+  /**
+   * Public endpoints any website may call without credentials (embeddable
+   * widgets, tracking pixels): they answer `Access-Control-Allow-Origin: *`
+   * and skip the app's credentialed CORS allow-list. Exact paths, or a prefix
+   * ending in `*` (`"/api/public/*"`).
+   */
+  openCorsPaths?: string[];
+}
+
+/** True when `path` is one of the `openCorsPaths` (exact, or `prefix*`). */
+function matchesPath(paths: readonly string[], path: string): boolean {
+  return paths.some((p) => (p.endsWith("*") ? path.startsWith(p.slice(0, -1)) : path === p));
 }
 
 let shuttingDown = false;
@@ -34,14 +46,16 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const limit = bodyLimit({ maxSize: options.bodyLimitBytes ?? 1024 * 1024 });
 
+  const openPaths = options.openCorsPaths ?? [];
+  const openCors = cors({ origin: "*" });
+  const appCors = cors({
+    origin: (origin) =>
+      config.cors.origins.length === 0 || config.cors.origins.includes(origin) ? origin : null,
+    credentials: true,
+  });
+
   app.use(requestLoggerMiddleware);
-  app.use(
-    cors({
-      origin: (origin) =>
-        config.cors.origins.length === 0 || config.cors.origins.includes(origin) ? origin : null,
-      credentials: true,
-    }),
-  );
+  app.use((c, next) => (matchesPath(openPaths, c.req.path) ? openCors(c, next) : appCors(c, next)));
   app.use("/api/*", (c, next) =>
     c.req.path.startsWith("/api/v1/storage/") ? next() : limit(c, next),
   );
