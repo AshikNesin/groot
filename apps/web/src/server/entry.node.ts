@@ -4,11 +4,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getRequestListener, serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import * as Sentry from "@sentry/node";
 import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
 import { logger } from "@groot/core/logger";
 import { markShuttingDown } from "@groot/core/app";
+import type { ErrorReporter } from "@groot/core/errors";
 import { localStorage, uploadsRoot } from "@groot/core/storage/node";
 import { notificationService } from "@groot/core/notification/notification.service";
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
@@ -26,22 +26,30 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === "production";
 
+// Sentry is loaded below only when a DSN is configured: importing @sentry/node
+// costs tens of MB of RSS even with nothing to send, and most self-hosted
+// instances run without error reporting. Until it initialises, this slot is a
+// no-op — the same outcome as calling Sentry before init().
+let captureException: ErrorReporter | undefined;
+
 // scripts/build.mjs bakes the release it uploads source maps under into
 // `process.env.SENTRY_RELEASE`; listing it first keeps a runtime value winning.
 const app = startWebApp({
   env: { SENTRY_RELEASE: process.env.SENTRY_RELEASE, ...process.env },
   db: (validated) => openDatabase(validated.DATABASE_URL),
   storage: (validated) => localStorage(uploadsRoot(validated)),
-  reportError: (error, context) => Sentry.captureException(error, { extra: context }),
+  reportError: (error, context) => captureException?.(error, context),
 });
 
 if (config.sentry.dsn) {
+  const Sentry = await import("@sentry/node");
   Sentry.init({
     dsn: config.sentry.dsn,
     release: config.sentry.release,
     environment: env.NODE_ENV,
     sendDefaultPii: true,
   });
+  captureException = (error, extra) => Sentry.captureException(error, { extra });
 }
 const port = config.app.port;
 const clientRoot = path.resolve(process.cwd(), "apps/web");

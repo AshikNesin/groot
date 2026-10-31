@@ -53,7 +53,8 @@ Set these on the host; defaults and the full list are in the
   platform injects it.
 - **Optional**: `RP_NAME`, `CORS_ALLOWED_ORIGINS` (only when another origin
   calls the API), `SENTRY_DSN` and `SENTRY_RELEASE` (see
-  [Sentry source maps](./sentry-source-maps.md)).
+  [Sentry source maps](./sentry-source-maps.md); the SDK costs ~50 MB of
+  RSS — see [Memory](#memory)).
 
 The server refuses to start in production with the development fallbacks or
 with any of the required variables missing, and lists what is wrong.
@@ -69,6 +70,48 @@ curl -X POST https://app.example.com/api/v1/auth/users \
   -H "X-Admin-Auth-Key: $ADMIN_AUTH_KEY" \
   -d '{"email":"you@example.com","password":"a-long-password","name":"You"}'
 ```
+
+## Memory
+
+`@sentry/node` is imported only when `SENTRY_DSN` is set, so an instance
+without error reporting never loads the SDK. Measured on the production
+bundle (`node dist/server/bundle.js`, Node 24, macOS, SQLite on a local
+disk; averages over several runs, RSS of the node process, idle → after
+2,000 light requests at high concurrency):
+
+| Configuration    | RSS idle | RSS after load |
+| ---------------- | -------- | -------------- |
+| No `SENTRY_DSN`  | ~183 MB  | ~248 MB        |
+| `SENTRY_DSN` set | ~234 MB  | ~298 MB        |
+
+Treat these as ballpark: RSS varies with platform (Linux reports less than
+macOS for the same workload), Node version and allocator behaviour (±5% run
+to run here).
+
+### Small instances
+
+Node sizes its default heap from the memory it sees on the host, not from a
+container limit, so cap it explicitly on hosts with a small memory quota
+(`pnpm start` passes `NODE_OPTIONS` through to `node`):
+
+```bash
+NODE_OPTIONS="--max-old-space-size=160 --max-semi-space-size=16"
+```
+
+- `--max-old-space-size` caps the JS heap and forces earlier GC. Leave
+  headroom for memory outside the heap (native addons, buffers, the job
+  poller) — on a 256 MB instance, 160 is a reasonable starting point.
+- `--max-semi-space-size` shrinks the young generation for further savings,
+  trading more frequent minor GCs.
+
+### Why not pointer-compressed Node
+
+[V8 pointer compression](https://v8.dev/blog/pointer-compression) would cut
+heap usage further, but it needs a custom Node build
+([`platformatic/node-caged`](https://hub.docker.com/r/platformatic/node-caged))
+on which `better-sqlite3` segfaults — its native binding assumes stock
+Node's heap layout. Supporting it would mean a different SQLite driver and
+Node 26; revisit if either changes.
 
 ## Notes
 
