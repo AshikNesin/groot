@@ -21,14 +21,10 @@ test-results/
 
 # Development uploads root (UPLOADS_DIR default: ./local/uploads)
 /local/
-# SQLite database files (dev/test data). Keep the dir tracked but ignore contents.
-/data/*.db
-/data/*.db-journal
-/data/*.db-wal
-/data/*.db-shm
-# Production volume layout (`file:/data/prod.db`): uploads and backups sit beside it
-/data/uploads/
-/data/backups/
+# Local data (dev/e2e SQLite files, production volume uploads and backups).
+# Keep the dir tracked but ignore everything inside it.
+/data/*
+!data/.gitkeep
 
 # Scratch output from scripts (e.g. pnpm check:worker bundles in tmp/worker-build)
 /tmp/
