@@ -52,6 +52,13 @@
     "ORIGIN": "https://groot.example.com",
   },
 
+  // Preview deploys (Workers Builds on non-production branches, `wrangler
+  // preview`) need this block. Empty: previews get no bindings, so a branch
+  // build proves it builds and uploads without touching production D1/R2.
+  // For working previews, point it at test resources, never production ones:
+  //   "previews": { "d1_databases": [{ "binding": "DB", "database_id": "<preview id>" }] }
+  "previews": {},
+
   // Optional: accurate rate limiting across isolates (free, open beta). The
   // middleware uses these bindings when present and falls back to per-isolate
   // memory otherwise.
