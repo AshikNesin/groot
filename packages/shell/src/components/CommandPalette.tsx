@@ -49,6 +49,8 @@ export interface CommandGroupEntry {
 }
 
 const ALL_TAB = "all";
+// Stable default so the item memos below hold when no groups are passed.
+const NO_GROUPS: CommandGroupEntry[] = [];
 
 /** Icon button that opens the shared command palette dialog. */
 export function CommandPaletteTrigger() {
@@ -70,7 +72,7 @@ export function CommandPaletteTrigger() {
  * `ShellConfig.nav` destinations, then the app's own `groups`, then the
  * built-in Theme and Account (log out) commands. ⌘K / Ctrl+K toggles it.
  */
-export function CommandPaletteDialog({ groups = [] }: { groups?: CommandGroupEntry[] }) {
+export function CommandPaletteDialog({ groups = NO_GROUPS }: { groups?: CommandGroupEntry[] }) {
   const open = useCommandPaletteStore((state) => state.open);
   const setOpen = useCommandPaletteStore((state) => state.setOpen);
   const navigate = useNavigate();
