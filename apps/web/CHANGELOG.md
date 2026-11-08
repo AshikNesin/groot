@@ -1,5 +1,15 @@
 # @groot/web
 
+## 0.2.29
+
+### Patch Changes
+
+- Updated dependencies [[`4fda966`](https://github.com/AshikNesin/groot/commit/4fda966725221f125ccac8eaa4552dfdea5384e5), [`c8f5658`](https://github.com/AshikNesin/groot/commit/c8f5658823f7a83fa42e640e4279be161d2df18c), [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9), [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9), [`56dfce8`](https://github.com/AshikNesin/groot/commit/56dfce84d94dae5abb15646fa6067c193beef38f), [`b2ecb45`](https://github.com/AshikNesin/groot/commit/b2ecb452ac2ee6429a6d4c9b460a5df45b7b4a27), [`4acfa49`](https://github.com/AshikNesin/groot/commit/4acfa49e504c19534ade389a857f843f3b8ea5c9), [`bd42693`](https://github.com/AshikNesin/groot/commit/bd426933e3274957888307f580b9949aa9ca6ffb), [`6e83765`](https://github.com/AshikNesin/groot/commit/6e83765462d2d7cab627c572fc20092f073859ba)]:
+  - @groot/shell@2.2.0
+  - @groot/jobs@2.0.2
+  - @groot/core@2.1.1
+  - @groot/ui@1.2.0
+
 ## 0.2.28
 
 ### Patch Changes
