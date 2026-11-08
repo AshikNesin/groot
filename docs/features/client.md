@@ -44,15 +44,18 @@ routes.
 `<ShellProvider config={…}>` (`@groot/shell/lib/shell-config`) describes the
 shell once:
 
-| Field   | Drives                                                                                                                                                                      |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`                                                                  |
-| `nav`   | `{ label, icon?, to, primary?, fullPage? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands. `fullPage` pages bring their own chrome |
-| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                                                                              |
+| Field   | Drives                                                                                                                                                                                                                                                                     |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`                                                                                                                                                                 |
+| `nav`   | `{ label, icon?, to, primary?, fullPage?, shortcut? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands. `fullPage` pages bring their own chrome; `shortcut` (e.g. `"mod+,"`) is bound globally and shown in the account menu and ⌘K |
+| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                                                                                                                                                                             |
 
-The shell always adds the theme submenu and **Log out** (one action: end the
-session, toast, go to `/login`) to the account menu, and Theme and Account
-groups to ⌘K. On a `fullPage` destination's path (and below it), `Layout`
+The account menu follows Amp's layout. It opens upward with **Log out** first
+(one action: end the session, toast, go to `/login`), then a **Command
+palette** row (⌘K), then the non-primary destinations in config order, so the
+last one (Settings) sits next to the trigger. Theme lives in Settings ›
+Appearance and the ⌘K Theme group, not in the account menu. ⌘K also gets an
+Account group. On a `fullPage` destination's path (and below it), `Layout`
 renders no sidebar, mobile bar or `<main>` padding, only the ⌘K palette and
 the page. `Layout` takes `commandGroups` for app-specific ⌘K groups
 (listed between Navigation and Theme), `header` to replace the sidebar and

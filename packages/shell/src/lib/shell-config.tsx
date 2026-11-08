@@ -22,6 +22,12 @@ export interface NavDestination {
    * stays). The settings page uses this.
    */
   fullPage?: boolean;
+  /**
+   * Key combo that opens this destination from anywhere, in the command-menu
+   * syntax (`"mod+,"` is ⌘, on a Mac, Ctrl+, elsewhere). Shown in the account
+   * menu and ⌘K. A combo without a modifier does not fire inside text fields.
+   */
+  shortcut?: string;
 }
 
 export interface ShellBrand {

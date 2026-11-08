@@ -33,6 +33,7 @@ const PAGES: Array<NavDestination & { element: ReactNode; path?: string }> = [
     // One sub-route per section (/settings/appearance); full page, no app sidebar.
     path: "/settings/*",
     fullPage: true,
+    shortcut: "mod+,",
     element: <Settings />,
   },
 ];
