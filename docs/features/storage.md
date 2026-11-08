@@ -104,7 +104,9 @@ packages/core/src/storage/
 
 All under `/api/v1/storage`, behind the session guard (`requireSession`) of the protected sub-app
 in `app.ts`, and rate-limited per IP by `storageRateLimiter`. Uploads also pass
-`uploadRateLimiter` (so they count against both) and a 100 MB body limit. The
+`uploadRateLimiter` (so they count against both) and a 100 MB body limit that
+the route declares itself (`routeBodyLimit`), so it holds wherever the router
+is mounted. The
 limits come from `config.rateLimits.storage` and `.upload`; defaults are in
 [Config](../reference/config.md#settings).
 
@@ -162,6 +164,8 @@ sends one request), `useDeleteFiles()`, `useCreateFolder()`,
   Workers with the `STORAGE_RATE_LIMITER` / `UPLOAD_RATE_LIMITER` bindings, the
   binding's own limit applies instead.
 - **413 on upload** — larger than 100 MB (`MAX_UPLOAD_BYTES` in `storage.routes.ts`).
+  A route of your own that takes big bodies declares its limit the same way,
+  with `routeBodyLimit()`; otherwise the app's 1 MB API limit applies.
 - **"Storage is not configured"** — the entry did not pass `storage` to
   `bootstrap()`; on Workers that means the `STORAGE` binding is missing.
 - **Download prints binary** — it streams raw bytes; use `curl -o file`.
