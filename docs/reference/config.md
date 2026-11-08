@@ -47,9 +47,9 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 | `jobs.batchSize`            | `10` — max jobs claimed per tick                    |                                          |
 | `jobs.retryLimit`           | `3`                                                 |                                          |
 | `jobs.retryDelaySeconds`    | `60` — base delay, doubles per attempt (max 24 h)   |                                          |
-| `jobs.activeTimeoutSeconds` | `300` — an `active` job older than this is retried  |                                          |
+| `jobs.activeTimeoutSeconds` | `300` — an `active` job older than this times out   |                                          |
 | `jobs.keepCompletedDays`    | `7` — completed/cancelled jobs + logs deleted after |                                          |
-| `jobs.runInline`            | `true` — `addJob()` and retry run a tick right away |                                          |
+| `jobs.runInline`            | `true` — a job queued due runs a tick right away    |                                          |
 | `logging.level`             | `debug` dev / `info` prod / `silent` test           | `LOG_LEVEL`                              |
 | `passkey.rpName`            | `"Groot"`                                           | `RP_NAME`                                |
 | `passkey.rpId`              | `"localhost"`                                       | `RP_ID`                                  |

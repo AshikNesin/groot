@@ -1,24 +1,27 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
 import { kv, purgeExpiredKv } from "@groot/core/kv";
 import {
   addJob,
-  clearJobHandlers,
   deleteJob,
   getJobById,
   getJobLogs,
   housekeeping,
+  jobRunner,
   jobs,
   purgeJobsByState,
   registerJobHandler,
   runTick,
 } from "@groot/jobs/server";
 
+// Fresh runner state per test: no handlers, no housekeeping schedule left by
+// an earlier test.
+beforeEach(() => jobRunner.reset());
+
 describe("housekeeping", () => {
   it("removes old finished jobs with their logs, keeps recent and pending ones, purges expired kv", async () => {
-    clearJobHandlers();
     registerJobHandler("hk", (job) => {
       job.logger.info("hello from hk");
       return "done";
@@ -26,7 +29,7 @@ describe("housekeeping", () => {
     const old = await addJob("hk", { which: "old" });
     const recent = await addJob("hk", { which: "recent" });
     const pending = await addJob("hk", { which: "pending" }, { delaySeconds: 3600 });
-    await runTick();
+    await runTick({ housekeeping: false });
     expect((await getJobLogs({ jobId: old })).length).toBeGreaterThan(0);
 
     const longAgo = new Date(
@@ -63,8 +66,7 @@ describe("housekeeping schedule", () => {
   }
 
   it("runs at most once per interval, even when another process ran it", async () => {
-    clearJobHandlers();
-    const start = Date.now() + 24 * 60 * MINUTE;
+    const start = Date.now();
     const at = (minutes: number) => vi.setSystemTime(start + minutes * MINUTE);
 
     await plantExpiringKv();
@@ -96,7 +98,6 @@ describe("housekeeping schedule", () => {
 
 describe("job logs follow their job", () => {
   it("deleteJob and purgeJobsByState remove the job's logs", async () => {
-    clearJobHandlers();
     registerJobHandler("logs-follow", (job) => {
       job.logger.info("hello");
     });
@@ -115,7 +116,6 @@ describe("job logs follow their job", () => {
   });
 
   it("drops the logs a handler writes after its job was deleted mid-run", async () => {
-    clearJobHandlers();
     let started!: () => void;
     let release!: () => void;
     const running = new Promise<void>((resolve) => (started = resolve));
