@@ -1,5 +1,5 @@
 ---
-"@groot/jobs": minor
+"@groot/jobs": major
 ---
 
 feat(jobs): the jobs list filter behind one interface, with server-side search
