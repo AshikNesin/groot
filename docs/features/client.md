@@ -44,11 +44,11 @@ routes.
 `<ShellProvider config={…}>` (`@groot/shell/lib/shell-config`) describes the
 shell once:
 
-| Field   | Drives                                                                                                                                                                                                                                                                     |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`                                                                                                                                                                 |
-| `nav`   | `{ label, icon?, to, primary?, fullPage?, shortcut? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands. `fullPage` pages bring their own chrome; `shortcut` (e.g. `"mod+,"`) is bound globally and shown in the account menu and ⌘K |
-| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                                                                                                                                                                             |
+| Field   | Drives                                                                                                                                                                                                                                                                                                          |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`                                                                                                                                                                                                      |
+| `nav`   | `{ label, icon?, to, primary?, fullPage?, shortcut? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands. `fullPage` pages bring their own chrome; `shortcut` (e.g. `"mod+,"`) is a global hotkey (not while a dialog such as ⌘K is open) shown in the account menu and ⌘K |
+| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                                                                                                                                                                                                                  |
 
 The account menu follows Amp's layout. It opens upward with **Log out** first
 (one action: end the session, toast, go to `/login`), then a **Command
@@ -65,7 +65,8 @@ The ⌘K palette is the Fluid Functionalism command menu
 (`@groot/ui/command-menu`): type to filter, ↑/↓ to move, ←/→ to switch the
 group tabs, Enter to run. A `CommandItemEntry` takes `label`, `icon` and
 `onSelect`, plus optional `description` (muted text, also searched),
-`shortcut` (display-only caps, e.g. `"mod+shift+n"`), `keywords`, `action`
+`shortcut` (display-only caps, e.g. `"mod+shift+n"`; bind it with
+`useHotkey` from `@groot/ui/hotkeys`), `keywords`, `action`
 (what the footer calls Enter, e.g. "Go to Settings"), `suggested` (listed
 under Suggestions while the query is empty) and `variant: "destructive"`.
 

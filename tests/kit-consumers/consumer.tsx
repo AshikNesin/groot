@@ -38,6 +38,7 @@ import { DataField, DataFields } from "@groot/ui/display";
 import { DropdownMenu, DropdownMenuTrigger } from "@groot/ui/dropdown-menu";
 import { EmptyState, ErrorState } from "@groot/ui/empty-state";
 import { Form, Field } from "@groot/ui/form";
+import { formatShortcut, isEditable, useHotkey, type HotkeyOptions } from "@groot/ui/hotkeys";
 import { Input } from "@groot/ui/input";
 import { InputGroup } from "@groot/ui/input-group";
 import { Label } from "@groot/ui/label";
@@ -171,6 +172,7 @@ const checks = {
   restoredKit: [Alert, Pagination, Select, Tooltip, addBreadcrumb, logPerformance, copyFile],
   uiBarrel: [ButtonFromBarrel, ToasterFromBarrel, Form, Field],
   uiMotion: [FluidHighlight, spring.slow, useModalPresence],
+  uiHotkeys: [formatShortcut, isEditable, useHotkey],
   uiKit: [
     Badge,
     UiBreadcrumb,
@@ -451,6 +453,8 @@ export function KitConsumers() {
   const confirm = useConfirm();
   const storageFiles = useStorageFiles("tmp/");
   const appSettings = useAppSettings();
+  const hotkeyOptions: HotkeyOptions = { scope: "global", inFields: false };
+  useHotkey("mod+shift+k", () => undefined, hotkeyOptions);
   void confirm;
   void storageFiles;
   void appSettings;
