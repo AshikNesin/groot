@@ -5,6 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import { Storage } from "@groot/shell/pages/storage/Storage";
@@ -74,9 +75,12 @@ function renderStorage(search = "") {
   const tree = (searchParams: string) => (
     <ShellQueryProvider client={client}>
       <GrootUIProvider>
-        <NuqsTestingAdapter searchParams={searchParams} hasMemory>
-          <Storage />
-        </NuqsTestingAdapter>
+        {/* Shell pages render inside the app's router; a PageLayout may navigate. */}
+        <MemoryRouter>
+          <NuqsTestingAdapter searchParams={searchParams} hasMemory>
+            <Storage />
+          </NuqsTestingAdapter>
+        </MemoryRouter>
       </GrootUIProvider>
     </ShellQueryProvider>
   );
