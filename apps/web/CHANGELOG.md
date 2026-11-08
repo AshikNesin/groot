@@ -1,5 +1,15 @@
 # @groot/web
 
+## 0.2.30
+
+### Patch Changes
+
+- Updated dependencies [[`b3039be`](https://github.com/AshikNesin/groot/commit/b3039befd01979bcdc9f655fcf41e55a47a8e879), [`d9fcc26`](https://github.com/AshikNesin/groot/commit/d9fcc26278342e6ae725c6cda497400782548715), [`2479a3d`](https://github.com/AshikNesin/groot/commit/2479a3d61d3555c78aa75347d610cec77a106ecf), [`c6fffd9`](https://github.com/AshikNesin/groot/commit/c6fffd9d63951f916dec196228137b43af47b56a), [`f44c850`](https://github.com/AshikNesin/groot/commit/f44c850f3f632ca54c01f6e265c643020ccfe4f8), [`3541799`](https://github.com/AshikNesin/groot/commit/35417995eefbaddbd0f8bc3b0591b8c3c20f8818), [`82718e6`](https://github.com/AshikNesin/groot/commit/82718e6c579bae0269f16d42f4e2a74c4ecdde3b), [`1abd148`](https://github.com/AshikNesin/groot/commit/1abd148fc59353dbc4b3f629af9449ec1eb25896), [`f4022b4`](https://github.com/AshikNesin/groot/commit/f4022b454292fa768d71aea5efd1a496501dfc57), [`494007f`](https://github.com/AshikNesin/groot/commit/494007f804a7ad3c83c2413b2222b1bc9d0b59ac), [`090e53c`](https://github.com/AshikNesin/groot/commit/090e53cd85acbd6cd9f755c96ead35b4d559596f), [`d58c2a8`](https://github.com/AshikNesin/groot/commit/d58c2a833a71bf8047b257f9bc9e9336a3cebd80)]:
+  - @groot/shell@3.0.0
+  - @groot/core@2.2.0
+  - @groot/ui@1.3.0
+  - @groot/jobs@3.0.0
+
 ## 0.2.29
 
 ### Patch Changes
