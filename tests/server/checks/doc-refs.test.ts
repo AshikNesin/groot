@@ -20,6 +20,8 @@ const TREE: Record<string, string> = {
     "The build writes `dist/server.js`.",
     "Run `pnpm dev`, then `pnpm nope`.",
     "Pages import `src/pages/Home` and `./pages/Home`.",
+    // An absolute path is outside the repo; it must not void the ignore check above.
+    "Scratch notes go in `/tmp/notes.md`.",
   ].join("\n"),
   "docs/nested/page.md": [
     "Back to [the guide](/docs/guide.md).",
