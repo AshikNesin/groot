@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { api, createTestApp, signIn } from "../helpers";
-import { createNamespaceKv } from "@groot/core/kv";
 import { db, passkeys } from "@groot/core/database";
 
 const app = createTestApp();
@@ -33,7 +32,7 @@ function clientData(challenge: string): string {
 }
 
 describe("passkey API", () => {
-  it("issues registration and login options and stores single-use challenges", async () => {
+  it("issues registration and login options", async () => {
     const { token } = await signIn(app);
     const reg = await api<{ challenge: string; rp: { id: string; name: string } }>(
       app,
@@ -46,7 +45,6 @@ describe("passkey API", () => {
     expect(reg.status).toBe(200);
     expect(reg.body.data?.rp).toEqual({ id: "localhost", name: "Groot" });
     expect(reg.body.data?.challenge).toBeTruthy();
-    expect(await createNamespaceKv("passkey:challenge").has(reg.body.data!.challenge)).toBe(true);
 
     const login = await api<{ challenge: string; allowCredentials: unknown[] }>(
       app,

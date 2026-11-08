@@ -55,11 +55,12 @@ async function storeChallenge(challenge: string): Promise<void> {
   await challengeKv.set(challenge, true, CHALLENGE_TTL_MS);
 }
 
-/** Challenges are single use: consume on first sight. */
+/**
+ * Challenges are single use: `take` deletes a live one and returns it in one
+ * statement, so of two concurrent verifications of one challenge only one passes.
+ */
 async function consumeChallenge(challenge: string): Promise<boolean> {
-  const exists = await challengeKv.has(challenge);
-  if (exists) await challengeKv.delete(challenge);
-  return exists;
+  return (await challengeKv.take(challenge)) !== undefined;
 }
 
 function errorMessage(error: unknown): string {

@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import { Cron } from "croner";
-import { db, kv } from "@groot/core/database";
+import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
 import { logger, logPerformance } from "@groot/core/logger";
 import { reportError } from "@groot/core/errors";
-import { purgeExpiredKv } from "@groot/core/kv";
+import { kv, purgeExpiredKv } from "@groot/core/kv";
 import { jobs, jobSchedules, type Job, type NewJob } from "./schema";
 import { createJobLogger, deleteJobLogs, flushJobLogs } from "./logger";
 import { getJobHandler, getRegisteredHandlers } from "./worker";
@@ -90,18 +90,7 @@ async function claimHousekeeping(now: Date): Promise<boolean> {
   const nowMs = now.getTime();
   if (nowMs < nextHousekeepingCheck) return false;
 
-  const value = JSON.stringify(nowMs);
-  const claimed = await db
-    .insert(kv)
-    .values({ key: HOUSEKEEPING_KEY, value })
-    .onConflictDoUpdate({
-      target: kv.key,
-      set: { value },
-      setWhere: sql`CAST(${kv.value} AS INTEGER) <= ${nowMs - HOUSEKEEPING_INTERVAL_MS}`,
-    })
-    .returning({ key: kv.key });
-
-  const owned = claimed.length > 0;
+  const owned = await kv.claim(HOUSEKEEPING_KEY, HOUSEKEEPING_INTERVAL_MS);
   nextHousekeepingCheck = nowMs + (owned ? HOUSEKEEPING_INTERVAL_MS : HOUSEKEEPING_RECHECK_MS);
   return owned;
 }

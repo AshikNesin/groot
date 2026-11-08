@@ -25,9 +25,10 @@ challenge → `POST /login/verify` verifies the signature and counter, updates
 password login.
 
 Challenges live in the `kv` table (`passkey:challenge:` namespace) with a
-five-minute TTL and are consumed on first use, so they survive restarts and
-work across Workers isolates. A user can register any number of passkeys; the
-last one cannot be deleted.
+five-minute TTL and are consumed on first use with `kv.take` (one
+`DELETE … RETURNING`, so two concurrent verifications of one challenge cannot
+both pass). They survive restarts and work across Workers isolates. A user can
+register any number of passkeys; the last one cannot be deleted.
 
 ## Configuration
 
