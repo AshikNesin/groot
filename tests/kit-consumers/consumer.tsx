@@ -110,6 +110,7 @@ import { JobDataEditor } from "@groot/jobs/client/components/JobDataEditor";
 import { ScheduledJobsPanel } from "@groot/jobs/client/components/ScheduledJobsPanel";
 import { JobsTableSkeleton } from "@groot/jobs/client/components/skeletons";
 import { useJobs } from "@groot/jobs/client/useJobs";
+import { useJobsFilter, type JobsFilter } from "@groot/jobs/client/useJobsFilter";
 import { jobsKeys, useAvailableJobs } from "@groot/jobs/client/queries";
 import { useJobActions } from "@groot/jobs/client/useJobActions";
 import { useJobDetail } from "@groot/jobs/client/useJobDetail";
@@ -256,6 +257,7 @@ const checks = {
     ScheduledJobsPanel,
     JobsTableSkeleton,
     useJobs,
+    useJobsFilter,
     useJobActions,
     useJobDetail,
     useAvailableJobs,
@@ -388,6 +390,7 @@ export type ButtonSize = ButtonProps["size"];
 export type ConfirmOptionsShape = ConfirmOptions;
 export type JobQueryShape = JobQueryResponse;
 export type DashboardJob = Job;
+export type JobsListFilter = JobsFilter;
 export type StoredFile = StorageFile;
 export type KitSetting = AppSetting;
 export type AppConfig = CoreConfig;

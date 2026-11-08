@@ -170,27 +170,29 @@ tick finishes it.
 
 ## HTTP API (`/api/v1/jobs`, JWT)
 
-| Method | Path                                    | Body / query                                       | Returns                                                         |
-| ------ | --------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
-| POST   | `/`                                     | `{ jobName, data?, options? }`                     | `201` `{ jobId, jobName, data }`                                |
-| POST   | `/schedule`                             | `{ jobName, cron, data?, options?: { timezone } }` | `201` the schedule (creates or replaces; this is also the edit) |
-| GET    | `/schedule`                             |                                                    | schedules, by name                                              |
-| DELETE | `/schedule/:jobName`                    |                                                    | `200` `{ success: true }`, `404` if none                        |
-| GET    | `/stats`                                |                                                    | a count for every state                                         |
-| GET    | `/available`                            |                                                    | `{ jobs: string[] }` (names seen + registered)                  |
-| DELETE | `/state/:state`                         |                                                    | `{ count }` purged, with their logs                             |
-| GET    | `/`                                     | `?state&name&startDate&endDate&limit&offset`       | `{ jobs, total }`, newest first; `limit` 1–500, default 50      |
-| GET    | `/:jobId`                               |                                                    | the job                                                         |
-| GET    | `/:jobId/logs`                          | `?afterId`                                         | log rows with an id above `afterId`                             |
-| DELETE | `/:jobId`                               |                                                    | `200` `{ success: true }`                                       |
-| POST   | `/:jobId/retry` · `/cancel` · `/resume` |                                                    | `200` `{ success: true }`                                       |
-| POST   | `/:jobId/rerun`                         |                                                    | `{ newJobId }`                                                  |
-| POST   | `/bulk-rerun`                           | `{ jobIds: string[] }`                             | `[{ jobId, success, newJobId?, error? }]`                       |
+| Method | Path                                    | Body / query                                        | Returns                                                         |
+| ------ | --------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| POST   | `/`                                     | `{ jobName, data?, options? }`                      | `201` `{ jobId, jobName, data }`                                |
+| POST   | `/schedule`                             | `{ jobName, cron, data?, options?: { timezone } }`  | `201` the schedule (creates or replaces; this is also the edit) |
+| GET    | `/schedule`                             |                                                     | schedules, by name                                              |
+| DELETE | `/schedule/:jobName`                    |                                                     | `200` `{ success: true }`, `404` if none                        |
+| GET    | `/stats`                                |                                                     | a count for every state                                         |
+| GET    | `/available`                            |                                                     | `{ jobs: string[] }` (names seen + registered)                  |
+| DELETE | `/state/:state`                         |                                                     | `{ count }` purged, with their logs                             |
+| GET    | `/`                                     | `?state&name&search&startDate&endDate&limit&offset` | `{ jobs, total }`, newest first; `limit` 1–500, default 50      |
+| GET    | `/:jobId`                               |                                                     | the job                                                         |
+| GET    | `/:jobId/logs`                          | `?afterId`                                          | log rows with an id above `afterId`                             |
+| DELETE | `/:jobId`                               |                                                     | `200` `{ success: true }`                                       |
+| POST   | `/:jobId/retry` · `/cancel` · `/resume` |                                                     | `200` `{ success: true }`                                       |
+| POST   | `/:jobId/rerun`                         |                                                     | `{ newJobId }`                                                  |
+| POST   | `/bulk-rerun`                           | `{ jobIds: string[] }`                              | `[{ jobId, success, newJobId?, error? }]`                       |
 
-`:jobId` is the job's uuid. `options` on `POST /` takes the `addJob()` options
-except `runAt`. An unknown state is a `400`, an unknown job a `404`
-(`JOB_NOT_FOUND`), and an action the job's state does not allow a `400`. curl
-examples are in [API requests](../reference/api-requests.md#jobs-jwt).
+`search` on `GET /` matches a substring of the job's name or id,
+case-insensitively, and `total` counts every match. `:jobId` is the job's
+uuid. `options` on `POST /` takes the `addJob()` options except `runAt`. An
+unknown state is a `400`, an unknown job a `404` (`JOB_NOT_FOUND`), and an
+action the job's state does not allow a `400`. curl examples are in
+[API requests](../reference/api-requests.md#jobs-jwt).
 
 The response types (`Job`, `JobSchedule`, `JobLog`, `JobStats`,
 `BulkRerunResult`) are published once in `@groot/jobs/server/wire-types`, with
@@ -208,9 +210,20 @@ them are separate subpaths (`@groot/jobs/client/useJobActions`,
   `allowedJobActions(job.state)` and run them through `useJobActions()`, which
   owns the toasts, the confirmations (delete, bulk re-run, purge) and the query
   invalidation.
-- `useJobs()` holds only the list: the URL filters and the page of jobs.
-  `JobsTable` owns the row selection (a `Set` of job ids); `Jobs` remounts it
-  per filter set, which clears the selection. Each row is a `row` named
+- `useJobsFilter()` (`@groot/jobs/client/useJobsFilter`) owns the list's URL
+  params (`?state&queue&search&datePreset&page`). Change them through its
+  intent setters (`setState`, `setQueue`, `setSearch`, `setPreset`, `clear`),
+  each of which goes back to the first page, or `goToPage`. `listParams()`
+  maps the filter to the list endpoint's params; the date preset is stored by
+  name and resolved to dates when the query runs, so a shared
+  `?datePreset=today` link means the day it is opened. `JobsStats` and
+  `JobsFilters` take the `filter`; `JobsTable` takes `state`, `page` and
+  `onPage`.
+- `useJobs()` holds only the list: the filter and the page of jobs it
+  selects. Search, the date range and pagination run on the server, so the
+  total counts every match. `JobsTable` owns the row selection (a `Set` of job
+  ids); `Jobs` remounts it on the filter's `filterKey`, which changes with the
+  filter and the page and so clears the selection. Each row is a `row` named
   `Job <name> (<short id>)` with "Select job …", "Actions for job …" and
   "View details for job …" controls; the client and e2e tests find rows by
   these names.

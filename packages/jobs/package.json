@@ -40,6 +40,7 @@
     "./client/useJobActions": "./src/client/useJobActions.tsx",
     "./client/useJobDetail": "./src/client/useJobDetail.ts",
     "./client/useJobs": "./src/client/useJobs.ts",
+    "./client/useJobsFilter": "./src/client/useJobsFilter.ts",
     "./client/utils": "./src/client/utils.ts"
   },
   "dependencies": {
