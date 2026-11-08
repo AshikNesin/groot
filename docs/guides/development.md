@@ -5,22 +5,22 @@ feature end to end.
 
 ## Commands
 
-| Command                                                                       | What it does                                                                                                                |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                                                    | Migrate + seed SQLite, then Hono + Vite (HMR) on one port, under portless                                                   |
-| `pnpm dev:worker`                                                             | Build the client, run the Worker in workerd with a local D1 and R2                                                          |
-| `pnpm check` · `pnpm lint` · `pnpm format`                                    | Vite+ (Oxlint + Oxfmt)                                                                                                      |
-| `pnpm typecheck` · `typecheck:client` · `typecheck:kit`                       | Server + client programs · client only · the kit consumer fixture                                                           |
-| `pnpm test` · `pnpm test:watch`                                               | Server tests (Vitest, in-memory SQLite per file)                                                                            |
-| `pnpm test:client` · `pnpm test:all` · `pnpm test:e2e`                        | Client tests (jsdom) · both suites · Playwright                                                                             |
-| `pnpm build`                                                                  | `dist/client` (Vite) + `dist/server/bundle.js` (esbuild) + `dist/server/drizzle`                                            |
-| `pnpm start`                                                                  | Run the production bundle                                                                                                   |
-| `pnpm check:worker`                                                           | Dry-run the Workers bundle into `tmp/worker-build`                                                                          |
-| `pnpm db:generate [--name x]`                                                 | drizzle-kit: schema diff → `apps/web/drizzle/NNNN_x.sql`, then refreshes `apps/web/drizzle/index.ts` for the Worker         |
-| `pnpm db:migrate` · `pnpm db:migrate:worker`                                  | Apply migrations to the local SQLite file · to remote D1 ahead of a deploy (optional; the Worker migrates on first request) |
-| `pnpm db:seed`                                                                | Demo user + three todos (idempotent; also applies migrations)                                                               |
-| `pnpm db:studio`                                                              | Drizzle Studio on the local database                                                                                        |
-| `pnpm check:tokens` · `check:closure` · `check:coverage` · `check:changesets` | Design tokens · bundle imports are declared deps · test-area ownership coverage · changeset gate                            |
+| Command                                                                                             | What it does                                                                                                                |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                                                                          | Migrate + seed SQLite, then Hono + Vite (HMR) on one port, under portless                                                   |
+| `pnpm dev:worker`                                                                                   | Build the client, run the Worker in workerd with a local D1 and R2                                                          |
+| `pnpm check` · `pnpm lint` · `pnpm format`                                                          | Vite+ (Oxlint + Oxfmt)                                                                                                      |
+| `pnpm typecheck` · `typecheck:client` · `typecheck:kit`                                             | Server + client programs · client only · the kit consumer fixture                                                           |
+| `pnpm test` · `pnpm test:watch`                                                                     | Server tests (Vitest, in-memory SQLite per file)                                                                            |
+| `pnpm test:client` · `pnpm test:all` · `pnpm test:e2e`                                              | Client tests (jsdom) · both suites · Playwright                                                                             |
+| `pnpm build`                                                                                        | `dist/client` (Vite) + `dist/server/bundle.js` (esbuild) + `dist/server/drizzle`                                            |
+| `pnpm start`                                                                                        | Run the production bundle                                                                                                   |
+| `pnpm check:worker`                                                                                 | Dry-run the Workers bundle into `tmp/worker-build`                                                                          |
+| `pnpm db:generate [--name x]`                                                                       | drizzle-kit: schema diff → `apps/web/drizzle/NNNN_x.sql`, then refreshes `apps/web/drizzle/index.ts` for the Worker         |
+| `pnpm db:migrate` · `pnpm db:migrate:worker`                                                        | Apply migrations to the local SQLite file · to remote D1 ahead of a deploy (optional; the Worker migrates on first request) |
+| `pnpm db:seed`                                                                                      | Demo user + three todos (idempotent; also applies migrations)                                                               |
+| `pnpm db:studio`                                                                                    | Drizzle Studio on the local database                                                                                        |
+| `pnpm check:tokens` · `check:closure` · `check:coverage` · `check:changesets` · `check:pnpm-policy` | Design tokens · bundle imports are declared deps · test-area ownership coverage · changeset gate · install-hardening policy |
 
 ## Conventions
 
