@@ -84,8 +84,9 @@ test.describe("Storage page (authenticated)", () => {
     });
     await expect(row).toBeVisible();
 
-    // Single-file delete is immediate (no confirm dialog)
-    await row.getByRole("button").last().click();
+    // Single-file delete confirms in a dialog, like folder and bulk deletes
+    await row.getByRole("button", { name: `Delete ${fileName}` }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(row).not.toBeVisible();
   });
 });
