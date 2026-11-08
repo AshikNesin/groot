@@ -116,7 +116,7 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
-    "@types/better-sqlite3": "^7.6.13",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/micromatch": "4.0.10",
     "@types/ms": "^2.1.0",
     "@types/node": "^26.6.5",
