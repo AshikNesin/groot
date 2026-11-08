@@ -3,18 +3,18 @@ import { db } from "@groot/core/database";
 import { registerJobHandler, type JobContext } from "@groot/jobs/server";
 import { todos } from "../../db/schema";
 
-export const TODO_JOB_NAMES = {
+const TODO_JOB_NAMES = {
   CLEANUP: "todo-cleanup",
   SUMMARY: "todo-summary",
 } as const;
 
-export type TodoCleanupJobData = { daysToKeep?: number };
-export type TodoSummaryJobData = { includeCompleted?: boolean };
+type TodoCleanupJobData = { daysToKeep?: number };
+type TodoSummaryJobData = { includeCompleted?: boolean };
 
 const DEFAULT_DAYS_TO_KEEP = 30;
 
 /** Delete completed todos older than `daysToKeep` (default 30). */
-export async function todoCleanupHandler(job: JobContext<TodoCleanupJobData>) {
+async function todoCleanupHandler(job: JobContext<TodoCleanupJobData>) {
   const daysToKeep = job.data?.daysToKeep ?? DEFAULT_DAYS_TO_KEEP;
   const cutoff = new Date(Date.now() - daysToKeep * 24 * 60 * 60 * 1000);
 
@@ -28,7 +28,7 @@ export async function todoCleanupHandler(job: JobContext<TodoCleanupJobData>) {
 }
 
 /** Count todos by status; the result is stored as the job output. */
-export async function todoSummaryHandler(job: JobContext<TodoSummaryJobData>) {
+async function todoSummaryHandler(job: JobContext<TodoSummaryJobData>) {
   const [[{ total }], [{ completed }]] = await Promise.all([
     db.select({ total: count() }).from(todos),
     db.select({ completed: count() }).from(todos).where(eq(todos.completed, true)),

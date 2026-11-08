@@ -40,7 +40,7 @@ export function Setup() {
 
   if (needsSetup === undefined) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted/40">
+      <div className="flex min-h-dvh items-center justify-center bg-muted/40">
         <LoadingSpinner size="md" />
       </div>
     );
@@ -65,7 +65,7 @@ export function Setup() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-6 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2">
           <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">

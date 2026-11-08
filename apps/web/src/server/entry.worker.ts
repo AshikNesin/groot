@@ -80,6 +80,7 @@ export default Sentry.withSentry((bindings: WorkerBindings) => {
     dsn: config.sentry.dsn || undefined,
     release: config.sentry.release,
     environment: env.NODE_ENV,
-    sendDefaultPii: true,
+    // Sentry 11 dropped sendDefaultPii: its dataCollection defaults already
+    // attach user info, cookies and headers.
   };
 }, handler);

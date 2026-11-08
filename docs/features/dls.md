@@ -118,6 +118,24 @@ above `--card` in dark mode so they show on cards), with no ring. Outline
 buttons are transparent in light mode, so they take the surface they sit on;
 in dark mode they add a faint `bg-input/30`.
 
+## Motion
+
+Motion follows [Fluid Functionalism](https://www.fluidfunctionalism.com)'s
+rule that motion carries information, and it lives in the primitives
+(`@groot/ui/motion` holds the shared pieces):
+
+- **Springs.** `spring.moderate` (160ms, no bounce) for short travel such as
+  indicators and highlights; `spring.slow` (240ms, a slight bounce) for panels.
+  Exits are faster than entrances.
+- **Modal surfaces** (`Dialog`, `AlertDialog`, `Tooltip`) spring in and stay
+  mounted through their exit (`useModalPresence`), so closing animates. The page
+  behind a closing dialog stays inert for that exit (about 160ms).
+- **Fluid hover.** Menus, selects and the command menu draw one highlight that
+  glides to the active row (`FluidHighlight`) instead of colouring each row;
+  `TabsList` slides its selected pill or underline the same way.
+- **Reduced motion** turns every transition instant. Client tests set
+  `MotionGlobalConfig.skipAnimations` (tests/client/setup.ts).
+
 ## Which primitive to use
 
 The primitives below are the _only_ way to render these things. Hand-rolling a
@@ -137,6 +155,7 @@ on the common cases.
 | Destructive confirmation   | `const confirm = useConfirm()` (`@groot/ui/primitives`), then `await confirm({ title, destructive: true })`                                                              | a bespoke `Dialog`: it closes on an outside click, while a confirm closes only by its buttons or Escape                                              |
 | A dialog holding a draft   | `<DialogContent dismissOnOutsideClick={false}>`                                                                                                                          | letting a stray outside click discard input that is expensive to re-enter                                                                            |
 | Scrolling dialog content   | `DialogBody` between `DialogHeader` and `DialogFooter` (header and footer stay pinned)                                                                                   | a hand-rolled `overflow-y-auto` wrapper                                                                                                              |
+| A breadcrumb trail         | `<Breadcrumbs page={name}><Link to="/parent">Parent</Link></Breadcrumbs>` (`@groot/ui/breadcrumb`): children are the ancestor links, `page` the current page             | composing `BreadcrumbList` / `BreadcrumbItem` / `BreadcrumbSeparator` by hand (a separator nested inside an item is invalid list markup)             |
 | Icon sizing                | `size-4` / `size-3.5`                                                                                                                                                    | `h-4 w-4`                                                                                                                                            |
 | Icon spacing in a button   | nothing — `Button` already sets `gap`                                                                                                                                    | `mr-2` on the icon                                                                                                                                   |
 | Any text treatment         | `Text` / `metaLabelClass` / `monoClass` from `@groot/ui`                                                                                                                 | ad-hoc `text-*` sizes, `tracking-*`, `font-bold`, inline `font-mono` at full size                                                                    |

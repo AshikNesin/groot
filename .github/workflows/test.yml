@@ -35,37 +35,35 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck (server)
-        run: pnpm exec tsc --noEmit
-      - name: Typecheck (client)
-        run: pnpm typecheck:client
-      - name: Typecheck coverage
-        run: pnpm exec tsx scripts/check-typecheck-coverage.ts
-      - name: Typecheck kit consumers
-        run: pnpm typecheck:kit
-      - name: Kit export guard
-        run: pnpm exec tsx scripts/check-kit-exports.ts
-      - name: Changeset gate
-        run: pnpm check:changesets --base origin/${{ github.base_ref || 'main' }}
-      - name: Checks coverage
-        run: pnpm check:coverage
-      - name: Lint & format check
-        run: pnpm check
       - name: Install ripgrep
         # The instabox CI image, unlike ubuntu-latest, ships without ripgrep,
         # which scripts/check-design-tokens.ts shells out to.
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
-
-      - name: Design tokens
-        run: pnpm check:tokens
-      - name: Migrations are up to date with the schema
+      - name: Secret scan (gitleaks)
+        # The pre-commit hook skips gitleaks where it isn't installed.
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          # gh, the download fallback, needs a token even for a public release.
+          GH_TOKEN: ${{ github.token }}
         run: |
-          pnpm db:generate --name ci-check
-          if git status --porcelain apps/web/drizzle | grep -q .; then
-            echo "::error::Schema changed without a migration. Run 'pnpm db:generate' and commit apps/web/drizzle."
-            git status --porcelain apps/web/drizzle
-            exit 1
+          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${asset}"
+          # github.com release-asset downloads 504 at the CDN edge at times
+          # (seen repeatedly 2026-11-08); gh (api.github.com) reaches the same
+          # asset over different routing. Either way the sha256 pin still gates
+          # what runs, so the fallback cannot serve tampered bits.
+          if ! curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 -o "$RUNNER_TEMP/gitleaks.tgz" "$url"; then
+            echo "curl failed for $url, falling back to gh release download"
+            gh release download "v$GITLEAKS_VERSION" -R gitleaks/gitleaks -p "$asset" -O "$RUNNER_TEMP/gitleaks.tgz"
           fi
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          bash scripts/secret-scan.sh "$RUNNER_TEMP/gitleaks" "$BASE"
+
+      - name: Static gates (scripts/gates.mjs)
+        run: pnpm verify:static
 
       - name: Server tests
         run: pnpm test
