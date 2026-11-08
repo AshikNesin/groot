@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1
+
+### Patch Changes
+
+- [`7ca439d`](https://github.com/AshikNesin/groot/commit/7ca439d3a64c39d53315ac1ba00dea28fd78e54a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Add a supply-chain policy guard (`pnpm check:pnpm-policy`) that fails the build when `pnpm-workspace.yaml` is weakened: `trustPolicy: no-downgrade` or the `minimumReleaseAge` gate changed or missing, or a `trustPolicyExclude` entry that is not an exact `name@version` pin (bare name, `@*`, or a range). Runs in CI next to the design-tokens check; the pure verdict is covered by `tests/server/checks/pnpm-policy.test.ts`.
+
 ## 3.2.0
 
 ### Minor Changes
