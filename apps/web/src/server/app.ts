@@ -12,8 +12,13 @@ import todoRoutes from "./api/todo/todo.routes";
 import { registerTodoJobs } from "./api/todo/todo.jobs";
 import { appConfig } from "./config";
 
-/** What a runtime supplies: its env source and adapters. Everything else is the app's. */
-export type WebRuntime = Omit<BootstrapOptions, "config">;
+/**
+ * What a runtime supplies: its env source and adapters, and how the HTTP app
+ * tells clients apart (`clientAddress`, `rateLimitStore`). Everything else is
+ * the app's.
+ */
+export type WebRuntime = Omit<BootstrapOptions, "config"> &
+  Pick<CreateAppOptions, "clientAddress" | "rateLimitStore">;
 
 /**
  * The one boot sequence for the Node and Workers entries, the scripts and the
@@ -21,9 +26,10 @@ export type WebRuntime = Omit<BootstrapOptions, "config">;
  * build the HTTP app.
  */
 export function startWebApp(runtime: WebRuntime) {
-  bootstrap({ ...runtime, config: appConfig });
+  const { clientAddress, rateLimitStore, ...adapters } = runtime;
+  bootstrap({ ...adapters, config: appConfig });
   registerJobHandlers();
-  return createWebApp();
+  return createWebApp({ clientAddress, rateLimitStore });
 }
 
 /** Register every feature's job handlers. Runs before `startWorkers()` / the first tick. */

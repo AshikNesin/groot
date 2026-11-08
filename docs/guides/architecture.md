@@ -66,7 +66,7 @@ Handlers use these helpers:
 | `await parseForm(c, schema)`                      | Multipart / urlencoded body through Zod (repeated fields are arrays)   |
 | `parseId(value)`, `parseStringParam(value)`       | Positive integer id / required string param, else 400                  |
 | `requireUser(c)`                                  | The JWT user (`{ userId, email }`), else 401                           |
-| `clientIp(c)`                                     | `cf-connecting-ip`, `x-forwarded-for`, `x-real-ip`, or `unknown`       |
+| `clientIp(c)`                                     | The client's address from the runtime's resolver, or `unknown`         |
 | `ok(c, data, status = 200)`                       | `{ success: true, data }`                                              |
 | `noContent(c)`                                    | 204                                                                    |
 | `fail(c, error, status)`                          | `{ success: false, error }` (used by the error handler)                |
@@ -103,15 +103,17 @@ both entries, `scripts/seed.ts` and the test setup go through
 config, registers the job handlers and builds the app. A runtime supplies only
 its env source and adapters:
 
-|          | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                        |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| env      | `process.env` (+ `.env` via `process.loadEnvFile` when present)                                                                                       | Worker vars + secrets bindings                                           |
-| db       | `openDatabase(DATABASE_URL)` (`db/node.ts`), migrates on boot                                                                                         | `drizzle(env.DB)` (D1); `migrateD1()` on the first request of an isolate |
-| storage  | `localStorage(uploadsRoot(env))`: `UPLOADS_DIR`, else `uploads/` next to the SQLite file in production (`/data/uploads`), `./local/uploads` otherwise | `r2Storage(env.STORAGE)` when the bucket is bound                        |
-| errors   | `@sentry/node` when `config.sentry.dsn` is set                                                                                                        | `@sentry/cloudflare` `withSentry`, same config                           |
-| client   | Vite middleware (dev) / `dist/client` + SPA fallback (prod)                                                                                           | Static Assets; `run_worker_first` for `/api/*`, `/health`, `/ready`      |
-| jobs     | `startWorkers()` poller when `config.jobs.enabled`                                                                                                    | `scheduled` handler → `runTick()`                                        |
-| shutdown | `SIGTERM` / `SIGINT` → `/health` 503 → stop workers → close                                                                                           | n/a                                                                      |
+|                | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| env            | `process.env` (+ `.env` via `process.loadEnvFile` when present)                                                                                       | Worker vars + secrets bindings                                                          |
+| db             | `openDatabase(DATABASE_URL)` (`db/node.ts`), migrates on boot                                                                                         | `drizzle(env.DB)` (D1); `migrateD1()` on the first request of an isolate                |
+| storage        | `localStorage(uploadsRoot(env))`: `UPLOADS_DIR`, else `uploads/` next to the SQLite file in production (`/data/uploads`), `./local/uploads` otherwise | `r2Storage(env.STORAGE)` when the bucket is bound                                       |
+| client address | `peerClientAddress(getConnInfo)`: the socket peer, or the hop a `TRUSTED_PROXIES` proxy vouches for                                                   | `cloudflareClientAddress`: `cf-connecting-ip`                                           |
+| rate limits    | `memoryRateLimitStore()`                                                                                                                              | `cloudflareRateLimitStore(env)`: the `*_RATE_LIMITER` bindings, else per-isolate memory |
+| errors         | `@sentry/node` when `config.sentry.dsn` is set                                                                                                        | `@sentry/cloudflare` `withSentry`, same config                                          |
+| client         | Vite middleware (dev) / `dist/client` + SPA fallback (prod)                                                                                           | Static Assets; `run_worker_first` for `/api/*`, `/health`, `/ready`                     |
+| jobs           | `startWorkers()` poller when `config.jobs.enabled`                                                                                                    | `scheduled` handler → `runTick()`                                                       |
+| shutdown       | `SIGTERM` / `SIGINT` → `/health` 503 → stop workers → close                                                                                           | n/a                                                                                     |
 
 Core stays runtime-neutral: Web APIs only (`crypto.subtle`, `fetch`,
 `TextEncoder`), with `node:` imports confined to `database/node.ts`,
@@ -125,6 +127,34 @@ injected: `put / get / head / delete / list / copy` over `/`-separated keys,
 folders as common prefixes. Three adapters ship (local filesystem, R2 bucket
 binding, memory for tests); another backend is one file implementing the
 interface in `packages/core/src/storage/adapter.ts`. See [File storage](../features/storage.md).
+
+## Rate limits and client addresses
+
+`rateLimit({ window, message, binding })` in
+`packages/core/src/middlewares/rate-limit.middleware.ts` counts requests per
+client in the app's `RateLimitStore` (`packages/core/src/rate-limit/store.ts`):
+`hit(key, rule)` answers `{ allowed, limit?, remaining?, resetAt? }`. Two
+adapters ship, and `tests/server/core/rate-limit-stores.test.ts` runs one
+contract suite against both:
+
+- `memoryRateLimitStore()`: fixed-window counters, exact in one Node process.
+  Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and
+  `RateLimit-Reset`, and a 429 also `Retry-After`.
+- `cloudflareRateLimitStore(bindings)` (`packages/core/src/rate-limit/cloudflare.ts`): each
+  limiter's Workers Rate Limiting binding (`AUTH_RATE_LIMITER`, ...), shared
+  by every isolate, with per-isolate memory for one that is not bound. A
+  binding enforces its own limit and period from `wrangler.jsonc` and answers
+  only yes or no, so its responses carry none of those headers.
+
+The client is whatever the runtime's `ClientAddressResolver`
+(`packages/core/src/utils/client-ip.ts`) says, read through `clientIp(c)`. The
+entries pass the resolver and the store through `startWebApp()` to
+`createApp({ clientAddress, rateLimitStore })` (see the table above). Each
+`createApp()` call gets counters of its own, so test apps never share them.
+An app given neither keeps working: it reads @hono/node-server's socket or
+else `cf-connecting-ip`, and counts in a binding on `c.env` when the limiter
+names one, else in memory. Tests pass a resolver
+(`createTestApp({ clientAddress })`) instead of faking a socket.
 
 ## Background jobs
 

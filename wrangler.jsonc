@@ -60,8 +60,8 @@
   "previews": {},
 
   // Optional: accurate rate limiting across isolates (free, open beta). The
-  // middleware uses these bindings when present and falls back to per-isolate
-  // memory otherwise.
+  // entry's cloudflareRateLimitStore uses these bindings when present and
+  // falls back to per-isolate memory otherwise.
   // "ratelimits": [
   //   { "name": "AUTH_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
   // ]

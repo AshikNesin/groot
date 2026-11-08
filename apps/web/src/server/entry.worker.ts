@@ -14,6 +14,8 @@ import { env } from "@groot/core/env";
 import { migrateD1 } from "@groot/core/database/d1";
 import { logger } from "@groot/core/logger";
 import { r2Storage } from "@groot/core/storage/r2";
+import { cloudflareRateLimitStore } from "@groot/core/rate-limit/cloudflare";
+import { cloudflareClientAddress } from "@groot/core/utils/client-ip";
 import { runTick } from "@groot/jobs/server/tick";
 import { migrations } from "../../drizzle";
 import { startWebApp } from "./app";
@@ -43,6 +45,9 @@ function boot(bindings: WorkerBindings): WebApp {
       db: drizzle(bindings.DB),
       storage: bindings.STORAGE ? r2Storage(bindings.STORAGE) : undefined,
       reportError: (error, context) => Sentry.captureException(error, { extra: context }),
+      clientAddress: cloudflareClientAddress,
+      // AUTH_/STORAGE_/UPLOAD_RATE_LIMITER when bound (wrangler.jsonc), else per-isolate memory.
+      rateLimitStore: cloudflareRateLimitStore(bindings),
     });
   }
   return app;
