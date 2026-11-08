@@ -38,7 +38,7 @@ apps/web/src/server/               # App-owned (not synced)
 HTTP request
   → requestLoggerMiddleware   request id (x-request-id), child logger, AsyncLocalStorage context, one log line
   → cors                      config.cors.origins (empty = reflect the requesting origin)
-  → bodyLimit                 1 MB on /api/* except /api/v1/storage/* (storage sets its own 100 MB limit)
+  → bodyLimit                 1 MB on /api/*, unless the matched route declares its own (routeBodyLimit)
   → router                    new Hono<AppEnv>() mounted by createWebApp() in apps/web/src/server/app.ts
   → handler                   await parseBody(c, schema) → service → ok(c, data, status?)
   → service                   Drizzle query builder → SQLite
@@ -155,6 +155,18 @@ An app given neither keeps working: it reads @hono/node-server's socket or
 else `cf-connecting-ip`, and counts in a binding on `c.env` when the limiter
 names one, else in memory. Tests pass a resolver
 (`createTestApp({ clientAddress })`) instead of faking a socket.
+
+## Body limits
+
+`createApp()` caps every `/api/*` body at `bodyLimitBytes` (1 MB). A route
+that takes bigger bodies declares its own limit with `routeBodyLimit(bytes)`
+from `packages/core/src/middlewares/body-limit.middleware.ts`, as the storage
+upload does with 100 MB; the app's limit skips every request such a route
+matches, so the route's limit holds wherever its router is mounted. Both are
+Hono's `bodyLimit`: a declared `Content-Length` over the limit is refused
+before the body is read, and a streamed body is refused once it passes the
+limit. The older `uploadPaths` option, which skips the limit by path, still
+works but is deprecated.
 
 ## Background jobs
 

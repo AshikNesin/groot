@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { bodyLimit } from "hono/body-limit";
 import { config } from "./config";
+import { defaultBodyLimit } from "./middlewares/body-limit.middleware";
 import { requestLoggerMiddleware } from "./middlewares/request-logger.middleware";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler.middleware";
 import { cloudflareRateLimitStore } from "./rate-limit/cloudflare";
@@ -17,12 +17,17 @@ export interface CreateAppOptions {
    * the app is not ready and `undefined` once it is.
    */
   readiness?: () => string | undefined;
-  /** Max JSON body size for API routes. Upload endpoints (`uploadPaths`) set their own limit. */
+  /**
+   * Max body size for API routes. A route that takes bigger bodies declares
+   * its own limit with `routeBodyLimit()` from
+   * `@groot/core/middlewares/body-limit.middleware`, and this one skips it.
+   */
   bodyLimitBytes?: number;
   /**
-   * Multipart endpoints that enforce their own size caps, so the JSON body
-   * limit skips them (groot's storage upload is always one). Exact paths, or a
-   * prefix ending in `*`.
+   * Paths the body limit skips. Exact paths, or a prefix ending in `*`.
+   *
+   * @deprecated Declare the limit on the route with `routeBodyLimit()`, which
+   * holds wherever the router is mounted; a path here breaks when it moves.
    */
   uploadPaths?: string[];
   /**
@@ -49,7 +54,7 @@ export interface CreateAppOptions {
   openCorsPaths?: string[];
 }
 
-/** True when `path` is one of the `openCorsPaths` (exact, or `prefix*`). */
+/** True when `path` is one of `paths` (exact, or `prefix*`). */
 function matchesPath(paths: readonly string[], path: string): boolean {
   return paths.some((p) => (p.endsWith("*") ? path.startsWith(p.slice(0, -1)) : path === p));
 }
@@ -68,7 +73,6 @@ export function markShuttingDown(): void {
  */
 export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
-  const limit = bodyLimit({ maxSize: options.bodyLimitBytes ?? 1024 * 1024 });
   const rateLimitMemory = memoryRateLimitStore();
 
   const openPaths = options.openCorsPaths ?? [];
@@ -90,9 +94,14 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   });
   app.use(requestLoggerMiddleware);
   app.use((c, next) => (matchesPath(openPaths, c.req.path) ? openCors(c, next) : appCors(c, next)));
-  // Upload endpoints set their own (larger) limits; everything else under /api is JSON.
-  const uploadPaths = ["/api/v1/storage/files/upload", ...(options.uploadPaths ?? [])];
-  app.use("/api/*", (c, next) => (matchesPath(uploadPaths, c.req.path) ? next() : limit(c, next)));
+  // Routes that take bigger bodies (storage uploads) declare their own limit.
+  const skipPaths = options.uploadPaths ?? [];
+  app.use(
+    "/api/*",
+    defaultBodyLimit(options.bodyLimitBytes ?? 1024 * 1024, (c) =>
+      matchesPath(skipPaths, c.req.path),
+    ),
+  );
 
   const probe = () => {
     if (shuttingDown) return { status: 503 as const, body: { status: "shutting_down" } };
