@@ -22,11 +22,19 @@ import { GrootUIProvider } from "@groot/ui/provider";
  * Every page that has a place in the navigation, declared once: each entry
  * becomes a route and a sidebar (`primary`), account-menu and ⌘K entry.
  */
-const PAGES: Array<NavDestination & { element: ReactNode }> = [
+const PAGES: Array<NavDestination & { element: ReactNode; path?: string }> = [
   { label: "Todos", icon: CheckSquare, to: "/todos", primary: true, element: <Todos /> },
   { label: "Storage", icon: HardDrive, to: "/storage", element: <Storage /> },
   { label: "Jobs", icon: Briefcase, to: "/jobs", element: <Jobs /> },
-  { label: "Settings", icon: SettingsIcon, to: "/settings", element: <Settings /> },
+  {
+    label: "Settings",
+    icon: SettingsIcon,
+    to: "/settings",
+    // One sub-route per section (/settings/appearance); full page, no app sidebar.
+    path: "/settings/*",
+    fullPage: true,
+    element: <Settings />,
+  },
 ];
 
 const SHELL_CONFIG: ShellConfig = { nav: PAGES };
@@ -56,7 +64,7 @@ function App() {
               >
                 <Route index element={<Navigate to="/todos" replace />} />
                 {PAGES.map((page) => (
-                  <Route key={page.to} path={page.to} element={page.element} />
+                  <Route key={page.to} path={page.path ?? page.to} element={page.element} />
                 ))}
                 <Route path="jobs/:jobId" element={<JobDetail />} />
               </Route>

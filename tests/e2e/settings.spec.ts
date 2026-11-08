@@ -10,8 +10,29 @@ test.describe("App settings (authenticated)", () => {
     await page.waitForURL(/\/(todos|dashboard)/);
   });
 
-  test("create, edit, and persist a setting through the full round trip", async ({ page }) => {
+  test("search opens a section, and the sidebar switches sections", async ({ page }) => {
     await page.goto("/settings");
+    await expect(page).toHaveURL(/\/settings\/account$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+
+    await page.keyboard.press("/");
+    await page.keyboard.type("dark");
+    await expect(page.getByRole("option").first()).toContainText("Appearance");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/settings\/appearance$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible();
+
+    await page
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("link", { name: "Security" })
+      .click();
+    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Security" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /add passkey/i })).toBeVisible();
+  });
+
+  test("create, edit, and persist a setting through the full round trip", async ({ page }) => {
+    await page.goto("/settings/configuration");
     const key = `e2e.setting.${Date.now()}`;
 
     // Create — the editor should open with the new setting auto-selected

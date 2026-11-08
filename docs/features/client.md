@@ -14,12 +14,21 @@ Routes are defined in `apps/web/src/client/App.tsx` (React Router 7):
 | `/` → `/todos` (index)  | `Todos`              | `apps/web/src/client/pages/todo/Todos` | Protected |
 | `/storage`              | `Storage`            | `@groot/shell/pages/storage/Storage`   | Protected |
 | `/jobs`, `/jobs/:jobId` | `Jobs` / `JobDetail` | `@groot/jobs/client`                   | Protected |
-| `/settings`             | `Settings`           | `@groot/shell/pages/settings/Settings` | Protected |
+| `/settings/*`           | `Settings`           | `@groot/shell/pages/settings/Settings` | Protected |
 
 `/setup` is first-run setup: while no user exists, `Login` redirects there and
 it creates the first account (`POST /auth/setup`) and signs in. Once a user
 exists it redirects to `/login`. `useSetupStatus()`
 (`@groot/shell/hooks/useSetupStatus`) reads `GET /auth/setup` for both.
+
+`/settings` is a full-page screen (no app sidebar) with one sub-route per
+section: `/settings/account`, `appearance`, `security` and `configuration`.
+The bare path and unknown sections redirect to the first section. Its left
+sidebar has a search (`/` to focus) that matches section names, their
+keywords and individual settings. Pass `sections` (`SettingsSection[]`,
+default `DEFAULT_SETTINGS_SECTIONS`) to add or reorder sections; each has an
+`id` (the URL segment), `label`, `group`, `icon`, `description`,
+`keywords`, `items` and `element`.
 
 Any other path redirects to `/`. The router sits inside nuqs's `NuqsAdapter`
 (URL state) and `GrootUIProvider` (`@groot/ui/provider`), which mounts the
@@ -35,15 +44,17 @@ routes.
 `<ShellProvider config={…}>` (`@groot/shell/lib/shell-config`) describes the
 shell once:
 
-| Field   | Drives                                                                                                                  |
-| ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`              |
-| `nav`   | `{ label, icon?, to, primary? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands |
-| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                          |
+| Field   | Drives                                                                                                                                                                      |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`                                                                  |
+| `nav`   | `{ label, icon?, to, primary?, fullPage? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands. `fullPage` pages bring their own chrome |
+| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                                                                              |
 
 The shell always adds the theme submenu and **Log out** (one action: end the
 session, toast, go to `/login`) to the account menu, and Theme and Account
-groups to ⌘K. `Layout` takes `commandGroups` for app-specific ⌘K groups
+groups to ⌘K. On a `fullPage` destination's path (and below it), `Layout`
+renders no sidebar, mobile bar or `<main>` padding, only the ⌘K palette and
+the page. `Layout` takes `commandGroups` for app-specific ⌘K groups
 (listed between Navigation and Theme), `header` to replace the sidebar and
 mobile bar with your own, and `padded`, `mainClassName`, `className`.
 
@@ -57,8 +68,9 @@ under Suggestions while the query is empty) and `variant: "destructive"`.
 
 `App.tsx` keeps a `PAGES` list of `NavDestination & { element }`: it is both
 `ShellConfig.nav` and the routes, so a page with a place in the navigation is
-declared once. Routes without a nav entry (`jobs/:jobId`) are written out as
-usual.
+declared once. An entry's optional `path` overrides the route path (Settings
+uses `/settings/*` for its section sub-routes). Routes without a nav entry
+(`jobs/:jobId`) are written out as usual.
 
 ## Transport and session
 

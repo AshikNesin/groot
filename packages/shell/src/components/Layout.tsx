@@ -92,6 +92,13 @@ export function Layout({
 
   const menuNav = nav.filter((item) => !item.primary);
 
+  const fullPage = nav.some(
+    (item) =>
+      item.fullPage &&
+      (location.pathname === item.to || location.pathname.startsWith(item.to + "/")),
+  );
+  const showSidebar = useDefaultSidebar && !fullPage;
+
   const userMenuFooter = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -146,29 +153,31 @@ export function Layout({
       {/* Single shared command palette dialog — mounted once. */}
       <CommandPaletteDialog groups={commandGroups} builtIns={commandBuiltIns} />
 
-      {header ?? (
-        <SidebarNav
-          items={nav.filter((item) => item.primary)}
-          brand={brand}
-          pathname={location.pathname}
-          open={sidebarOpen}
-          onOpenChange={setSidebarOpen}
-          collapsed={collapsed}
-          onCollapsedChange={handleCollapsedChange}
-          footer={userMenuFooter}
-        />
-      )}
+      {fullPage
+        ? null
+        : (header ?? (
+            <SidebarNav
+              items={nav.filter((item) => item.primary)}
+              brand={brand}
+              pathname={location.pathname}
+              open={sidebarOpen}
+              onOpenChange={setSidebarOpen}
+              collapsed={collapsed}
+              onCollapsedChange={handleCollapsedChange}
+              footer={userMenuFooter}
+            />
+          ))}
 
       {/* Main column: sidebar offset on desktop (animated with the sidebar),
           full-width on mobile. Only applies when the default sidebar renders. */}
       <div
         className={cn(
           "transition-[padding] duration-300 ease-in-out",
-          useDefaultSidebar && (collapsed ? "lg:pl-16" : "lg:pl-56"),
+          showSidebar && (collapsed ? "lg:pl-16" : "lg:pl-56"),
         )}
       >
         {/* Top bar — mobile (sidebar toggle + brand + search icon). */}
-        {useDefaultSidebar && (
+        {showSidebar && (
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background px-4 lg:hidden">
             <Button
               variant="ghost"
@@ -197,8 +206,8 @@ export function Layout({
             // min-height would overflow the visible area (100dvh tracks it).
             // The 3.5rem offset only exists where the mobile top bar renders.
             "w-full",
-            useDefaultSidebar && "min-h-[calc(100dvh-3.5rem)]",
-            padded && "px-4 pb-10 pt-6 sm:px-6 lg:px-8",
+            showSidebar && "min-h-[calc(100dvh-3.5rem)]",
+            padded && !fullPage && "px-4 pb-10 pt-6 sm:px-6 lg:px-8",
             mainClassName,
           )}
         >

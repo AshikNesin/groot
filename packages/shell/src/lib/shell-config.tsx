@@ -16,6 +16,12 @@ export interface NavDestination {
   icon?: LucideIcon;
   to: string;
   primary?: boolean;
+  /**
+   * The page brings its own chrome: on this path and below it, `Layout`
+   * renders no sidebar, mobile top bar or `<main>` padding (the ⌘K palette
+   * stays). The settings page uses this.
+   */
+  fullPage?: boolean;
 }
 
 export interface ShellBrand {
