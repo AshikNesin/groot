@@ -18,6 +18,7 @@
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./empty-state": "./src/empty-state.tsx",
     "./form": "./src/form.tsx",
+    "./hotkeys": "./src/hotkeys.ts",
     "./input": "./src/input.tsx",
     "./input-group": "./src/input-group.tsx",
     "./label": "./src/label.tsx",
