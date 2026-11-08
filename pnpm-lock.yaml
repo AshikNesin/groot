@@ -98,8 +98,8 @@ importers:
         specifier: ^3.8.0
         version: 3.8.0(jquery@4.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       croner:
-        specifier: ^10.0.0
-        version: 10.0.1
+        specifier: ^11.0.0
+        version: 11.0.0
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
@@ -383,8 +383,8 @@ importers:
         specifier: ^3.8.0
         version: 3.8.0(jquery@4.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       croner:
-        specifier: ^10.0.0
-        version: 10.0.1
+        specifier: ^11.0.0
+        version: 11.0.0
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261107.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.0.3)
@@ -4290,8 +4290,8 @@ packages:
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
 
-  croner@10.0.1:
-    resolution: {integrity: sha512-ixNtAJndqh173VQ4KodSdJEI6nuioBWI0V1ITNKhZZsO0pEMoDxz539T4FTTbSZ/xIOSuDnzxLVRqBVSvPNE2g==}
+  croner@11.0.0:
+    resolution: {integrity: sha512-T17ADjdttrVToyzLpLq9Xb9xzcMwpQ/M3Qs9szhh0MVNTbv6NWQ9OFYa2qlzPYXFMn+uoDlnW1IpIv6cAvFtyA==}
     engines: {node: '>=18.0'}
 
   cross-spawn@7.0.6:
@@ -9911,7 +9911,7 @@ snapshots:
 
   crelt@1.0.7: {}
 
-  croner@10.0.1: {}
+  croner@11.0.0: {}
 
   cross-spawn@7.0.6:
     dependencies:
