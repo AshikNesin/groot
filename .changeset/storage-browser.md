@@ -1,5 +1,5 @@
 ---
-"@groot/shell": minor
+"@groot/shell": major
 ---
 
 feat(shell): one storage browser module, `useStorageBrowser()`
