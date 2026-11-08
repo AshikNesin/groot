@@ -8,6 +8,7 @@
     "./errors": "./src/errors/index.ts",
     "./kv": "./src/kv/index.ts",
     "./logger": "./src/logger/index.ts",
+    "./session": "./src/session/index.ts",
     "./storage": "./src/storage/index.ts",
     "./*": "./src/*.ts"
   },

@@ -149,7 +149,7 @@ Need the signed-in user? `const { userId } = requireUser(c);`.
 // apps/web/src/server/app.ts
 import postRoutes from "./api/post/post.routes";
 // inside createWebApp() → routes(app):
-api.route("/posts", postRoutes); // the `api` sub-app already runs jwtAuthMiddleware
+api.route("/posts", postRoutes); // the `api` sub-app already runs requireSession
 ```
 
 ### 6. Test

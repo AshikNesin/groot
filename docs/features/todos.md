@@ -104,7 +104,7 @@ export async function create({ data }: { data: CreateTodoDTO }): Promise<Todo> {
 rather than an empty result.
 
 The router is mounted in `apps/web/src/server/app.ts` on the protected sub-app,
-which already runs `jwtAuthMiddleware`: `api.route("/todos", todoRoutes)`.
+which already runs `requireSession`: `api.route("/todos", todoRoutes)`.
 
 ## Background jobs
 

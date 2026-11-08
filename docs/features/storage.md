@@ -102,7 +102,7 @@ packages/core/src/storage/
 
 ## HTTP API
 
-All under `/api/v1/storage`, behind the JWT middleware of the protected sub-app
+All under `/api/v1/storage`, behind the session guard (`requireSession`) of the protected sub-app
 in `app.ts`, and rate-limited per IP by `storageRateLimiter`. Uploads also pass
 `uploadRateLimiter` (so they count against both) and a 100 MB body limit. The
 limits come from `config.rateLimits.storage` and `.upload`; defaults are in
