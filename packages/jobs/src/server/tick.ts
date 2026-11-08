@@ -220,7 +220,8 @@ export class JobRunner {
       .select()
       .from(jobs)
       .where(and(eq(jobs.state, "active"), lt(jobs.startedAt, cutoff)));
-    for (const job of stuck) await this.transitions.apply(job, { type: "timeout" });
+    // Each timeout is its own compare-and-set, so they can run together.
+    await Promise.all(stuck.map((job) => this.transitions.apply(job, { type: "timeout" })));
   }
 
   async #run(job: Job): Promise<"completed" | "retried" | "failed"> {

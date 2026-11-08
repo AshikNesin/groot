@@ -128,16 +128,19 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   const fileKeys = files.flatMap((file) => (file.isDirectory ? [] : [file.key]));
   const keys = picked.folder === path ? fileKeys.filter((key) => picked.keys.has(key)) : [];
   const pick = (next: Iterable<string>) => setPicked({ folder: path, keys: new Set(next) });
-  const forget = (gone: string[]) =>
+  const forget = (gone: string[]) => {
+    const goneKeys = new Set(gone);
     setPicked((prev) => ({
       folder: prev.folder,
-      keys: new Set([...prev.keys].filter((key) => !gone.includes(key))),
+      keys: new Set([...prev.keys].filter((key) => !goneKeys.has(key))),
     }));
+  };
+  const keySet = new Set(keys);
 
   const selection: StorageSelection = {
     keys,
-    has: (key) => keys.includes(key),
-    toggle: (key) => pick(keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]),
+    has: (key) => keySet.has(key),
+    toggle: (key) => pick(keySet.has(key) ? keys.filter((k) => k !== key) : [...keys, key]),
     selectAll: () => pick(fileKeys),
     clear: () => pick([]),
     fileCount: fileKeys.length,
