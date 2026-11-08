@@ -26,7 +26,7 @@ same `startWebApp()` as the entries, with:
   background; tests call `runTick()` when they want jobs processed
 
 Files are isolated from each other for free. Within a file, clear what you
-need in `beforeEach` (e.g. `await db.delete(todos)`, `clearJobHandlers()`).
+need in `beforeEach` (e.g. `await db.delete(todos)`, `jobRunner.reset()`).
 
 ## Helpers (`tests/server/helpers.ts`)
 
@@ -104,9 +104,9 @@ describe("todos API", () => {
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { db } from "@groot/core/database";
-import { addJob, clearJobHandlers, jobs, registerJobHandler, runTick } from "@groot/jobs/server";
+import { addJob, jobRunner, jobs, registerJobHandler, runTick } from "@groot/jobs/server";
 
-beforeEach(() => clearJobHandlers());
+beforeEach(() => jobRunner.reset());
 
 it("runs a job and stores its output", async () => {
   registerJobHandler<{ n: number }>("double", (job) => ({ doubled: job.data.n * 2 }));

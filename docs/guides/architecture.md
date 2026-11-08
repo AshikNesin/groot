@@ -21,7 +21,7 @@ packages/core/src/                 # Boilerplate (synced)
 ├── middlewares/                   # request logger, JWT, admin key, rate limit, error handler
 └── utils/                         # ok()/noContent(), parseBody()/parseQuery()/parseId(), jwt, password
 
-packages/jobs/src/server/          # queue, tick, worker, dashboard API — see features/jobs.md
+packages/jobs/src/server/          # queue, transitions, tick (runner), worker, dashboard API — see features/jobs.md
 
 apps/web/src/server/               # App-owned (not synced)
 ├── app.ts                         # startWebApp(): bootstrap + register job handlers + createWebApp()

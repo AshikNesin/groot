@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gt, gte, lte } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { Boom } from "@groot/core/errors";
 import { JOB_STATES, VALID_JOB_STATES, isValidJobState, type JobState } from "../lifecycle";
-import { jobs, jobLogs, jobSchedules, type Job, type JobLog, type JobSchedule } from "./schema";
+import { jobs, jobLogs, jobSchedules, type JobLog, type JobSchedule } from "./schema";
 import { deleteJobLogs } from "./logger";
 import { getRegisteredHandlers } from "./worker";
 import type { GetJobsOptions, JobQueryResponse, JobStats } from "./types";
@@ -16,10 +16,7 @@ function assertState(state: string): JobState {
   return state;
 }
 
-export async function getJobById(jobId: string): Promise<Job | null> {
-  const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
-  return job ?? null;
-}
+export { getJobById } from "./transitions";
 
 export async function getQueueStats(): Promise<JobStats> {
   const rows = await db

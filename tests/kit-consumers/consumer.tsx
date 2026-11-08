@@ -85,7 +85,12 @@ import { defaultJobOptions } from "@groot/jobs/server/config";
 import { getJobs } from "@groot/jobs/server/queries";
 import { addJob, scheduleJob, deleteJob } from "@groot/jobs/server/queue";
 import { registerJobHandler, startWorkers, stopWorkers } from "@groot/jobs/server/worker";
-import { housekeeping, nextCronRun } from "@groot/jobs/server/tick";
+import { housekeeping, jobRunner, nextCronRun, type JobRunner } from "@groot/jobs/server/tick";
+import {
+  createJobTransitions,
+  jobNotFound,
+  type JobTransitions,
+} from "@groot/jobs/server/transitions";
 import { createJobLogger, flushJobLogs } from "@groot/jobs/server/logger";
 import { jobRoutes } from "@groot/jobs/server/routes";
 import { createJobSchema } from "@groot/jobs/server/validation";
@@ -230,6 +235,9 @@ const checks = {
     deleteJob,
     housekeeping,
     nextCronRun,
+    jobRunner,
+    createJobTransitions,
+    jobNotFound,
     createJobLogger,
     flushJobLogs,
     jobRoutes,
@@ -325,6 +333,11 @@ const jobRow: JobRow = {
   singletonKey: null,
 };
 void jobRow;
+const runner: JobRunner = jobRunner;
+const transitions: JobTransitions = runner.transitions;
+const rerunCopy: Promise<JobRow> = transitions.apply("0", { type: "rerun" });
+const tickOutcome: Promise<JobRow | null> = transitions.apply(jobRow, { type: "succeed" });
+void [rerunCopy, tickOutcome];
 const stats: JobStats = {
   active: 0,
   created: 1,
