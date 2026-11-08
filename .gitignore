@@ -42,9 +42,13 @@ service-account.json
 
 settings.local.json
 .auto/
+.vitest/
 
 # Cloudflare Workers local state (wrangler dev)
 .wrangler/
 
 # wrangler dev secrets (copy from .dev.vars.example)
 .dev.vars
+
+# Claude Code fork worktrees
+.claude/worktrees/
