@@ -3,8 +3,8 @@ import { returnPath } from "@groot/shell/pages/auth/Login";
 
 describe("returnPath", () => {
   it("sends the visitor back to the protected page they asked for", () => {
-    expect(returnPath({ from: { pathname: "/routines", search: "?tab=runs", hash: "#x" } })).toBe(
-      "/routines?tab=runs#x",
+    expect(returnPath({ from: { pathname: "/todos", search: "?filter=open", hash: "#x" } })).toBe(
+      "/todos?filter=open#x",
     );
   });
 
