@@ -72,7 +72,7 @@ export function parseStringParam(value: string | undefined, paramName = "param")
   return value;
 }
 
-/** The authenticated user set by `jwtAuthMiddleware`. Throws 401 if absent. */
+/** The authenticated user set by `requireSession`. Throws 401 if absent. */
 export function requireUser(c: AppContext): AuthUser {
   const user = c.get("user");
   if (!user) throw Boom.unauthorized("Authentication required");

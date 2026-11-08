@@ -17,9 +17,10 @@ packages/core/src/                 # Boilerplate (synced)
 ├── auth/ passkey/ settings/       # Reusable feature modules (routes + service + schema); import the module, there is no barrel
 ├── storage/                       # StorageAdapter contract, local/R2/memory adapters, routes
 ├── kv/ logger/ errors/            # kv table store · structured logger + breadcrumbs · HttpError, Boom, toHttpError, reporting seam
+├── session/                       # startSession() / endSession() / requireSession guard; JWT (token.ts), cookie (cookie.ts)
 ├── notification/                  # startup notification the Node entry sends in production
-├── middlewares/                   # request logger, JWT, admin key, rate limit, error handler
-└── utils/                         # ok()/noContent(), parseBody()/parseQuery()/parseId(), jwt, password
+├── middlewares/                   # request logger, admin key, rate limit, error handler
+└── utils/                         # ok()/noContent(), parseBody()/parseQuery()/parseId(), password
 
 packages/jobs/src/server/          # queue, tick, worker, dashboard API — see features/jobs.md
 
@@ -47,7 +48,7 @@ HTTP request
 
 `/api/v1/auth` and `/api/v1/passkey` are mounted directly (their login routes
 are public and rate-limited); every other router is mounted on a sub-app that
-runs `jwtAuthMiddleware` first. An unknown route gets the same envelope with a
+runs `requireSession` first. An unknown route gets the same envelope with a
 404 `NOT_FOUND`.
 
 ## Writing a feature module
@@ -163,12 +164,25 @@ optional TTL; app settings and passkey challenges use it. See [KV](../features/k
 | --------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | Public    | `POST /api/v1/auth/login`, `POST /api/v1/passkey/login/*`, `/health`, `/ready` | none (login routes: 20 requests / 15 min per IP)                                       |
 | Setup     | `GET` / `POST /api/v1/auth/setup`                                              | none, but `POST` only succeeds while no user exists (403 after; rate-limited as login) |
-| Protected | everything else under `/api/v1`                                                | JWT in the `token` httpOnly cookie or `Authorization: Bearer …` (`jwtAuthMiddleware`)  |
+| Protected | everything else under `/api/v1`                                                | JWT in the `token` httpOnly cookie or `Authorization: Bearer …` (`requireSession`)     |
 | Admin     | `POST` / `GET /api/v1/auth/users`                                              | `X-Admin-Auth-Key` equal to `ADMIN_AUTH_KEY` (`adminAuthMiddleware`)                   |
 
 Passwords are PBKDF2-SHA256 (100,000 iterations through WebCrypto); tokens are
-HS256 via jose, valid for `config.auth.jwtExpiresIn` (30 days). Login sets the
-cookie and also returns the token for non-browser clients.
+HS256 via jose, valid for `config.auth.jwtExpiresIn` (30 days).
+
+The session is one module, `@groot/core/session`
+(`packages/core/src/session/index.ts`). A sign-in path (password login,
+first-run setup, passkey login) has its service prove who the user is and
+return the account; the route then calls `startSession(c, account)` once,
+which mints the token, sets the cookie and returns the body every sign-in
+route sends, `{ token, user }` (`SignInResponse`, with `user` exactly the
+`SessionUser` fields; the token is for non-browser clients). `endSession(c)`
+clears the cookie. `requireSession` is the guard: it reads the cookie, else the
+bearer token, verifies it, checks the account still exists and sets
+`c.get("user")`. It alone answers 401 `SESSION_INVALID`, the code the client
+signs out on (R9); a wrong password or passkey is a plain 401 `UNAUTHORIZED`.
+`jwtAuthMiddleware`, `utils/jwt.utils` and `utils/auth-cookie.utils` remain as
+deprecated aliases.
 
 ## Client
 
