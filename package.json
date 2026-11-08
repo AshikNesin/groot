@@ -24,7 +24,7 @@
     "check": "vp check",
     "check:tokens": "tsx scripts/check-design-tokens.ts",
     "check:pnpm-policy": "tsx scripts/check-pnpm-policy.ts",
-    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/server.tsbuildinfo && tsc --noEmit -p apps/web --incremental --tsBuildInfoFile node_modules/.cache/tsc/client.tsbuildinfo && tsc --noEmit -p tests/e2e --incremental --tsBuildInfoFile node_modules/.cache/tsc/e2e.tsbuildinfo",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/server.tsbuildinfo && tsc --noEmit -p apps/web --incremental --tsBuildInfoFile node_modules/.cache/tsc/client.tsbuildinfo && tsc --noEmit -p tests/e2e --incremental --tsBuildInfoFile node_modules/.cache/tsc/e2e.tsbuildinfo && pnpm run --if-present typecheck:app",
     "typecheck:client": "tsc --noEmit -p apps/web",
     "typecheck:kit": "tsc --noEmit -p tests/kit-consumers",
     "typecheck:e2e": "tsc --noEmit -p tests/e2e",
