@@ -2,16 +2,34 @@
   "version": 1,
   "skills": {
     "codebase-design": {
-      "source": "mattpocock/skills",
+      "source": "AshikNesin/skill-book",
       "sourceType": "github",
-      "skillPath": "skills/engineering/codebase-design/SKILL.md",
-      "computedHash": "aa11a96c08451f4ff86052d5da94004a8c97bb4ea41b2ac8a4300c189f66c89c"
+      "skillPath": "skills/codebase-design/SKILL.md",
+      "computedHash": "67f3c86c0b771d50319eb75f89c4839e3b9c68e54b5e6952cfa9656eea50d492"
+    },
+    "correct": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/correct/SKILL.md",
+      "computedHash": "f8de0d55f6d52ca633d96a90af73b27c7b2c71fd53fbe8bccd12f05d4a9e6fd5"
+    },
+    "create-verification-skill": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/create-verification-skill/SKILL.md",
+      "computedHash": "435024b7e4af93b2ac00d1e3f48b8de85fc29db3e8294b72e2568d3ae288012c"
     },
     "domain-modeling": {
-      "source": "mattpocock/skills",
+      "source": "AshikNesin/skill-book",
       "sourceType": "github",
-      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369"
+      "skillPath": "skills/domain-modeling/SKILL.md",
+      "computedHash": "240f03c1d9263caccfec856e2c96179891da612053b6e912007ca15d931d7a63"
+    },
+    "friction-log": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/friction-log/SKILL.md",
+      "computedHash": "2e77286f3c62615c34ef652695905c28436534f58ae61692d6ae05df71501ee1"
     },
     "grill-me": {
       "source": "mattpocock/skills",
@@ -20,16 +38,58 @@
       "computedHash": "9cdbb4b8f7a3aeaef82e6230c9e823500d4a8a1214c726cf342cf9829d34fc7d"
     },
     "grilling": {
-      "source": "mattpocock/skills",
+      "source": "AshikNesin/skill-book",
       "sourceType": "github",
-      "skillPath": "skills/productivity/grilling/SKILL.md",
-      "computedHash": "e40cc1d348f6d935e28f1e24474302d7368f0a400429271a43b35fe154891dc5"
+      "skillPath": "skills/grilling/SKILL.md",
+      "computedHash": "e6074b6583c134cfdd3a749630530c4a35196cf5f695d384597e223f66c65b3f"
     },
     "improve-codebase-architecture": {
-      "source": "mattpocock/skills",
+      "source": "AshikNesin/skill-book",
       "sourceType": "github",
-      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "computedHash": "f768cb44209e0d30e3449b8f95ea3dc8293093f73cfe02127d530db43412cf76"
+      "skillPath": "skills/improve-codebase-architecture/SKILL.md",
+      "computedHash": "b55d522ed746c6bae1db7dcf9edd96d59c1c4d1299fe814ee4660023ba17ec41"
+    },
+    "maintain-verification-skill": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/maintain-verification-skill/SKILL.md",
+      "computedHash": "e28ad76e5b230c90d4ebfdb230800b3528d36b1ffaaed27aafe271c709893b5d"
+    },
+    "principle-boundary-discipline": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/principle-boundary-discipline/SKILL.md",
+      "computedHash": "ba18cebff775f2e2ec8ab30c0364144a243f25f7742adf2637647b99d4c12987"
+    },
+    "principle-encode-lessons-in-structure": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/principle-encode-lessons-in-structure/SKILL.md",
+      "computedHash": "9ab1f9afdc7252de81ea53a5c1a9de6c5bad872fda6c41f225bdc5e049b7afde"
+    },
+    "principle-type-system-discipline": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/principle-type-system-discipline/SKILL.md",
+      "computedHash": "669b28935b58c1bd864ec0321310f9e0a611e3efe792635ed922d58dab34dce0"
+    },
+    "show-me": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/show-me/SKILL.md",
+      "computedHash": "c1f12c12e3af300a9b4d6d32be88147285e1bf493fa1d30135482e82a5afea63"
+    },
+    "typescript-best-practices": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/typescript-best-practices/SKILL.md",
+      "computedHash": "56a6fbe6e1245e4a72fb2cb88fbbc43ebb6653098adea362c23d2d1f8e13a6b9"
+    },
+    "visual-recap": {
+      "source": "AshikNesin/skill-book",
+      "sourceType": "github",
+      "skillPath": "skills/visual-recap/SKILL.md",
+      "computedHash": "836a692a1ba4515d01bccf334b47adfdeb912882692ec6755cfe77ff76f190bd"
     }
   }
 }
