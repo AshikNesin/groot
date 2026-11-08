@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import { MemoryRouter } from "react-router-dom";
 import { ConfirmProvider } from "@groot/ui/primitives";
 import { jobsApi } from "@groot/jobs/client/api";
@@ -45,7 +45,7 @@ function renderTable(
   }: Partial<{ total: number; page: number; onPage: (page: number) => void }> = {},
 ) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <ShellQueryProvider client={createShellQueryClient()}>
       <ConfirmProvider>
         <MemoryRouter>
           <JobsTable
@@ -58,7 +58,7 @@ function renderTable(
           />
         </MemoryRouter>
       </ConfirmProvider>
-    </QueryClientProvider>,
+    </ShellQueryProvider>,
   );
 }
 

@@ -17,6 +17,17 @@ describe("kv", () => {
     expect(await kv.get("k2")).toBe("b");
   });
 
+  it("adds only when no live entry holds the key", async () => {
+    expect(await kv.add("k3", "first")).toBe(true);
+    expect(await kv.add("k3", "second")).toBe(false);
+    expect(await kv.get("k3")).toBe("first");
+
+    await kv.set("k4", "stale", 1);
+    vi.setSystemTime(Date.now() + 5);
+    expect(await kv.add("k4", "fresh")).toBe(true);
+    expect(await kv.get("k4")).toBe("fresh");
+  });
+
   it("matches prefixes case-sensitively and treats LIKE wildcards literally", async () => {
     const store = createNamespaceKv("case:");
     await store.set("user:1", 1);

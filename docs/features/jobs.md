@@ -247,7 +247,9 @@ them are separate subpaths (`@groot/jobs/client/useJobActions`,
 - The table's row menu and the detail page's buttons both render
   `allowedJobActions(job.state)` and run them through `useJobActions()`, which
   owns the toasts, the confirmations (delete, bulk re-run, purge) and the query
-  invalidation.
+  invalidation, all through the shell's `useAction`
+  (`@groot/shell/lib/feedback`), so a failure reads the server's message, an
+  offline sentence or the action's fallback, never a bare status line.
 - `useJobsFilter()` (`@groot/jobs/client/useJobsFilter`) owns the list's URL
   params (`?state&queue&search&datePreset&page`). Change them through its
   intent setters (`setState`, `setQueue`, `setSearch`, `setPreset`, `clear`),
@@ -269,8 +271,10 @@ them are separate subpaths (`@groot/jobs/client/useJobActions`,
   `@groot/jobs/client/queries`, which also has `useJobStats()`,
   `useAvailableJobs()` and `useScheduledJobs()`). `JobsStats`,
   `ScheduledJobsPanel` and the job-type pickers load their own data.
-- `AddJobDialog` and `ScheduleJobDialog` own their drafts, submit, toast and
-  refresh the queries they affect; both edit the payload in `JobDataEditor`
+- `AddJobDialog` and `ScheduleJobDialog` own their drafts, submit through
+  `useAction`, and refresh the queries they affect; a payload that is not JSON
+  is refused by `parseJobData` (`@groot/jobs/client/utils`) with a sentence,
+  not a raw `SyntaxError`; both edit the payload in `JobDataEditor`
   (CodeMirror). `ScheduleJobDialog` creates a schedule, or edits one when given
   `schedule` (the name is fixed, the timezone is kept, and it saves through
   `POST /schedule`).

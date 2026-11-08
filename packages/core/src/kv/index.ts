@@ -1,4 +1,4 @@
-import { eq, lt, gt, and, or, isNull, isNotNull, sql } from "drizzle-orm";
+import { eq, lt, lte, gt, and, or, isNull, isNotNull, sql } from "drizzle-orm";
 import { db, kv as kvTable } from "../database";
 
 /**
@@ -8,6 +8,12 @@ import { db, kv as kvTable } from "../database";
 export interface KvStore {
   get<T = unknown>(key: string): Promise<T | undefined>;
   set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>;
+  /**
+   * Insert only: write the entry when no live one holds `key` (an expired one
+   * is replaced). Resolves false, writing nothing, when the key is taken. One
+   * statement, so two concurrent adds cannot both win.
+   */
+  add<T = unknown>(key: string, value: T, ttlMs?: number): Promise<boolean>;
   has(key: string): Promise<boolean>;
   delete(key: string): Promise<boolean>;
   /**
@@ -62,6 +68,21 @@ export function createKvStore(namespace = ""): KvStore {
         .insert(kvTable)
         .values({ key: full(key), value: encoded, expiresAt })
         .onConflictDoUpdate({ target: kvTable.key, set: { value: encoded, expiresAt } });
+    },
+
+    async add<T>(key: string, value: T, ttlMs?: number): Promise<boolean> {
+      const expiresAt = ttlMs ? new Date(Date.now() + ttlMs) : null;
+      const encoded = JSON.stringify(value);
+      const written = await db
+        .insert(kvTable)
+        .values({ key: full(key), value: encoded, expiresAt })
+        .onConflictDoUpdate({
+          target: kvTable.key,
+          set: { value: encoded, expiresAt },
+          setWhere: and(isNotNull(kvTable.expiresAt), lte(kvTable.expiresAt, new Date())),
+        })
+        .returning({ key: kvTable.key });
+      return written.length > 0;
     },
 
     async has(key: string): Promise<boolean> {

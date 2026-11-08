@@ -26,16 +26,17 @@ const cache = createNamespaceKv("cache"); // keys stored as "cache:<key>", retur
 await cache.set("users", [...], 60_000);
 ```
 
-| Method                    | Behaviour                                                               |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `get(key)`                | `undefined` when missing or expired (an expired row is deleted on read) |
-| `set(key, value, ttlMs?)` | Upsert; the value is `JSON.stringify`-ed                                |
-| `has(key)`                | `get(key) !== undefined`                                                |
-| `delete(key)`             | `true` when a row existed                                               |
-| `take(key)`               | Delete a live entry and return its value in one `DELETE … RETURNING`    |
-| `claim(key, intervalMs)`  | One compare-and-set upsert: `true` at most once per interval            |
-| `list(prefix?)`           | Live entries whose key starts with `prefix` (`_`/`%` are escaped)       |
-| `clear(prefix?)`          | Delete every key with the prefix, expired or not; returns the count     |
+| Method                    | Behaviour                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `get(key)`                | `undefined` when missing or expired (an expired row is deleted on read)                                              |
+| `set(key, value, ttlMs?)` | Upsert; the value is `JSON.stringify`-ed                                                                             |
+| `add(key, value, ttlMs?)` | Insert only, in one statement: `false` (nothing written) when a live entry holds the key; an expired one is replaced |
+| `has(key)`                | `get(key) !== undefined`                                                                                             |
+| `delete(key)`             | `true` when a row existed                                                                                            |
+| `take(key)`               | Delete a live entry and return its value in one `DELETE … RETURNING`                                                 |
+| `claim(key, intervalMs)`  | One compare-and-set upsert: `true` at most once per interval                                                         |
+| `list(prefix?)`           | Live entries whose key starts with `prefix` (`_`/`%` are escaped)                                                    |
+| `clear(prefix?)`          | Delete every key with the prefix, expired or not; returns the count                                                  |
 
 `take` is how a single-use value is consumed: of any number of concurrent
 `take`s of one key, exactly one gets the value, so a challenge or one-time code

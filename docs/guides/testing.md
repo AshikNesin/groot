@@ -135,6 +135,16 @@ Call them directly; the database is real, so there is nothing to mock
 (`tests/server/core/kv.test.ts`, `tests/server/jobs/queue.test.ts`). Reach for
 `vi.mock` only for external services.
 
+### A client component
+
+Render it the way `main.tsx` mounts the app: a client from
+`createShellQueryClient({ queries: { retry: false } })` in a
+`ShellQueryProvider`, and `GrootUIProvider` for confirmations and toasts. Stub
+`fetch` with `vi.stubGlobal` rather than mocking `apiClient`, so the envelope,
+`ApiError` and the error wording are the real ones, and assert on the toast
+text a person reads (`tests/client/components/shell/AppSettings.test.tsx`,
+`tests/client/lib/query-client.test.tsx`).
+
 ### Dates and time
 
 Both setup files call `pinClockWhileLoadingAndBeforeEachTest()` from
