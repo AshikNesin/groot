@@ -106,7 +106,9 @@ radii, 13px row type, spring motion and fluid hover fill. Its colours still
 come from groot tokens (the "Fluid Functionalism tokens" block in
 `packages/shell/src/index.css`), and its support code lives in
 `packages/ui/vendor/fluid/` (see the README there). Restyle it through those
-tokens, not by editing the vendored files.
+tokens, not by editing the vendored files. The older cmdk-based
+`@groot/ui/command` (`Command`, `CommandDialog`, …) is deprecated in its
+favour and is removed in the next major.
 
 **Keyboard shortcuts go through `@groot/ui/hotkeys`.** It holds the combo
 grammar (`parseShortcut`, `matchesShortcut`, `formatShortcut`, `useIsMac`;
