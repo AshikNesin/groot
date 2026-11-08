@@ -179,6 +179,26 @@ did not word itself falls back to the caller's sentence. `useToastMutation`
 deprecated in favour of `useAction`; both now word errors with
 `describeError`.
 
+## App settings
+
+The Configuration section (`AppSettings`, `@groot/shell/components/AppSettings`)
+keeps data and editor apart:
+
+- `useAppSettingsData()` (`@groot/shell/hooks/useAppSettingsData`) is the data:
+  `settings`, `isLoading`, `isError`, `refresh()`, `get(key)`,
+  `save(key, value, description?)` (a `PUT` upsert),
+  `create(key, value?, description?)` and `remove(key)`. Each call refreshes
+  the list before it resolves and rejects on failure. `create` refuses a key
+  the list holds without a request, and `POST /settings` answers 409 for a key
+  the server holds, so creating never overwrites a value.
+- `useSettingDraft(setting)` (`@groot/shell/hooks/useSettingDraft`) is one
+  setting's editable JSON and description with `isDirty`, `serverChanged`,
+  `discard()` and `parse()` (throws "Invalid JSON format"). A refetch updates
+  a clean draft and leaves a dirty one alone; selecting another setting with
+  unsaved edits asks first.
+- `useAppSettings()` is the old combined hook, deprecated and kept with its
+  shape on top of these two.
+
 ## UI system
 
 Primitives live in [`@groot/ui`](../../packages/ui) (shadcn-style, on Radix

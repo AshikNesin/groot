@@ -94,7 +94,7 @@ import { jobsApi as jobsApiFromModule } from "@groot/jobs/client/api";
 import { JobDetail as JobDetailPage } from "@groot/jobs/client/JobDetail";
 import { Jobs as JobsPage } from "@groot/jobs/client/Jobs";
 import { type Job, type JobStats, type JobName } from "@groot/jobs/client/types";
-import { formatJobId } from "@groot/jobs/client/utils";
+import { formatJobId, parseJobData, withJobToast } from "@groot/jobs/client/utils";
 import { STATE_TABS } from "@groot/jobs/client/constants";
 import { JobJsonBlock } from "@groot/jobs/client/components/JobJsonBlock";
 import { JobsTable } from "@groot/jobs/client/components/JobsTable";
@@ -125,6 +125,15 @@ import { formatRelativeTime } from "@groot/shell/lib/utils";
 import { useAuthStore } from "@groot/shell/store/auth";
 import { useStorageFiles, type StorageFile } from "@groot/shell/pages/storage/hooks/useStorage";
 import { useAppSettings, type AppSetting } from "@groot/shell/hooks/useAppSettings";
+import { useAppSettingsData } from "@groot/shell/hooks/useAppSettingsData";
+import { useSettingDraft } from "@groot/shell/hooks/useSettingDraft";
+import { useToastMutation } from "@groot/shell/hooks/useToastMutation";
+import {
+  createShellQueryClient,
+  ShellQueryProvider,
+  SHELL_QUERY_DEFAULTS,
+} from "@groot/shell/lib/query-client";
+import { describeError, toastError, useAction, type ActionResult } from "@groot/shell/lib/feedback";
 // Shell pages and guards an app mounts as routes (or leaves out).
 import { Login } from "@groot/shell/pages/auth/Login";
 import { Setup } from "@groot/shell/pages/auth/Setup";
@@ -242,6 +251,8 @@ const checks = {
     JobDetail,
     JobDetailPage,
     formatJobId,
+    parseJobData,
+    withJobToast,
     JobJsonBlock,
     JobsTable,
     JobLogs,
@@ -272,6 +283,14 @@ const checks = {
     useAuthStore,
     useStorageFiles,
     useAppSettings,
+    useAppSettingsData,
+    useSettingDraft,
+    useToastMutation,
+    createShellQueryClient,
+    ShellQueryProvider,
+    describeError,
+    toastError,
+    useAction,
   ],
   core: [db, users, HttpError, config, defineConfig, kv, getContentType, sanitizeFileName, logger],
   ai: [
@@ -390,6 +409,9 @@ export type JobQueryShape = JobQueryResponse;
 export type DashboardJob = Job;
 export type StoredFile = StorageFile;
 export type KitSetting = AppSetting;
+export const shellStaleTime: number = SHELL_QUERY_DEFAULTS.queries.staleTime;
+export const offlineWording: string = describeError(new TypeError("Failed to fetch"), "fallback");
+export type KitActionResult = ActionResult<AppSetting>;
 export type AppConfig = CoreConfig;
 export const jobStatesProbed: boolean = jobStates !== undefined;
 export const confirmHookShape: string = typeof useConfirm();
@@ -448,8 +470,17 @@ export function KitConsumers() {
   const confirm = useConfirm();
   const storageFiles = useStorageFiles("tmp/");
   const appSettings = useAppSettings();
+  const settingsData = useAppSettingsData();
+  const draft = useSettingDraft(settingsData.get("theme"));
+  const createSetting = useAction((key: string) => settingsData.create(key), {
+    success: (created) => `Created ${created.key}`,
+    errorTitle: "Create failed",
+    fallback: "Unable to create setting",
+  });
   void confirm;
   void storageFiles;
   void appSettings;
+  void draft.isDirty;
+  void createSetting.run;
   return <KitConsumerPage>consumer fixture compiled</KitConsumerPage>;
 }

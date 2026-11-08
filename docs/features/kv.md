@@ -23,14 +23,15 @@ const cache = createNamespaceKv("cache"); // keys stored as "cache:<key>", retur
 await cache.set("users", [...], 60_000);
 ```
 
-| Method                    | Behaviour                                                               |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `get(key)`                | `undefined` when missing or expired (an expired row is deleted on read) |
-| `set(key, value, ttlMs?)` | Upsert; the value is `JSON.stringify`-ed                                |
-| `has(key)`                | `get(key) !== undefined`                                                |
-| `delete(key)`             | `true` when a row existed                                               |
-| `list(prefix?)`           | Live entries whose key starts with `prefix` (`_`/`%` are escaped)       |
-| `clear(prefix?)`          | Delete every key with the prefix, expired or not; returns the count     |
+| Method                    | Behaviour                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `get(key)`                | `undefined` when missing or expired (an expired row is deleted on read)                                              |
+| `set(key, value, ttlMs?)` | Upsert; the value is `JSON.stringify`-ed                                                                             |
+| `add(key, value, ttlMs?)` | Insert only, in one statement: `false` (nothing written) when a live entry holds the key; an expired one is replaced |
+| `has(key)`                | `get(key) !== undefined`                                                                                             |
+| `delete(key)`             | `true` when a row existed                                                                                            |
+| `list(prefix?)`           | Live entries whose key starts with `prefix` (`_`/`%` are escaped)                                                    |
+| `clear(prefix?)`          | Delete every key with the prefix, expired or not; returns the count                                                  |
 
 A namespaced store applies its prefix to every method, so `cache.clear()` only
 removes `cache:` keys. On the root `kv`, `clear()` with no prefix empties the
