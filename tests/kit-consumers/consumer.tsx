@@ -163,6 +163,7 @@ import { toPiContext as toPiContextFromModule } from "@groot/ai/messages";
 import { resolveModel as resolveModelFromModule } from "@groot/ai/model";
 import { definePrompt as definePromptFromModule } from "@groot/ai/prompt";
 import { zodToTypeBox as zodToTypeBoxFromModule } from "@groot/ai/schema";
+import { registerFauxProvider, type FauxResponseStep } from "@groot/ai/testing";
 import { Type, type AIConfig, type AnyModel } from "@groot/ai/types";
 
 // typeof checks: the imported values carry the shapes downstream code relies on.
@@ -290,6 +291,7 @@ const checks = {
     zodToTypeBox,
     zodToTypeBoxFromModule,
     Type,
+    registerFauxProvider,
   ],
 };
 export { checks };
@@ -380,6 +382,7 @@ export type AiConfigShape = AIConfig;
 export type AiModel = AnyModel;
 export type AiCapabilities = ModelCapabilities;
 export type AiComplete = CompleteParams;
+export type AiFauxStep = FauxResponseStep;
 export type ErrorShape = HttpErrorOutput["code"];
 export const jobStates: typeof JOB_STATES = JOB_STATES;
 export const failedJobActions: JobAction[] = allowedJobActions("failed");
