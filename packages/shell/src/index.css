@@ -3,7 +3,6 @@
 @import "tailwindcss" source("../../..");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -531,5 +530,7 @@
   }
   html {
     @apply font-sans;
+    /* The page's own scrollbar takes its color from the root element, not body. */
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent;
   }
 }

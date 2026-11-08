@@ -14,6 +14,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
 import { startWebApp } from "./app";
 import { openDatabase } from "./db/node";
+import { isAssetRequest } from "./static-assets";
 
 /**
  * Node entry: SQLite on disk, uploads on the local filesystem, jobs on a
@@ -115,6 +116,12 @@ async function createProductionServer(): Promise<http.Server> {
   );
   app.get("*", (c) => {
     if (c.req.path.startsWith("/api/")) return c.notFound();
+    // A missing build file must 404, not get index.html with a 200: a stale
+    // tab importing an old chunk would run HTML as JS, and a CDN would cache
+    // that HTML under the asset's URL.
+    if (isAssetRequest(c.req.path)) {
+      return c.text("Not found", 404, { "Cache-Control": "no-store" });
+    }
     return c.html(indexHtml, 200, { "Cache-Control": "no-cache" });
   });
 

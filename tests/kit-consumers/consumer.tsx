@@ -27,7 +27,7 @@ import { copyFile } from "@groot/core/storage/storage.service";
 // Every other explicit @groot/ui entrypoint (census: groot apps/packages,
 // tests, and the finance app).
 import { Badge } from "@groot/ui/badge";
-import { Breadcrumb as UiBreadcrumb } from "@groot/ui/breadcrumb";
+import { Breadcrumb as UiBreadcrumb, Breadcrumbs } from "@groot/ui/breadcrumb";
 import { Button, type ButtonProps } from "@groot/ui/button";
 import { Card, CardContent } from "@groot/ui/card";
 import { Checkbox } from "@groot/ui/checkbox";
@@ -57,6 +57,7 @@ import { Table, TableBody } from "@groot/ui/table";
 import { Tabs, TabsList } from "@groot/ui/tabs";
 import { Textarea } from "@groot/ui/textarea";
 import { Text } from "@groot/ui/typography";
+import { FluidHighlight, spring, useModalPresence } from "@groot/ui/motion";
 
 // The @groot/ui barrel, alongside the subpaths above.
 import { Button as ButtonFromBarrel, Toaster as ToasterFromBarrel } from "@groot/ui";
@@ -168,9 +169,11 @@ import { Type, type AIConfig, type AnyModel } from "@groot/ai/types";
 const checks = {
   restoredKit: [Alert, Pagination, Select, Tooltip, addBreadcrumb, logPerformance, copyFile],
   uiBarrel: [ButtonFromBarrel, ToasterFromBarrel, Form, Field],
+  uiMotion: [FluidHighlight, spring.slow, useModalPresence],
   uiKit: [
     Badge,
     UiBreadcrumb,
+    Breadcrumbs,
     Button,
     Card,
     Checkbox,
@@ -398,7 +401,14 @@ function KitConsumerPage({ children }: { children: ReactNode }) {
         <ShellProvider config={shellConfig}>
           <Layout header={<span />} commandGroups={commandGroups} padded={false} />
         </ShellProvider>
-        <PageLayout title="Kit consumers">
+        <PageLayout
+          title="Kit consumers"
+          breadcrumb={
+            <Breadcrumbs page="Kit consumers">
+              <a href="/">Home</a>
+            </Breadcrumbs>
+          }
+        >
           <Card>
             <CardContent>
               <Text variant="title">Kit surface</Text>
