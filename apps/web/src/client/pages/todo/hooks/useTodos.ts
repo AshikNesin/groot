@@ -1,58 +1,32 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@groot/shell/lib/api";
+// Wire types from the server's zod-only schema module (type-only, erased at build).
+import type {
+  CreateTodoInput,
+  Todo,
+  UpdateTodoInput,
+} from "../../../../server/api/todo/todo.schema";
 
-export interface Todo {
-  id: number;
-  title: string;
-  completed: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
+export type { Todo };
 
-export interface CreateTodoDTO {
-  title: string;
-  completed?: boolean;
-}
-
-export interface UpdateTodoDTO {
-  id: number;
-  data: Partial<CreateTodoDTO>;
-}
+/** The React Query key of the todo list; every todo mutation invalidates it. */
+export const TODOS_KEY = ["todos"] as const;
 
 export function useTodos() {
   return useQuery({
-    queryKey: ["todos"],
+    queryKey: TODOS_KEY,
     queryFn: () => apiClient.get<Todo[]>("/todos"),
   });
 }
 
-export function useCreateTodo() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (input: CreateTodoDTO) => apiClient.post<Todo>("/todos", input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["todos"] });
-    },
-  });
-}
-
-export function useUpdateTodo() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: UpdateTodoDTO) => apiClient.put<Todo>(`/todos/${id}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["todos"] });
-    },
-  });
-}
-
-export function useDeleteTodo() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => apiClient.delete(`/todos/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["todos"] });
-    },
-  });
-}
+/**
+ * The todo API calls. They reject on failure; the page runs them through
+ * `useAction` (`@groot/shell/lib/feedback`), which toasts and invalidates
+ * `TODOS_KEY`.
+ */
+export const todosApi = {
+  create: (input: CreateTodoInput) => apiClient.post<Todo>("/todos", input),
+  update: ({ id, data }: { id: number; data: UpdateTodoInput }) =>
+    apiClient.put<Todo>(`/todos/${id}`, data),
+  remove: (id: number) => apiClient.delete(`/todos/${id}`),
+};
