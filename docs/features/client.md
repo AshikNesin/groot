@@ -110,9 +110,20 @@ wire-type rule in [`AGENTS.md`](../../AGENTS.md).
 
 ## Data fetching
 
-- The `QueryClient` is created in `apps/web/src/client/main.tsx`: queries stay
-  fresh for 5 minutes, refetch on window focus and reconnect, and retry once.
+- The `QueryClient` comes from `createShellQueryClient(overrides?)`
+  (`@groot/shell/lib/query-client`), which owns the defaults
+  (`SHELL_QUERY_DEFAULTS`): queries stay fresh for 5 minutes, live in the
+  cache for 30, refetch on window focus and reconnect, and retry once.
   Mutations never retry, because a repeated POST can create a duplicate.
+  Overrides merge per section (`{ queries: { retry: false } }` in tests).
+- `main.tsx` mounts it with `<ShellQueryProvider client={…}>`, which resets
+  the cache whenever the auth store's `generation` changes: every sign-in,
+  sign-out and session-invalid 401. Query keys (`["passkeys"]`,
+  `["app-settings"]`, `["todos"]`) say nothing about the user, so without the
+  reset the next account would be served the last one's data. Inactive
+  queries and the mutation cache are dropped; mounted queries lose their data
+  at once and refetch as the new session. A client provided some other way
+  can call `bindQueryClientToSession(client)` instead.
 - Feature hooks (e.g. `useTodos`) wrap list + CRUD mutations and invalidate
   caches after each mutation.
 - `useToastMutation(fn, { success, error, onSuccess })`
