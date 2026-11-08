@@ -48,7 +48,8 @@ if (config.sentry.dsn) {
     dsn: config.sentry.dsn,
     release: config.sentry.release,
     environment: env.NODE_ENV,
-    sendDefaultPii: true,
+    // Sentry 11 dropped sendDefaultPii: its dataCollection defaults already
+    // attach user info, cookies and headers.
   });
   captureException = (error, extra) => Sentry.captureException(error, { extra });
 }
