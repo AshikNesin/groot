@@ -28,7 +28,7 @@ R1 to R9 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | No transactions in `packages/`; D1 has none.                       | R7                                         |
 | Only `bootstrap()` sets `db`; never open a driver.                 | R8a, R8b                                   |
 | Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.       | `tests/server/setup.ts` freezes `Date`     |
-| Only the session guard throws `sessionInvalid()`.                  | R9                                         |
+| Only the session guard sets the `SESSION_INVALID` code.            | R9                                         |
 | Turn each operator correction into a row here.                     | Judgment, see below                        |
 
 Wire types are R1's one exception: `import type` from `@groot/core` or

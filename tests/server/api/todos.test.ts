@@ -1,16 +1,18 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import type { Todo as TodoRow } from "../../../apps/web/src/server/db/schema";
+import type { Todo } from "../../../apps/web/src/server/api/todo/todo.schema";
 import { api, createTestApp, signIn } from "../helpers";
 
 const app = createTestApp();
 
-interface Todo {
-  id: number;
-  title: string;
-  completed: boolean;
-  createdAt: string;
-}
+/** A row as JSON carries it: every `Date` becomes an ISO string. */
+type OverJson<Row> = { [K in keyof Row]: Row[K] extends Date ? string : Row[K] };
 
 describe("todos API", () => {
+  it("publishes a wire type that matches the table", () => {
+    expectTypeOf<Todo>().toEqualTypeOf<OverJson<TodoRow>>();
+  });
+
   it("supports the CRUD cycle", async () => {
     const { token } = await signIn(app);
 

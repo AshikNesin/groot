@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
 import { bootstrap, type BootstrapOptions } from "@groot/core/bootstrap";
 import type { AppEnv } from "@groot/core/types";
-import { jwtAuthMiddleware } from "@groot/core/middlewares/jwt-auth.middleware";
+import { requireSession } from "@groot/core/session";
 import authRoutes from "@groot/core/auth/auth.routes";
 import passkeyRoutes from "@groot/core/passkey/passkey.routes";
 import storageRoutes from "@groot/core/storage/storage.routes";
@@ -12,8 +12,13 @@ import todoRoutes from "./api/todo/todo.routes";
 import { registerTodoJobs } from "./api/todo/todo.jobs";
 import { appConfig } from "./config";
 
-/** What a runtime supplies: its env source and adapters. Everything else is the app's. */
-export type WebRuntime = Omit<BootstrapOptions, "config">;
+/**
+ * What a runtime supplies: its env source and adapters, and how the HTTP app
+ * tells clients apart (`clientAddress`, `rateLimitStore`). Everything else is
+ * the app's.
+ */
+export type WebRuntime = Omit<BootstrapOptions, "config"> &
+  Pick<CreateAppOptions, "clientAddress" | "rateLimitStore">;
 
 /**
  * The one boot sequence for the Node and Workers entries, the scripts and the
@@ -21,9 +26,10 @@ export type WebRuntime = Omit<BootstrapOptions, "config">;
  * build the HTTP app.
  */
 export function startWebApp(runtime: WebRuntime) {
-  bootstrap({ ...runtime, config: appConfig });
+  const { clientAddress, rateLimitStore, ...adapters } = runtime;
+  bootstrap({ ...adapters, config: appConfig });
   registerJobHandlers();
-  return createWebApp();
+  return createWebApp({ clientAddress, rateLimitStore });
 }
 
 /** Register every feature's job handlers. Runs before `startWorkers()` / the first tick. */
@@ -43,7 +49,7 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
 
       // Protected (JWT cookie or bearer token)
       const api = new Hono<AppEnv>();
-      api.use(jwtAuthMiddleware);
+      api.use(requireSession);
       api.route("/todos", todoRoutes);
       api.route("/jobs", jobRoutes);
       api.route("/storage", storageRoutes);

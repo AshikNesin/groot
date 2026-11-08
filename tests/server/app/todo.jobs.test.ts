@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { db } from "@groot/core/database";
-import { addJob, clearJobHandlers, getRegisteredHandlers, runTick, jobs } from "@groot/jobs/server";
+import { addJob, getRegisteredHandlers, jobRunner, runTick, jobs } from "@groot/jobs/server";
 import { todos } from "../../../apps/web/src/server/db/schema";
 import { registerTodoJobs } from "../../../apps/web/src/server/api/todo/todo.jobs";
 
 beforeEach(async () => {
-  clearJobHandlers();
+  jobRunner.reset();
   await db.delete(todos);
 });
 

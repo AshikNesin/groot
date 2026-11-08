@@ -11,6 +11,7 @@
     "./model": "./src/model.ts",
     "./prompt": "./src/prompt.ts",
     "./schema": "./src/schema.ts",
+    "./testing": "./src/testing.ts",
     "./types": "./src/types.ts"
   },
   "dependencies": {

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { toast } from "sonner";
 import { useState } from "react";
 import { Plus, Check, Trash2, Loader2, ListChecks, RotateCcw } from "lucide-react";
 import { Button } from "@groot/ui/button";
@@ -19,7 +18,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@groot/ui/dialog";
-import { useCreateTodo, useDeleteTodo, useTodos, useUpdateTodo } from "./hooks/useTodos";
+import { TODOS_KEY, todosApi, useTodos } from "./hooks/useTodos";
+import { useAction } from "@groot/shell/lib/feedback";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { cn } from "@groot/ui/lib/utils";
 import { listRowClass } from "@groot/ui/list-row";
@@ -30,48 +30,30 @@ const todoSchema = z.object({
 
 export function Todos() {
   const { data: todos, isLoading, isError, refetch } = useTodos();
-  const createTodo = useCreateTodo();
-  const updateTodo = useUpdateTodo();
-  const deleteTodo = useDeleteTodo();
   // Bumping this key remounts (and thus resets) the create form after a submit.
   const [formKey, setFormKey] = useState(0);
 
-  const onSubmit = async (values: { title: string }) => {
-    try {
-      await createTodo.mutateAsync({ title: values.title });
-      toast.success("Success", { description: "Todo created" });
-      setFormKey((k) => k + 1);
-    } catch (error) {
-      console.error(error);
-      toast.error("Error", {
-        description: "Unable to create todo",
-      });
-    }
-  };
-
-  const toggleTodo = async (id: number, completed: boolean) => {
-    try {
-      await updateTodo.mutateAsync({ id, data: { completed } });
-      toast.success("Updated", { description: "Todo status updated" });
-    } catch (error) {
-      console.error(error);
-      toast.error("Error", {
-        description: "Unable to update todo",
-      });
-    }
-  };
-
-  const removeTodo = async (id: number) => {
-    try {
-      await deleteTodo.mutateAsync(id);
-      toast.success("Deleted", { description: "Todo removed" });
-    } catch (error) {
-      console.error(error);
-      toast.error("Error", {
-        description: "Unable to delete todo",
-      });
-    }
-  };
+  // Each action toasts its outcome (failures worded by describeError),
+  // ignores a second click while it runs, and refetches the list.
+  const createTodo = useAction(todosApi.create, {
+    success: { title: "Success", description: "Todo created" },
+    errorTitle: "Error",
+    fallback: "Unable to create todo",
+    invalidate: [TODOS_KEY],
+    onSuccess: () => setFormKey((k) => k + 1),
+  });
+  const updateTodo = useAction(todosApi.update, {
+    success: { title: "Updated", description: "Todo status updated" },
+    errorTitle: "Error",
+    fallback: "Unable to update todo",
+    invalidate: [TODOS_KEY],
+  });
+  const deleteTodo = useAction(todosApi.remove, {
+    success: { title: "Deleted", description: "Todo removed" },
+    errorTitle: "Error",
+    fallback: "Unable to delete todo",
+    invalidate: [TODOS_KEY],
+  });
 
   const actions = (
     <Dialog>
@@ -90,7 +72,9 @@ export function Todos() {
           key={formKey}
           schema={todoSchema}
           defaultValues={{ title: "" }}
-          onSubmit={onSubmit}
+          onSubmit={async (values) => {
+            await createTodo.run({ title: values.title });
+          }}
           className="space-y-4"
         >
           <FormField name="title" label="Title">
@@ -167,7 +151,9 @@ export function Todos() {
               <li key={todo.id} className={cn(listRowClass, "group")}>
                 <Checkbox
                   checked={todo.completed}
-                  onCheckedChange={(checked) => toggleTodo(todo.id, checked === true)}
+                  onCheckedChange={(checked) =>
+                    void updateTodo.run({ id: todo.id, data: { completed: checked === true } })
+                  }
                   disabled={updateTodo.isPending}
                   aria-label={`Mark ${todo.title} as ${todo.completed ? "pending" : "done"}`}
                 />
@@ -188,7 +174,7 @@ export function Todos() {
                   variant="ghost"
                   size="icon-sm"
                   disabled={deleteTodo.isPending}
-                  onClick={() => removeTodo(todo.id)}
+                  onClick={() => void deleteTodo.run(todo.id)}
                   aria-label={`Delete ${todo.title}`}
                   className="text-muted-foreground hover:text-destructive"
                 >

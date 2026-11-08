@@ -3,11 +3,14 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getRequestListener, serve } from "@hono/node-server";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
 import { logger } from "@groot/core/logger";
 import { markShuttingDown } from "@groot/core/app";
+import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
+import { peerClientAddress } from "@groot/core/utils/client-ip";
 import type { ErrorReporter } from "@groot/core/errors";
 import { localStorage, uploadsRoot } from "@groot/core/storage/node";
 import { notificationService } from "@groot/core/notification/notification.service";
@@ -40,6 +43,9 @@ const app = startWebApp({
   db: (validated) => openDatabase(validated.DATABASE_URL),
   storage: (validated) => localStorage(uploadsRoot(validated)),
   reportError: (error, context) => captureException?.(error, context),
+  // The socket peer, or the hop a TRUSTED_PROXIES proxy vouches for.
+  clientAddress: peerClientAddress((c) => getConnInfo(c).remote.address),
+  rateLimitStore: memoryRateLimitStore(),
 });
 
 if (config.sentry.dsn) {
