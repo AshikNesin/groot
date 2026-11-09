@@ -167,6 +167,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261108.1
         version: 5.20261108.1
+      '@earendil-works/pi-schema':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.65.0
