@@ -123,7 +123,8 @@ Node 26; revisit if either changes.
   `./local/uploads` otherwise. Set `UPLOADS_DIR` to move them.
 - **Graceful shutdown**: on `SIGTERM` the server flips `/health` to 503, waits
   two seconds for the load balancer, stops the job poller (waiting for the
-  in-flight tick), closes the listener and exits.
+  in-flight tick), closes the listener and exits. A second `SIGTERM` or
+  `SIGINT` during that drain exits at once.
 - **Scaling**: one replica. The poller, the SQLite file and in-memory rate
   limits all assume a single process. Need more? That is what the Workers
   target is for.

@@ -48,11 +48,12 @@ What ships in the box and how to use or extend it.
 
 Lookup material.
 
-| Document                                                   | What it covers                                       |
-| ---------------------------------------------------------- | ---------------------------------------------------- |
-| [`reference/config.md`](./reference/config.md)             | `AppConfig` defaults and `defineConfig()` overrides  |
-| [`reference/api-requests.md`](./reference/api-requests.md) | Copy-ready `curl` recipes with expected status codes |
-| [`adr/`](./adr/README.md)                                  | Architecture decision records (the _why_)            |
+| Document                                                       | What it covers                                       |
+| -------------------------------------------------------------- | ---------------------------------------------------- |
+| [`reference/config.md`](./reference/config.md)                 | `AppConfig` defaults and `defineConfig()` overrides  |
+| [`reference/api-requests.md`](./reference/api-requests.md)     | Copy-ready `curl` recipes with expected status codes |
+| [`reference/state-machines.md`](./reference/state-machines.md) | Every state machine: its states, owner and test      |
+| [`adr/`](./adr/README.md)                                      | Architecture decision records (the _why_)            |
 
 ## API surface
 

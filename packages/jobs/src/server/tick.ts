@@ -36,6 +36,16 @@ function emptyResult(): TickResult {
 }
 
 /**
+ * The runner's one tick slot: `idle`, or `running` a tick. A `runTick()`
+ * while running sets `rerun` instead of starting a second tick; when the tick
+ * settles the slot goes back to `idle` and, if `rerun` was set, an inline
+ * tick starts at once. `stop()` clears `rerun`.
+ */
+type TickSlot =
+  | { status: "idle" }
+  | { status: "running"; tick: Promise<TickResult>; rerun: boolean };
+
+/**
  * Owns all runner state: the handler registry, the in-flight tick and its
  * re-run request, the Node poll timer, and the job transitions wired to nudge
  * this runner. `jobRunner` is the process-wide instance every queue function
@@ -46,8 +56,7 @@ export class JobRunner {
   readonly transitions: JobTransitions = createJobTransitions((job) => this.#nudge(job));
 
   readonly #handlers = new Map<string, JobHandler>();
-  #inFlight: Promise<TickResult> | null = null;
-  #rerunRequested = false;
+  #slot: TickSlot = { status: "idle" };
   #timer: ReturnType<typeof setInterval> | null = null;
 
   /** Register (or replace) the handler for `name`. */
@@ -70,29 +79,28 @@ export class JobRunner {
    * next poll.
    */
   runTick(options: TickOptions = {}): Promise<TickResult> {
-    if (this.#inFlight) {
-      this.#rerunRequested = true;
-      return this.#inFlight;
+    if (this.#slot.status === "running") {
+      this.#slot = { ...this.#slot, rerun: true };
+      return this.#slot.tick;
     }
-    this.#inFlight = this.#tick(options)
+    const tick = this.#tick(options)
       .catch((error: unknown) => {
         logger.error({ err: error }, "Job tick failed");
         reportError(error, { component: "jobs" });
         return emptyResult();
       })
       .finally(() => {
-        this.#inFlight = null;
-        if (this.#rerunRequested) {
-          this.#rerunRequested = false;
-          void this.runTick(INLINE_TICK);
-        }
+        const rerun = this.#slot.status === "running" && this.#slot.rerun;
+        this.#slot = { status: "idle" };
+        if (rerun) void this.runTick(INLINE_TICK);
       });
-    return this.#inFlight;
+    this.#slot = { status: "running", tick, rerun: false };
+    return tick;
   }
 
   /** Resolves when no tick is running, including a re-run a tick asked for. */
   async idle(): Promise<void> {
-    while (this.#inFlight) await this.#inFlight;
+    while (this.#slot.status === "running") await this.#slot.tick;
   }
 
   /**
@@ -125,7 +133,7 @@ export class JobRunner {
   async stop(): Promise<void> {
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = null;
-    this.#rerunRequested = false;
+    this.#dropRerun();
     await this.idle();
   }
 
@@ -138,8 +146,13 @@ export class JobRunner {
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = null;
     this.#handlers.clear();
-    this.#rerunRequested = false;
+    this.#dropRerun();
     nextHousekeepingCheck = 0;
+  }
+
+  /** Forget a re-run the running tick was asked for; the tick itself finishes. */
+  #dropRerun(): void {
+    if (this.#slot.status === "running") this.#slot = { ...this.#slot, rerun: false };
   }
 
   /**
