@@ -15,6 +15,13 @@
       "when": 1793422424873,
       "tag": "0001_housekeeping_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1794253122225,
+      "tag": "0002_todo_completed_at",
+      "breakpoints": true
     }
   ]
 }

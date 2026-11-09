@@ -5,7 +5,12 @@ export const createTodoSchema = z.object({
   completed: z.boolean().optional().default(false),
 });
 
-export const updateTodoSchema = createTodoSchema.partial();
+// Not `createTodoSchema.partial()`: that keeps `completed`'s default, so a
+// title-only update would silently reopen a done todo. Omitted means unchanged.
+export const updateTodoSchema = z.object({
+  title: z.string().min(1, "Title is required").optional(),
+  completed: z.boolean().optional(),
+});
 
 export type CreateTodoDTO = z.infer<typeof createTodoSchema>;
 export type UpdateTodoDTO = z.infer<typeof updateTodoSchema>;
@@ -25,6 +30,8 @@ export interface Todo {
   id: number;
   title: string;
   completed: boolean;
+  /** When it was marked done; null while open. */
+  completedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

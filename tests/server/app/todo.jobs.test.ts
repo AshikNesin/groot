@@ -16,20 +16,22 @@ describe("todo jobs", () => {
     expect(getRegisteredHandlers().sort()).toEqual(["todo-cleanup", "todo-summary"]);
   });
 
-  it("todo-cleanup deletes old completed todos only", async () => {
+  it("todo-cleanup deletes todos completed long ago only", async () => {
     registerTodoJobs();
     const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
     await db.insert(todos).values([
-      { title: "old done", completed: true, createdAt: old, updatedAt: old },
+      { title: "old done", completed: true, completedAt: old, createdAt: old, updatedAt: old },
       { title: "old open", completed: false, createdAt: old, updatedAt: old },
-      { title: "fresh done", completed: true },
+      { title: "fresh done", completed: true, completedAt: new Date() },
+      // Done long ago, edited today: the edit does not restart the clock.
+      { title: "old done, edited", completed: true, completedAt: old, createdAt: old },
     ]);
 
     const id = await addJob("todo-cleanup", { daysToKeep: 30 });
     await runTick();
 
     const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
-    expect(job).toMatchObject({ state: "completed", output: { deleted: 1, daysToKeep: 30 } });
+    expect(job).toMatchObject({ state: "completed", output: { deleted: 2, daysToKeep: 30 } });
     expect(
       (await db.select({ title: todos.title }).from(todos)).map((t) => t.title).sort(),
     ).toEqual(["fresh done", "old open"]);

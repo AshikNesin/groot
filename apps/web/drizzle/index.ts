@@ -2,8 +2,10 @@
 // The Workers entry applies these on first request; Node uses drizzle's migrator directly.
 import m0 from "./0000_init.sql";
 import m1 from "./0001_housekeeping_indexes.sql";
+import m2 from "./0002_todo_completed_at.sql";
 
 export const migrations = [
   { name: "0000_init.sql", sql: m0 },
   { name: "0001_housekeeping_indexes.sql", sql: m1 },
+  { name: "0002_todo_completed_at.sql", sql: m2 },
 ];

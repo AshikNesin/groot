@@ -13,14 +13,14 @@ type TodoSummaryJobData = { includeCompleted?: boolean };
 
 const DEFAULT_DAYS_TO_KEEP = 30;
 
-/** Delete completed todos older than `daysToKeep` (default 30). */
+/** Delete todos completed more than `daysToKeep` days ago (default 30). */
 async function todoCleanupHandler(job: JobContext<TodoCleanupJobData>) {
   const daysToKeep = job.data?.daysToKeep ?? DEFAULT_DAYS_TO_KEEP;
   const cutoff = new Date(Date.now() - daysToKeep * 24 * 60 * 60 * 1000);
 
   const deleted = await db
     .delete(todos)
-    .where(and(eq(todos.completed, true), lt(todos.updatedAt, cutoff)))
+    .where(and(eq(todos.completed, true), lt(todos.completedAt, cutoff)))
     .returning({ id: todos.id });
 
   job.logger.info({ deleted: deleted.length, daysToKeep }, "Todo cleanup completed");
