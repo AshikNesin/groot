@@ -85,7 +85,17 @@ async function main(): Promise<void> {
       );
   }
 
+  // The process is `serving`, then `draining` from the first SIGTERM/SIGINT
+  // until it exits. A second signal while draining (Ctrl+C again, or an
+  // orchestrator's SIGINT after its SIGTERM) exits at once instead of starting
+  // a second drain that would close the closed server and cut the first short.
+  let lifecycle: "serving" | "draining" = "serving";
   const shutdown = async (signal: string) => {
+    if (lifecycle === "draining") {
+      logger.warn(`${signal} received while shutting down. Exiting now.`);
+      process.exit(1);
+    }
+    lifecycle = "draining";
     logger.info(`${signal} received. Shutting down gracefully...`);
     markShuttingDown();
     // Give the load balancer a moment to stop routing traffic here.
@@ -95,7 +105,7 @@ async function main(): Promise<void> {
     process.exit(0);
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
-    process.once(signal, () => void shutdown(signal));
+    process.on(signal, () => void shutdown(signal));
   }
 }
 

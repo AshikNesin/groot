@@ -1,0 +1,48 @@
+# State machines
+
+Every value in groot that moves through named states, where its transitions
+live, and the test that pins them. Read the owning file before you change a
+state's behaviour. Add a row when you add a machine.
+
+## How a machine is written here
+
+- **One value, tagged.** The states are one union with a `status` (or
+  `state`) tag, e.g. `{ status: "idle" } | { status: "running"; method }`.
+  Two booleans that must agree are a bug waiting to happen; a tag cannot
+  disagree with itself.
+- **One place moves it.** Each machine has one function, table or
+  compare-and-set statement that changes the state. Every other line reads it.
+- **Allowed moves are data.** When an action is allowed from some states only,
+  list them once (as `JOB_ACTIONS` does) and derive both the server's refusal
+  and the UI's offer from that list.
+- **Guard the double click.** A machine a person drives (a sign-in, a save)
+  ignores a second start while it runs, and the button shows that it runs.
+- **Every state renders.** A load can fail; draw the failure as something the
+  person can still use, not a blank.
+
+## Server
+
+| Machine              | States and moves                                                                                                                              | Owner                                                                                                                                                 | Pinned by                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Job                  | `created → active → completed / failed`, retries back to `created`; operator actions per `JOB_ACTIONS` (retry, rerun, resume, cancel, delete) | [`packages/jobs/src/lifecycle.ts`](../../packages/jobs/src/lifecycle.ts), writes in [`transitions.ts`](../../packages/jobs/src/server/transitions.ts) | [`tests/server/jobs/queue.test.ts`](../../tests/server/jobs/queue.test.ts)   |
+| Job runner tick slot | `idle → running`; a `runTick()` while running sets `rerun`, which starts one inline tick after it; `stop()` clears `rerun`                    | [`packages/jobs/src/server/tick.ts`](../../packages/jobs/src/server/tick.ts)                                                                          | [`tests/server/jobs/runner.test.ts`](../../tests/server/jobs/runner.test.ts) |
+| Passkey challenge    | issued for `authenticate` or `register` (a user) → consumed once by the matching verify, or expired after 5 minutes                           | [`packages/core/src/passkey/passkey.service.ts`](../../packages/core/src/passkey/passkey.service.ts)                                                  | [`tests/server/api/passkey.test.ts`](../../tests/server/api/passkey.test.ts) |
+| First-run setup      | open while no user exists → closed for good once one does (`POST /auth/setup` answers 403)                                                    | [`packages/core/src/auth/auth.service.ts`](../../packages/core/src/auth/auth.service.ts) (`setupFirstUser`)                                           | [`tests/server/api/setup.test.ts`](../../tests/server/api/setup.test.ts)     |
+| Todo                 | `open ↔ completed`; `completedAt` is set on completing and cleared on reopening                                                               | [`apps/web/src/server/api/todo/todo.service.ts`](../../apps/web/src/server/api/todo/todo.service.ts)                                                  | [`tests/server/api/todos.test.ts`](../../tests/server/api/todos.test.ts)     |
+| Health probe         | `ok`, `not_ready` (a readiness check names a reason), `shutting_down` (after `markShuttingDown()`); both 503 states drain traffic             | [`packages/core/src/app.ts`](../../packages/core/src/app.ts)                                                                                          | [`tests/server/app/app.test.ts`](../../tests/server/app/app.test.ts)         |
+| Node process         | `serving → draining` on the first SIGTERM/SIGINT; a second signal while draining exits at once                                                | [`apps/web/src/server/entry.node.ts`](../../apps/web/src/server/entry.node.ts)                                                                        | Manual: send two signals                                                     |
+
+## Client
+
+| Machine                | States and moves                                                                                                                 | Owner                                                                                                                              | Pinned by                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Session                | `unknown → signedOut / signedIn`; every sign-in and sign-out goes through one `change()`; read it with `selectAuthStatus`        | [`packages/shell/src/store/auth.ts`](../../packages/shell/src/store/auth.ts)                                                       | [`tests/client/store/auth.test.ts`](../../tests/client/store/auth.test.ts)                                                 |
+| Sign-in on `/login`    | `idle → running(password \| passkey) → idle`; one method at a time, the running one shows busy and the other is disabled         | [`packages/shell/src/pages/auth/Login.tsx`](../../packages/shell/src/pages/auth/Login.tsx)                                         | [`tests/client/pages/login.test.tsx`](../../tests/client/pages/login.test.tsx)                                             |
+| Setup check            | `undefined` (checking) → `true` (setup needed) or `false` (done, or the check failed); `/login` and `/setup` wait while checking | [`packages/shell/src/hooks/useSetupStatus.ts`](../../packages/shell/src/hooks/useSetupStatus.ts)                                   | [`tests/client/pages/login.test.tsx`](../../tests/client/pages/login.test.tsx)                                             |
+| User action            | `idle → confirming → running → idle`, ending as `ActionResult` (`ok`, or `cancelled` / `busy` / `failed`)                        | [`packages/shell/src/lib/feedback.ts`](../../packages/shell/src/lib/feedback.ts) (`useAction`)                                     | [`tests/client/lib/use-action.test.tsx`](../../tests/client/lib/use-action.test.tsx)                                       |
+| Confirmation dialog    | `closed ↔ open(options)`; a newer `confirm()` resolves the open one `false` before replacing it                                  | [`packages/ui/src/primitives/confirm.tsx`](../../packages/ui/src/primitives/confirm.tsx)                                           | [`tests/client/lib/use-action.test.tsx`](../../tests/client/lib/use-action.test.tsx)                                       |
+| Setting draft          | `clean ↔ dirty`; a clean draft follows the server, a dirty one keeps its edits and reports `serverChanged`                       | [`packages/shell/src/hooks/useSettingDraft.ts`](../../packages/shell/src/hooks/useSettingDraft.ts)                                 | [`tests/client/components/shell/AppSettings.test.tsx`](../../tests/client/components/shell/AppSettings.test.tsx)           |
+| Storage browser dialog | `none`, `createFolder` or `rename(file)`; the selection belongs to one folder and resets on leaving it                           | [`packages/shell/src/pages/storage/hooks/useStorageBrowser.ts`](../../packages/shell/src/pages/storage/hooks/useStorageBrowser.ts) | [`tests/client/pages/storage.test.tsx`](../../tests/client/pages/storage.test.tsx)                                         |
+| Code editor load       | `loading → ready` or `loading → failed`, once per page; `failed` renders a plain textarea that still edits the value             | [`packages/shell/src/components/CodeMirrorEditor.tsx`](../../packages/shell/src/components/CodeMirrorEditor.tsx)                   | [`tests/client/components/shell/CodeMirrorEditor.test.tsx`](../../tests/client/components/shell/CodeMirrorEditor.test.tsx) |
+| Jobs bulk re-run       | the selection's re-runnable subset, by `canApplyJobAction("rerun", state)`; the button counts only those                         | [`packages/jobs/src/client/components/JobsTable.tsx`](../../packages/jobs/src/client/components/JobsTable.tsx)                     | [`tests/client/components/jobs/JobsTable.test.tsx`](../../tests/client/components/jobs/JobsTable.test.tsx)                 |
+| Theme                  | `light`, `dark` or `system`; `system` follows `prefers-color-scheme` while chosen                                                | [`packages/shell/src/lib/theme.ts`](../../packages/shell/src/lib/theme.ts)                                                         | [`tests/client/lib/theme.test.ts`](../../tests/client/lib/theme.test.ts)                                                   |

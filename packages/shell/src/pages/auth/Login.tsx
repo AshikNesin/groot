@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@groot/ui/button";
 import { displayClass, h1Class } from "@groot/ui/typography";
@@ -9,7 +10,7 @@ import { type LoginFeature, useShellConfig } from "@groot/shell/lib/shell-config
 import { useSetupStatus } from "@groot/shell/hooks/useSetupStatus";
 import { z } from "zod";
 import { toast } from "sonner";
-import { LayoutDashboard, ShieldCheck, Zap, ArrowRight, KeyRound } from "lucide-react";
+import { LayoutDashboard, ShieldCheck, Zap, ArrowRight, KeyRound, Loader2 } from "lucide-react";
 
 const isDev = import.meta.env.DEV;
 
@@ -53,6 +54,23 @@ export function returnPath(state: unknown): string {
   return `${from.pathname}${search}${hash}`;
 }
 
+/** The two ways this page signs a person in. */
+type SignInMethod = "password" | "passkey";
+
+/**
+ * The page's sign-in: `idle`, or one method `running`. Only one runs at a
+ * time, so a double click never starts a second WebAuthn ceremony (which the
+ * browser refuses) and a password submit never races a passkey prompt. A run
+ * always ends back in `idle`: on success the page navigates away, on failure
+ * it toasts and the person can try again.
+ */
+type SignInState = { status: "idle" } | { status: "running"; method: SignInMethod };
+
+const SIGN_IN_FAILURE: Record<SignInMethod, { title: string; fallback: string }> = {
+  password: { title: "Login Failed", fallback: "Invalid credentials" },
+  passkey: { title: "Passkey Sign-In Failed", fallback: "Passkey authentication failed" },
+};
+
 export function Login() {
   const login = useAuthStore((state) => state.login);
   const loginWithPasskey = useAuthStore((state) => state.loginWithPasskey);
@@ -69,27 +87,31 @@ export function Login() {
   // A fresh install has nobody to sign in as: send them to first-run setup.
   const needsSetup = useSetupStatus();
 
-  const onSubmit = async (values: LoginValues) => {
+  const [signIn, setSignIn] = useState<SignInState>({ status: "idle" });
+  // The same state, readable before React re-renders: a second click in the
+  // same frame must see the first run.
+  const running = useRef(false);
+
+  const runSignIn = async (method: SignInMethod, attempt: () => Promise<unknown>) => {
+    if (running.current) return;
+    running.current = true;
+    setSignIn({ status: "running", method });
     try {
-      await login(values.email, values.password);
+      await attempt();
       navigate(destination, { replace: true });
     } catch (error) {
-      toast.error("Login Failed", {
-        description: loginErrorDescription(error, "Invalid credentials"),
-      });
+      const { title, fallback } = SIGN_IN_FAILURE[method];
+      toast.error(title, { description: loginErrorDescription(error, fallback) });
+    } finally {
+      running.current = false;
+      setSignIn({ status: "idle" });
     }
   };
 
-  const handlePasskeyLogin = async () => {
-    try {
-      await loginWithPasskey();
-      navigate(destination, { replace: true });
-    } catch (error) {
-      toast.error("Passkey Sign-In Failed", {
-        description: loginErrorDescription(error, "Passkey authentication failed"),
-      });
-    }
-  };
+  const onSubmit = (values: LoginValues) =>
+    runSignIn("password", () => login(values.email, values.password));
+  const handlePasskeyLogin = () => runSignIn("passkey", loginWithPasskey);
+  const busyWith = signIn.status === "running" ? signIn.method : null;
 
   // Wait for the answer rather than flash the form at someone setup is about
   // to redirect. A failed check reads as `false`, so this never blocks sign-in.
@@ -136,9 +158,19 @@ export function Login() {
             <FormField name="password" label="Password">
               <Input type="password" autoComplete="current-password" placeholder="••••••••" />
             </FormField>
-            <Button type="submit" size="lg" className="w-full">
-              Sign In
-              <ArrowRight className="size-4" />
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={busyWith !== null}
+              aria-busy={busyWith === "password"}
+            >
+              {busyWith === "password" ? "Signing in…" : "Sign In"}
+              {busyWith === "password" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <ArrowRight className="size-4" />
+              )}
             </Button>
           </Form>
 
@@ -153,10 +185,16 @@ export function Login() {
             variant="secondary"
             size="lg"
             className="w-full"
-            onClick={handlePasskeyLogin}
+            onClick={() => void handlePasskeyLogin()}
+            disabled={busyWith !== null}
+            aria-busy={busyWith === "passkey"}
           >
-            <KeyRound className="size-4" />
-            Sign in with passkey
+            {busyWith === "passkey" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <KeyRound className="size-4" />
+            )}
+            {busyWith === "passkey" ? "Waiting for passkey…" : "Sign in with passkey"}
           </Button>
         </div>
       </div>

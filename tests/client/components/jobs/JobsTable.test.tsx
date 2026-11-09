@@ -73,22 +73,32 @@ describe("JobsTable", () => {
     expect(within(row("aaaaaa")).getByRole("link")).toHaveAttribute("href", "/jobs/aaaaaaaa-1");
   });
 
-  it("selects rows by id and re-runs the selection after confirming", async () => {
+  it("selects rows by id and re-runs the finished ones after confirming", async () => {
     vi.mocked(jobsApi.rerunJobs).mockResolvedValue([
       { jobId: "aaaaaaaa-1", success: true, newJobId: "n1" },
-      { jobId: "cccccccc-3", success: true, newJobId: "n3" },
     ]);
     const user = userEvent.setup();
     renderTable();
 
     await user.click(within(row("aaaaaa")).getByRole("checkbox"));
     await user.click(within(row("cccccc")).getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Rerun 2" }));
+    // The active job is selected but not re-runnable, so it is neither counted nor sent.
+    const rerun = screen.getByRole("button", { name: "Rerun 1" });
+    expect(rerun).toHaveAttribute("title", "Only completed and failed jobs can be re-run");
+    await user.click(rerun);
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Re-run" }));
 
-    expect(jobsApi.rerunJobs).toHaveBeenCalledWith(["aaaaaaaa-1", "cccccccc-3"]);
+    expect(jobsApi.rerunJobs).toHaveBeenCalledWith(["aaaaaaaa-1"]);
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Rerun/ })).toBeNull());
+  });
+
+  it("disables bulk re-run when no selected job can be re-run", async () => {
+    const user = userEvent.setup();
+    renderTable();
+
+    await user.click(within(row("cccccc")).getByRole("checkbox"));
+    expect(screen.getByRole("button", { name: "Rerun 0" })).toBeDisabled();
   });
 
   it("selects and clears every row with select all", async () => {
@@ -97,7 +107,7 @@ describe("JobsTable", () => {
     const selectAll = screen.getByRole("checkbox", { name: "Select all" });
 
     await user.click(selectAll);
-    expect(screen.getByRole("button", { name: "Rerun 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rerun 2" })).toBeInTheDocument();
     expect(within(row("bbbbbb")).getByRole("checkbox")).toBeChecked();
 
     await user.click(selectAll);

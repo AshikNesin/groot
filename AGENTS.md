@@ -60,6 +60,7 @@ dry run) · `pnpm groot:sync` (apply boilerplate updates) · `pnpm groot:check`
 [Deploy (Node)](./docs/guides/deploy.md) ·
 [Deploy (Workers)](./docs/guides/deploy-cloudflare.md) ·
 [Config](./docs/reference/config.md) ·
+[State machines](./docs/reference/state-machines.md), read before changing a state ·
 [Todos, the reference feature](./docs/features/todos.md) ·
 [Jobs](./docs/features/jobs.md) · [Design system](./docs/features/dls.md) ·
 [Decisions](./docs/adr/README.md), read before reversing one ·
