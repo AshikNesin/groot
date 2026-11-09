@@ -27,9 +27,10 @@ export type {
 // ThinkingLevel is a type union, re-export separately for use in interfaces
 export type { ThinkingLevel };
 
-// Re-export TypeBox helpers (used for pi-ai tool definitions)
-export { Type } from "@earendil-works/pi-ai/compat";
-export type { Static, TSchema } from "@earendil-works/pi-ai/compat";
+// Re-export the schema builders pi-ai tool definitions accept (pi-ai 1.5
+// dropped its TypeBox compat re-exports; Tool.parameters now takes pi-schema
+// builders, TypeBox schemas, or any JSON Schema object).
+export type { Schema, Static } from "@earendil-works/pi-schema";
 
 /**
  * A pi-ai model of any API flavor — resolved from the built-in catalog or

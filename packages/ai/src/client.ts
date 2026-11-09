@@ -12,7 +12,7 @@ import { clampReasoningEffort } from "./capabilities";
 import { toPiContext, type PromptMessage } from "./messages";
 import { resolveModel } from "./model";
 import type { PromptDefinition } from "./prompt";
-import { zodToTypeBox } from "./schema";
+import { zodToSchema } from "./schema";
 import type {
   AIConfig,
   AnyModel,
@@ -123,7 +123,7 @@ export class AIClient {
     const tool: PiAITool = {
       name: toolName,
       description: options.schemaDescription || "Extract structured data from the provided input",
-      parameters: zodToTypeBox(schema),
+      parameters: zodToSchema(schema),
     };
 
     const systemPrompt =
