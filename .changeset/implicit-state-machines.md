@@ -1,4 +1,5 @@
 ---
+"groot": minor
 "@groot/core": patch
 "@groot/jobs": patch
 "@groot/shell": minor
