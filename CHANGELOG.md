@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.3.0
+
+### Minor Changes
+
+- [#171](https://github.com/AshikNesin/groot/pull/171) [`3717cbe`](https://github.com/AshikNesin/groot/commit/3717cbe2237c3fe2c980496561dd31dbf42a5668) Thanks [@emeeran](https://github.com/emeeran)! - fix: tighten the implicit state machines in auth, passkeys, jobs and todos
+  
+  - core: deleting a passkey is one compare-and-set statement, so two
+    concurrent deletes can no longer remove a user's last passkey. Passkey
+    challenges record what they were issued for: a sign-in challenge no longer
+    verifies a registration, and a registration challenge verifies only for the
+    user it was issued to.
+  - jobs: every move back to `created` clears `startedAt` and `completedAt`, so a
+    resumed job no longer shows a start time. Every job delete goes through
+    `deleteJobsWhere`, which drops the job's logs with it. `stop()` drops a
+    re-run the in-flight tick asked for.
+  - shell: `selectAuthStatus(state)` reads the session as one value (`unknown`,
+    `signedOut`, `signedIn`). A failed sign-in no longer signs a signed-in user
+    out locally, a `checkAuth()` answer that arrives after a sign-in is dropped,
+    and `/login` waits for the setup check instead of flashing its form.
+  - web: todos gain `completedAt` (migration `0002_todo_completed_at` backfills
+    it from `updatedAt`), and `todo-cleanup` ages done todos by it, so editing a
+    done todo no longer restarts its cleanup clock.
+    A `PUT /todos/:id` that leaves out `completed` no longer reopens a done
+    todo: `updateTodoSchema` stopped inheriting `completed`'s default.
+
+### Patch Changes
+
+- [#170](https://github.com/AshikNesin/groot/pull/170) [`a3d212c`](https://github.com/AshikNesin/groot/commit/a3d212c02396acd2e79262c1d3cb6e731ab2e75e) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(checks): the changeset gate in a child project covers only its own paths
+  
+  `pnpm check:changesets` in a child (a repo whose `.groot/boilerplate-sync.json`
+  names another boilerplate) no longer asks for changesets for synced
+  `packages/**` and `.groot/**`: groot versions those. A sync branch passed only
+  with a `.no-release/` reason before. The child's `apps/web/drizzle` is still
+  covered.
+
+- [#169](https://github.com/AshikNesin/groot/pull/169) [`8dbb56e`](https://github.com/AshikNesin/groot/commit/8dbb56e06bd61eadc25c6e208d827af288263a83) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(checks): static gates a child project can pass
+  
+  - **Doc references** skip the docs a child syncs from groot (`docs/**`,
+    `.agents/skills/**` outside its `additional_exclusions`): they describe
+    groot's tree and are checked here. The child's own docs are still checked.
+  - **Typecheck coverage** also counts the projects in a child's `typecheck:app`
+    script (`tsc --noEmit -p tests/worker`), run by the new "Typecheck (app
+    projects)" gate and by `pnpm typecheck`; groot defines none.
+  - The sign-in rate-limit test creates a user first, so a child whose first
+    sign-in creates the owner still sees 401s.
+
 ## 3.2.1
 
 ### Patch Changes
