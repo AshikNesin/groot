@@ -5,8 +5,9 @@ import { api, createTestApp, signIn } from "../helpers";
 
 const app = createTestApp();
 
-/** A row as JSON carries it: every `Date` becomes an ISO string. */
-type OverJson<Row> = { [K in keyof Row]: Row[K] extends Date ? string : Row[K] };
+/** A row as JSON carries it: every `Date` becomes an ISO string (`Date | null` → `string | null`). */
+type Json<T> = T extends Date ? string : T;
+type OverJson<Row> = { [K in keyof Row]: Json<Row[K]> };
 
 describe("todos API", () => {
   it("publishes a wire type that matches the table", () => {
@@ -42,6 +43,36 @@ describe("todos API", () => {
 
     expect((await api(app, `/api/v1/todos/${id}`, { method: "DELETE", token })).status).toBe(204);
     expect((await api(app, `/api/v1/todos/${id}`, { token })).status).toBe(404);
+  });
+
+  it("stamps completedAt when done, keeps it across edits, clears it on reopen", async () => {
+    const { token } = await signIn(app);
+    const created = await api<Todo>(app, "/api/v1/todos", {
+      method: "POST",
+      json: { title: "Ship it" },
+      token,
+    });
+    expect(created.body.data?.completedAt).toBeNull();
+    const id = created.body.data!.id;
+    const put = (json: object) =>
+      api<Todo>(app, `/api/v1/todos/${id}`, { method: "PUT", json, token });
+
+    const done = (await put({ completed: true })).body.data!;
+    expect(done.completedAt).toEqual(expect.any(String));
+
+    const renamed = (await put({ title: "Ship it now" })).body.data!;
+    expect(renamed.completedAt).toBe(done.completedAt);
+    const doneAgain = (await put({ completed: true })).body.data!;
+    expect(doneAgain.completedAt).toBe(done.completedAt);
+
+    expect((await put({ completed: false })).body.data?.completedAt).toBeNull();
+
+    const createdDone = await api<Todo>(app, "/api/v1/todos", {
+      method: "POST",
+      json: { title: "Already done", completed: true },
+      token,
+    });
+    expect(createdDone.body.data?.completedAt).toEqual(expect.any(String));
   });
 
   it("validates ids and payloads", async () => {

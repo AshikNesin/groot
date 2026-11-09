@@ -24,6 +24,7 @@ export const todos = sqliteTable("todos", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   title: text("title").notNull(),
   completed: integer("completed", { mode: "boolean" }).notNull().default(false),
+  completedAt: integer("completed_at", { mode: "timestamp_ms" }), // null while open
   ...timestamps, // createdAt, updatedAt as timestamp_ms; updatedAt is refreshed on every update
 });
 export type Todo = typeof todos.$inferSelect;
@@ -54,7 +55,12 @@ export const createTodoSchema = z.object({
   title: z.string().min(1, "Title is required"),
   completed: z.boolean().optional().default(false),
 });
-export const updateTodoSchema = createTodoSchema.partial();
+// Omitted fields stay unchanged (`.partial()` would keep `completed`'s default
+// and reopen a done todo on a title-only update).
+export const updateTodoSchema = z.object({
+  title: z.string().min(1, "Title is required").optional(),
+  completed: z.boolean().optional(),
+});
 
 // The request bodies and the response, as the client sees them over JSON.
 export type CreateTodoInput = z.input<typeof createTodoSchema>;
@@ -63,6 +69,7 @@ export interface Todo {
   id: number;
   title: string;
   completed: boolean;
+  completedAt: string | null; // when marked done; null while open
   createdAt: string; // ISO string
   updatedAt: string;
 }
@@ -109,23 +116,29 @@ export async function findById({ id }: { id: number }): Promise<Todo> {
 }
 
 export async function create({ data }: { data: CreateTodoDTO }): Promise<Todo> {
-  const [todo] = await db.insert(todos).values(data).returning();
+  const [todo] = await db
+    .insert(todos)
+    .values({ ...data, completedAt: data.completed ? new Date() : null })
+    .returning();
   return todo!;
 }
 ```
 
 `update` and `deleteTodo` call `findById` first, so an unknown id is a `404`
-rather than an empty result.
+rather than an empty result. A todo is open or done, and the service is the one
+place that moves it: marking it done stamps `completedAt` (a todo already done
+keeps its stamp, so editing its title does not restart the cleanup clock), and
+reopening it clears the stamp.
 
 The router is mounted in `apps/web/src/server/app.ts` on the protected sub-app,
 which already runs `requireSession`: `api.route("/todos", todoRoutes)`.
 
 ## Background jobs
 
-| Job            | Data                             | Does                                                                                                         |
-| -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `todo-cleanup` | `{ daysToKeep?: number }`        | Deletes completed todos whose `updatedAt` is older than `daysToKeep` (30); returns `{ deleted, daysToKeep }` |
-| `todo-summary` | `{ includeCompleted?: boolean }` | Counts todos; returns `{ total, completed, pending }`. `includeCompleted` is only logged                     |
+| Job            | Data                             | Does                                                                                                            |
+| -------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `todo-cleanup` | `{ daysToKeep?: number }`        | Deletes todos completed (`completedAt`) more than `daysToKeep` days ago (30); returns `{ deleted, daysToKeep }` |
+| `todo-summary` | `{ includeCompleted?: boolean }` | Counts todos; returns `{ total, completed, pending }`. `includeCompleted` is only logged                        |
 
 ```ts
 // todo.jobs.ts
@@ -134,7 +147,7 @@ export async function todoCleanupHandler(job: JobContext<TodoCleanupJobData>) {
   const cutoff = new Date(Date.now() - daysToKeep * 24 * 60 * 60 * 1000);
   const deleted = await db
     .delete(todos)
-    .where(and(eq(todos.completed, true), lt(todos.updatedAt, cutoff)))
+    .where(and(eq(todos.completed, true), lt(todos.completedAt, cutoff)))
     .returning({ id: todos.id });
   job.logger.info({ deleted: deleted.length, daysToKeep }, "Todo cleanup completed");
   return { deleted: deleted.length, daysToKeep };

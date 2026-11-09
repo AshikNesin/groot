@@ -11,6 +11,11 @@ export const todos = sqliteTable("todos", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   title: text("title").notNull(),
   completed: integer("completed", { mode: "boolean" }).notNull().default(false),
+  /**
+   * When the todo was last marked done; null while it is open. The service
+   * writes it with `completed`, so `completed` ⇔ `completedAt !== null`.
+   */
+  completedAt: integer("completed_at", { mode: "timestamp_ms" }),
   ...timestamps,
 });
 
