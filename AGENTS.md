@@ -29,6 +29,7 @@ R1 to R9 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Only `bootstrap()` sets `db`; never open a driver.                 | R8a, R8b                                   |
 | Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.       | `tests/server/setup.ts` freezes `Date`     |
 | Only the session guard sets the `SESSION_INVALID` code.            | R9                                         |
+| A new test fails on the old code and checks an observable result.  | Testing, below                             |
 | Turn each operator correction into a row here.                     | Judgment, see below                        |
 
 Wire types are R1's one exception: `import type` from `@groot/core` or
@@ -43,6 +44,39 @@ inside in `apps/`; code that also runs on Workers uses single statements,
 When the operator corrects an agent, fix the mistake and add its row. If the
 row was already here with no enforcer, fix it higher (structure, type, lint,
 test) in the same change.
+
+## Testing
+
+Server and client tests use Vitest. End-to-end tests use Playwright. Commands,
+layout, and helpers are in [Testing](./docs/guides/testing.md). Run `pnpm test`
+for the server, `pnpm test:client` for the client, and `pnpm test:all` for
+both.
+
+Add a test only when the change needs one.
+
+- Write the test first. It fails on the code before the change and passes
+  after the change.
+- Do not add a test that already passes on the old code.
+- Do not mock the function the change edits and then assert that the mock was
+  called. That test passes whether or not the fix works. Call the real
+  function and assert a result a caller can observe: a return value, a
+  database row, the status and body from `app.request()`, or text on the
+  screen.
+- A callback the unit accepts, or a `fetch` stub, records a boundary the unit
+  does not own. Assert the value that crossed it (the arguments, or the
+  request URL, method, and body) or the text a person sees. A bare call to
+  `toHaveBeenCalled()` is not that assertion.
+- Do not add a snapshot or a large fixture for a one-line fix.
+- A change with no unit-test seam needs the steps and the result in the pull
+  request. A screen only Playwright drives, and a Workers-only runtime, are
+  examples. Do not add a test file that cannot run the code.
+
+Server tests call the real app in-process and the in-memory SQLite database
+from `tests/server/setup.ts`. Leave `db` and the module under test real. Mock
+an external service only, such as a vendor HTTP API or the browser WebAuthn
+API. In a client test, stub `fetch` with `vi.stubGlobal` and leave `apiClient`
+and feature API wrappers real, so the envelope and the error text stay the
+ones the app ships. Take dates from `FIXED_NOW` in `tests/test-clock.ts`.
 
 ## Everyday commands
 

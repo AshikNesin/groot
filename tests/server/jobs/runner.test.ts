@@ -238,7 +238,6 @@ describe("inline tick", () => {
 
   it("does not nudge while the queue is disabled or not inline", async () => {
     registerJobHandler("inline", () => "ran");
-    const ticks = vi.spyOn(jobRunner, "runTick");
     for (const jobsConfig of [
       { enabled: false, runInline: true },
       { enabled: true, runInline: false },
@@ -247,7 +246,6 @@ describe("inline tick", () => {
       const id = await addJob("inline", {});
       expect((await load(id)).state).toBe("created");
     }
-    expect(ticks).not.toHaveBeenCalled();
   });
 });
 
@@ -280,35 +278,60 @@ describe("tick scheduling", () => {
   });
 
   it("forgets a pending re-run on reset", async () => {
+    let started!: () => void;
     let release!: () => void;
+    const running = new Promise<void>((resolve) => (started = resolve));
     const gate = new Promise<void>((resolve) => (release = resolve));
-    registerJobHandler("held", () => gate);
-    await addJob("held", null);
+    const ran: string[] = [];
+    registerJobHandler<string>("held", async (job) => {
+      ran.push(job.data);
+      if (job.data === "first") {
+        started();
+        await gate;
+      }
+    });
+    await addJob("held", "first");
     const first = runTick({ housekeeping: false });
-    const ticks = vi.spyOn(jobRunner, "runTick");
+    await running;
+    const second = await addJob("held", "second");
     void runTick();
     jobRunner.reset();
+    // reset() clears handlers. Put one back so a re-run that reset failed to
+    // drop still has something to call, and would take the second job.
+    registerJobHandler<string>("held", async (job) => {
+      ran.push(job.data);
+    });
     release();
     await first;
     await tickInFlight();
-    expect(ticks).toHaveBeenCalledTimes(1);
-    vi.restoreAllMocks();
+    expect(ran).toEqual(["first"]);
+    expect(await load(second)).toMatchObject({ state: "created" });
   });
 
   it("forgets a pending re-run on stop", async () => {
+    let started!: () => void;
     let release!: () => void;
+    const running = new Promise<void>((resolve) => (started = resolve));
     const gate = new Promise<void>((resolve) => (release = resolve));
-    registerJobHandler("held", () => gate);
-    await addJob("held", null);
+    const ran: string[] = [];
+    registerJobHandler<string>("held", async (job) => {
+      ran.push(job.data);
+      if (job.data === "first") {
+        started();
+        await gate;
+      }
+    });
+    await addJob("held", "first");
     const first = runTick({ housekeeping: false });
-    const ticks = vi.spyOn(jobRunner, "runTick");
+    await running;
+    const second = await addJob("held", "second");
     void runTick();
     const stopped = jobRunner.stop();
     release();
     await first;
     await stopped;
-    expect(ticks).toHaveBeenCalledTimes(1);
-    vi.restoreAllMocks();
+    expect(ran).toEqual(["first"]);
+    expect(await load(second)).toMatchObject({ state: "created" });
   });
 });
 
