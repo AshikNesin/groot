@@ -166,7 +166,7 @@ import {
   maxReasoningEffort,
   resolveModel,
   toPiContext,
-  zodToTypeBox,
+  zodToSchema,
   type PromptDefinition,
   type PromptMessage,
 } from "@groot/ai";
@@ -178,9 +178,9 @@ import {
 import { toPiContext as toPiContextFromModule } from "@groot/ai/messages";
 import { resolveModel as resolveModelFromModule } from "@groot/ai/model";
 import { definePrompt as definePromptFromModule } from "@groot/ai/prompt";
-import { zodToTypeBox as zodToTypeBoxFromModule } from "@groot/ai/schema";
+import { zodToSchema as zodToSchemaFromModule } from "@groot/ai/schema";
 import { registerFauxProvider, type FauxResponseStep } from "@groot/ai/testing";
-import { Type, type AIConfig, type AnyModel } from "@groot/ai/types";
+import type { AIConfig, AnyModel, Schema } from "@groot/ai/types";
 
 // typeof checks: the imported values carry the shapes downstream code relies on.
 const checks = {
@@ -319,9 +319,8 @@ const checks = {
     resolveModelFromModule,
     toPiContext,
     toPiContextFromModule,
-    zodToTypeBox,
-    zodToTypeBoxFromModule,
-    Type,
+    zodToSchema,
+    zodToSchemaFromModule,
     registerFauxProvider,
   ],
 };
@@ -416,6 +415,7 @@ export type JobHandlerPrompt = PromptDefinition<string, JobStats>;
 export type AiMessage = PromptMessage;
 export type AiConfigShape = AIConfig;
 export type AiModel = AnyModel;
+export type AiSchema = Schema;
 export type AiCapabilities = ModelCapabilities;
 export type AiComplete = CompleteParams;
 export type AiFauxStep = FauxResponseStep;
