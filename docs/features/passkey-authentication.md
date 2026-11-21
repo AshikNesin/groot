@@ -37,7 +37,7 @@ The relying party comes from `RP_NAME`, `RP_ID` and `ORIGIN` through
 `config.passkey`; defaults are in the [setup guide](../setup-guide.md).
 `RP_ID` is the bare domain (no scheme or port) and `ORIGIN` the full origin
 the browser shows (`https://your-domain`); production refuses to boot without
-both. Under portless set `RP_ID=groot.localhost` and
+both. Under `pnpm dev:portless` set `RP_ID=groot.localhost` and
 `ORIGIN=https://groot.localhost` in `.env` (see
 [portless](../guides/portless-https.md)). On Cloudflare they are `vars` in
 `wrangler.jsonc`. WebAuthn needs HTTPS everywhere except `localhost`.

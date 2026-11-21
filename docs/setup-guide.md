@@ -6,10 +6,6 @@ production, on Node or on Cloudflare Workers.
 ## Prerequisites
 
 - **Node.js 24** (`engines` in `package.json`) and **pnpm**.
-- **portless**, installed globally (`npm install -g portless`): `pnpm dev` runs
-  through it to serve `https://groot.localhost`. `PORTLESS=0` bypasses the
-  proxy, but the `portless` command must still exist. See
-  [Portless & HTTPS](./guides/portless-https.md).
 - Nothing for the database: SQLite ships inside `better-sqlite3`.
 - For Cloudflare: a Cloudflare account; `wrangler` is a dev dependency.
 
@@ -63,8 +59,8 @@ Generate secrets with `openssl rand -base64 48 | tr -d '/+=' | cut -c1-48`.
 ## Local development
 
 ```bash
-pnpm dev                 # https://groot.localhost (portless) — migrates + seeds first
-PORTLESS=0 pnpm dev      # http://localhost:3000
+pnpm dev                 # http://localhost:3000, migrates + seeds first
+pnpm dev:portless        # https://groot.localhost, optional (see Portless & HTTPS)
 pnpm dev:worker          # the Worker in workerd with a local D1 + R2 (http://localhost:8787)
 ```
 
@@ -112,7 +108,7 @@ in [Background jobs](./features/jobs.md).
 ## Verify the stack
 
 ```bash
-BASE=https://groot.localhost   # http://localhost:3000 under PORTLESS=0
+BASE=http://localhost:3000   # https://groot.localhost under pnpm dev:portless
 curl $BASE/health
 TOKEN=$(curl -s -X POST $BASE/api/v1/auth/login \
   -H "Content-Type: application/json" \

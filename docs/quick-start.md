@@ -28,14 +28,12 @@ the same port). Nothing to configure: every environment variable has a
 development default. Copy `.env.example` to `.env` only when you want to
 override something.
 
-The app is served at **`https://groot.localhost`** via portless, which must be
-installed globally (`https://groot.localhost:8888` when no portless proxy is
-already running; first run asks to trust a local certificate, see
-[Portless & HTTPS](./guides/portless-https.md)). Bypass its proxy with
-`PORTLESS=0 pnpm dev` → `http://localhost:3000`.
+The app is served at **`http://localhost:3000`**. If you want a named HTTPS
+URL such as `https://groot.localhost`, `pnpm dev:portless` runs it through
+portless instead (optional, see [Portless & HTTPS](./guides/portless-https.md)).
 
 Optional: `pnpm groot:setup` renames the app (package name, `app.name`,
-Worker name, `RP_NAME`) and offers to install portless.
+Worker name, `RP_NAME`).
 
 ## 2. Sign in
 
@@ -44,8 +42,7 @@ Email `demo@example.com`, password `demo@example.com` (from `scripts/seed.ts`).
 To create another user, call the admin endpoint with the development admin key:
 
 ```bash
-# http://localhost:3000 under PORTLESS=0
-curl -X POST https://groot.localhost/api/v1/auth/users \
+curl -X POST http://localhost:3000/api/v1/auth/users \
   -H "Content-Type: application/json" \
   -H "X-Admin-Auth-Key: dev-only-admin-key" \
   -d '{"email":"you@example.com","password":"a-long-password"}'

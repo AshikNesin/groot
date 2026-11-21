@@ -16,7 +16,8 @@
   "type": "module",
   "main": "dist/server/bundle.js",
   "scripts": {
-    "dev": "NODE_ENV=development PORTLESS_PORT=8888 portless run --name $npm_package_name tsx scripts/dev.ts",
+    "dev": "NODE_ENV=development tsx scripts/dev.ts",
+    "dev:portless": "NODE_ENV=development PORTLESS_PORT=8888 portless run --name $npm_package_name tsx scripts/dev.ts",
     "build": "rm -rf dist && vp build && node scripts/build.mjs",
     "start": "NODE_ENV=production node dist/server/bundle.js",
     "lint": "vp lint",
@@ -39,7 +40,7 @@
     "verify": "pnpm verify:static && pnpm test && pnpm test:client",
     "verify:static": "node scripts/gates.mjs",
     "test:watch": "NODE_ENV=test vp test --config vitest.config.server.ts",
-    "test:e2e": "PORTLESS=0 playwright test",
+    "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:seed": "tsx scripts/seed.ts",

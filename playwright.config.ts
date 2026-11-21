@@ -22,8 +22,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // Start the dev server directly via tsx (bypassing the `pnpm dev` portless
-    // wrapper, which conflicts with Playwright's port-availability check).
+    // Start the dev server directly via tsx rather than through `pnpm dev`.
     // E2e runs on its own throwaway SQLite file — wiped each run, then
     // migrations + seed run first so the demo user exists — so it never
     // depends on (or disturbs) the developer's `data/dev.db`. Set

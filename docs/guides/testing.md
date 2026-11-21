@@ -219,7 +219,7 @@ forces headless with a list reporter). Playwright starts the server itself on
 `seed()`, so the demo user exists. Your `data/dev.db` is never touched.
 
 Outside CI an already running server on port 3000 is reused (for example
-`PORTLESS=0 pnpm dev`); the specs then run against that server's database.
+`pnpm dev`); the specs then run against that server's database.
 CI does not run Playwright.
 
 ## Continuous integration
