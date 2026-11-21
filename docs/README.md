@@ -22,7 +22,7 @@ How to work on and ship the app.
 | [`guides/development.md`](./guides/development.md)                 | Commands, conventions, adding a feature end to end             |
 | [`guides/database-migrations.md`](./guides/database-migrations.md) | Drizzle schema files, `pnpm db:generate`, how migrations apply |
 | [`guides/testing.md`](./guides/testing.md)                         | In-process Hono tests on in-memory SQLite, Playwright, CI      |
-| [`guides/portless-https.md`](./guides/portless-https.md)           | Local HTTPS via portless, certificate trust                    |
+| [`guides/portless-https.md`](./guides/portless-https.md)           | Optional local HTTPS via portless, certificate trust           |
 | [`guides/precommit-hooks.md`](./guides/precommit-hooks.md)         | gitleaks secret detection + Vite+ staged lint/format           |
 | [`guides/deploy.md`](./guides/deploy.md)                           | Node deploy with Railpack (Coolify/Railway), volume, env vars  |
 | [`guides/deploy-cloudflare.md`](./guides/deploy-cloudflare.md)     | Workers + D1 + R2 + cron on the free plan, step by step        |

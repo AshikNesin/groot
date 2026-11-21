@@ -1,10 +1,15 @@
 # Portless & HTTPS Setup
 
-How local dev gets a stable `https://groot.localhost` URL instead of a random port, and how to fix trust/HMR issues when it doesn't.
+Optional. `pnpm dev` serves plain `http://localhost:3000` and needs nothing
+installed. This guide is for when you want a stable, named
+`https://groot.localhost` URL instead, and how to fix trust/HMR issues when it
+doesn't work.
 
-This project uses [portless](https://github.com/vercel-labs/portless) to replace port numbers with stable, named `.localhost` URLs during local development. HTTPS with HTTP/2 is enabled by default.
+[portless](https://github.com/vercel-labs/portless) replaces port numbers with
+named `.localhost` URLs during local development, with HTTPS and HTTP/2 by
+default.
 
-`pnpm dev` runs:
+`pnpm dev:portless` runs:
 
 ```bash
 NODE_ENV=development PORTLESS_PORT=8888 portless run --name $npm_package_name tsx scripts/dev.ts
@@ -27,8 +32,8 @@ the worktree name as a prefix (`https://<worktree>.groot.localhost`).
 
 ## 1. Install Portless (One-Time)
 
-Portless must be installed **globally**. Do not add it as a project dependency.
-`pnpm groot:setup` offers to install it; otherwise:
+Portless is installed **globally**, only if you use `pnpm dev:portless`. Do not
+add it as a project dependency.
 
 ```bash
 npm install -g portless
@@ -107,14 +112,12 @@ Stop the conflicting process, or stop the existing portless proxy with
 Safari sometimes doesn't resolve `.localhost` subdomains. `portless hosts sync`
 adds entries to `/etc/hosts`; `portless hosts clean` removes them later.
 
-### Disable portless temporarily
+### Go back to plain HTTP
 
 ```bash
-PORTLESS=0 pnpm dev
+pnpm dev
 # → http://localhost:3000 (plain HTTP, no portless needed)
 ```
-
-`pnpm test:e2e` sets `PORTLESS=0` itself.
 
 ### Check active routes or stop the proxy
 
@@ -128,7 +131,7 @@ portless proxy stop
 ## 5. Using Custom Certs (Optional)
 
 If you already have certificates from `mkcert` or another tool, start the proxy
-yourself before `pnpm dev`:
+yourself before `pnpm dev:portless`:
 
 ```bash
 portless proxy start --cert ./cert.pem --key ./key.pem
@@ -141,9 +144,9 @@ portless proxy start --no-tls
 # App will be available at http://groot.localhost (port 80)
 ```
 
-Or let `pnpm dev` start a plain-HTTP proxy on 8888
+Or let `pnpm dev:portless` start a plain-HTTP proxy on 8888
 (`http://groot.localhost:8888`):
 
 ```bash
-PORTLESS_HTTPS=0 pnpm dev
+PORTLESS_HTTPS=0 pnpm dev:portless
 ```
