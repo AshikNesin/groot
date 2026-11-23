@@ -77,6 +77,26 @@ describe("Settings page", () => {
     expect(pathname()).toBe("/settings/account");
   });
 
+  it("keeps the settings prefix when the unknown section has an encoded slash", () => {
+    // The splat param is decoded (`a/b` is two segments) while `pathname` is
+    // not (`a%2Fb` is one), so counting segments against each other dropped
+    // the prefix and the redirect left the settings screen entirely.
+    renderAt("/settings/a%2Fb");
+    expect(pathname()).toBe("/settings/account");
+    expect(heading()).toHaveTextContent("Account");
+  });
+
+  it("keeps the settings prefix when the mount is not at the root", () => {
+    renderAt("/settings/a%2Fb/c");
+    expect(pathname()).toBe("/settings/account");
+  });
+
+  it("survives a pathname that is not valid percent-encoding", () => {
+    // A bare `%` cannot be decoded; the redirect must still land in settings.
+    renderAt("/settings/100%");
+    expect(pathname()).toBe("/settings/account");
+  });
+
   it("renders full page: no app sidebar, a link back to the app", () => {
     renderAt("/settings/account");
     expect(screen.queryByRole("link", { name: "Todos" })).not.toBeInTheDocument();

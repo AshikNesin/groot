@@ -35,18 +35,24 @@ export async function findById({ id }: { id: number }): Promise<Todo> {
   return todo;
 }
 
+/**
+ * Update a todo. The write is also the existence check: `RETURNING` is empty
+ * when no row matched (the todo is missing, or was deleted while this request
+ * was in flight), which is the `404`.
+ */
 export async function update({ id, data }: { id: number; data: UpdateTodoDTO }): Promise<Todo> {
-  await findById({ id });
   const [todo] = await db
     .update(todos)
     .set({ ...data, ...completion(data.completed) })
     .where(eq(todos.id, id))
     .returning();
-  return todo!;
+  if (!todo) throw Boom.notFound("Todo not found");
+  return todo;
 }
 
+/** Delete a todo. As with `update`, an empty `RETURNING` is the `404`. */
 export async function deleteTodo({ id }: { id: number }): Promise<Todo> {
-  await findById({ id });
   const [todo] = await db.delete(todos).where(eq(todos.id, id)).returning();
-  return todo!;
+  if (!todo) throw Boom.notFound("Todo not found");
+  return todo;
 }

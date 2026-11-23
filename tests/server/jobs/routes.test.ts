@@ -122,6 +122,67 @@ describe("jobs API", () => {
     ).toBe(400);
   });
 
+  it("refuses options with no upper bound, which could grow or stall the queue", async () => {
+    // Each is refused; the same value one step inside the limit is accepted,
+    // so the limit is the reason and not the shape of the request.
+    const within: Record<string, number> = {
+      retryLimit: 100,
+      retryDelaySeconds: 1000,
+      priority: 1_000_000,
+      delaySeconds: 1000,
+    };
+    const beyond: Record<string, number>[] = [
+      { retryLimit: 101 },
+      { retryLimit: 1_000_000 },
+      { retryDelaySeconds: 31_536_001 }, // over a year
+      { delaySeconds: 31_536_001 },
+      { delaySeconds: 1e15 }, // past the largest valid Date
+      { priority: 1_000_001 },
+      { priority: -1_000_001 },
+    ];
+    const create = (options: Record<string, number>) =>
+      api(app, "/api/v1/jobs", { method: "POST", json: { jobName: "report", options }, token });
+
+    expect((await create(within)).status).toBe(201);
+    try {
+      for (const option of beyond) {
+        const res = await create(option);
+        expect(res.status, JSON.stringify(option)).toBe(400);
+        // The refusal names the field by its path in the request body.
+        const field = `options.${Object.keys(option)[0]!}`;
+        expect(res.body.error?.details, JSON.stringify(option)).toHaveProperty(field);
+      }
+    } finally {
+      // Leave the queue as the other tests expect it.
+      await api(app, "/api/v1/jobs/state/created", { method: "DELETE", token });
+    }
+  });
+
+  it("bounds how many jobs one bulk-rerun may name", async () => {
+    // One read and one insert per id, all at once.
+    const ids = Array.from({ length: 501 }, () => crypto.randomUUID());
+    const refused = await api(app, "/api/v1/jobs/bulk-rerun", {
+      method: "POST",
+      json: { jobIds: ids },
+      token,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error?.details).toHaveProperty("jobIds");
+
+    // At the limit the request is valid; the ids simply name no job.
+    const accepted = await api<Array<{ jobId: string; success: boolean }>>(
+      app,
+      "/api/v1/jobs/bulk-rerun",
+      {
+        method: "POST",
+        json: { jobIds: ids.slice(0, 500) },
+        token,
+      },
+    );
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.data).toHaveLength(500);
+  });
+
   it("creates, lists, inspects and acts on jobs", async () => {
     const created = await api<{ jobId: string }>(app, "/api/v1/jobs", {
       method: "POST",

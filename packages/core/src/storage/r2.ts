@@ -71,7 +71,10 @@ export function r2Storage(bucket: R2Bucket): StorageAdapter {
     async copy(from: string, to: string) {
       const source = await bucket.get(from);
       if (!source) throw new Error(`Object not found: ${from}`);
-      await bucket.put(to, await source.arrayBuffer(), {
+      // Hand `put` the body's stream: R2 streams it from object to object.
+      // Reading it with `arrayBuffer()` first would hold the whole object in
+      // memory, which a large one cannot fit in a Workers isolate.
+      await bucket.put(to, source.body, {
         httpMetadata: source.httpMetadata,
         customMetadata: source.customMetadata,
       });
