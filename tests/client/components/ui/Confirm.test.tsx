@@ -14,13 +14,11 @@ describe("ConfirmProvider", () => {
     const settled: Array<boolean | "unsettled"> = [];
     function Consumer() {
       const confirm = useConfirm();
+      const ask = async () => {
+        settled.push(await confirm({ title: "Delete everything?" }));
+      };
       return (
-        <button
-          type="button"
-          onClick={() => {
-            void confirm({ title: "Delete everything?" }).then((answer) => settled.push(answer));
-          }}
-        >
+        <button type="button" onClick={ask}>
           Ask
         </button>
       );
