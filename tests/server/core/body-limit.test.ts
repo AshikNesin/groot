@@ -104,4 +104,57 @@ describe("routeBodyLimit", () => {
       });
     }
   });
+
+  it("keeps a ceiling on a route without its own limit that overlaps a limited one", async () => {
+    // The default used to step aside for the whole request when any matched
+    // route owned a limit. A route sharing the path, registered first, then
+    // answered with no limit at all.
+    const router = new Hono<AppEnv>();
+    const read = async (c: { req: { text(): Promise<string> }; json(v: unknown): Response }) =>
+      c.json({ read: (await c.req.text()).length });
+    router.post("/files/:name", read as never);
+    router.post("/files/upload", routeBodyLimit(64), read as never);
+    const app = createApp({
+      bodyLimitBytes: 16,
+      routes(app) {
+        app.route("/api/v1", router);
+      },
+    });
+
+    // Within the ceiling the unguarded route still answers...
+    const allowed = await app.fetch(post("/api/v1/files/upload", 48));
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toEqual({ read: 48 });
+    // ...and past it the body is refused, by the largest limit a matched route declared.
+    expect((await app.fetch(post("/api/v1/files/upload", 65))).status).toBe(413);
+    expect((await app.fetch(postStream("/api/v1/files/upload", 65))).status).toBe(413);
+  });
+
+  it("keeps each app's limit to itself when two apps share the process", async () => {
+    // Tests and tooling build many apps in one process. A limit declared in
+    // one app must not change what another app enforces.
+    const router = new Hono<AppEnv>();
+    const read = async (c: { req: { text(): Promise<string> }; json(v: unknown): Response }) =>
+      c.json({ read: (await c.req.text()).length });
+    router.post("/notes", read as never);
+    router.post("/upload", routeBodyLimit(256), read as never);
+    const build = (bodyLimitBytes: number) =>
+      createApp({
+        bodyLimitBytes,
+        routes(app) {
+          app.route("/api/v1", router);
+        },
+      });
+    const strict = build(16);
+    const lenient = build(512);
+
+    // Each app enforces its own default on an ordinary route.
+    expect((await strict.fetch(post("/api/v1/notes", 48))).status).toBe(413);
+    expect((await lenient.fetch(post("/api/v1/notes", 48))).status).toBe(200);
+    // Each hands a limited route to the route's own limit.
+    for (const app of [strict, lenient]) {
+      expect((await app.fetch(post("/api/v1/upload", 200))).status).toBe(200);
+      expect((await app.fetch(post("/api/v1/upload", 257))).status).toBe(413);
+    }
+  });
 });
