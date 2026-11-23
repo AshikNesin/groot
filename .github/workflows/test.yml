@@ -81,7 +81,7 @@ jobs:
         env:
           NODE_ENV: production
           JWT_SECRET_KEY: ci-boot-secret-key-0123456789abcdef0123456789
-          ADMIN_AUTH_KEY: ci-admin-key
+          ADMIN_AUTH_KEY: ci-admin-key-0123456789abcdef0123456789
           RP_ID: localhost
           ORIGIN: http://localhost:3999
         run: |
