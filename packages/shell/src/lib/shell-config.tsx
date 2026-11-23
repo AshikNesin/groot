@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { LayoutDashboard, type LucideIcon } from "lucide-react";
+import { useAuthStore } from "@groot/shell/store/auth";
 
 export interface LoginFeature {
   icon: LucideIcon;
@@ -16,6 +17,11 @@ export interface NavDestination {
   icon?: LucideIcon;
   to: string;
   primary?: boolean;
+  /**
+   * Only admins see this destination, in the sidebar, the account menu and ⌘K.
+   * It hides the page; the page's own API must refuse non-admins too.
+   */
+  adminOnly?: boolean;
   /**
    * The page brings its own chrome: on this path and below it, `Layout`
    * renders no sidebar, mobile top bar or `<main>` padding (the ⌘K palette
@@ -60,13 +66,18 @@ export function ShellProvider({ config, children }: { config: ShellConfig; child
   return <ShellConfigContext.Provider value={config}>{children}</ShellConfigContext.Provider>;
 }
 
-/** The provided config with the shell's defaults filled in. */
+/** The provided config with the shell's defaults filled in, `nav` cut to what the signed-in account may see. */
 export function useShellConfig() {
   const config = useContext(ShellConfigContext);
+  const user = useAuthStore((state) => state.user);
   const brand: Required<ShellBrand> = {
     label: config.brand?.label ?? "Groot",
     icon: config.brand?.icon ?? LayoutDashboard,
     to: config.brand?.to ?? "/",
   };
-  return { ...config, brand, nav: config.nav ?? [] };
+  return {
+    ...config,
+    brand,
+    nav: (config.nav ?? []).filter((destination) => !destination.adminOnly || user?.isAdmin),
+  };
 }

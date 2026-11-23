@@ -39,7 +39,12 @@ describe("sign-in paths", () => {
       json: owner,
     });
     expect(setup.status).toBe(201);
-    const user: SessionUser = { id: setup.body.data!.user.id, email: owner.email, name: "Owner" };
+    const user: SessionUser = {
+      id: setup.body.data!.user.id,
+      email: owner.email,
+      name: "Owner",
+      isAdmin: true, // the first account is the admin
+    };
     const setupCookie = await expectSignedIn(setup, user);
 
     const login = await api<SignInResponse>(app, "/api/v1/auth/login", {
@@ -64,7 +69,12 @@ describe("sign-in paths", () => {
 
   it("the deprecated service-level sign-ins return the same body", async () => {
     const created = await authService.createUser({ ...owner, email: "legacy@example.com" });
-    const user: SessionUser = { id: created.id, email: "legacy@example.com", name: "Owner" };
+    const user: SessionUser = {
+      id: created.id,
+      email: "legacy@example.com",
+      name: "Owner",
+      isAdmin: false,
+    };
     const viaPassword = await authService.login({ email: user.email, password: owner.password });
     expect(viaPassword).toStrictEqual({ token: expect.any(String), user });
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 import { AI, definePrompt, type Message, type PiAITool, type ThinkingLevel } from "@groot/ai";
 import {
@@ -289,5 +289,97 @@ describe("AIClient against a faux provider", () => {
       await new AI({ provider: "faux", model }).complete({ prompt: "x", reasoning: "xhigh" });
       expect(sent[0].reasoning).toBe("xhigh");
     });
+  });
+});
+
+/**
+ * `embed()` goes through the OpenAI SDK, so these stand at the network: they
+ * record every request the SDK makes and answer it, then assert where the
+ * config's key was sent.
+ */
+describe("AIClient.embed", () => {
+  let requests: Array<{ url: string; authorization: string | null; cfAuth: string | null }>;
+
+  beforeEach(() => {
+    requests = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        requests.push({
+          url: String(input),
+          authorization: headers.get("authorization"),
+          cfAuth: headers.get("cf-aig-authorization"),
+        });
+        const body = JSON.parse(String(init?.body)) as { input: string[] };
+        return new Response(
+          JSON.stringify({
+            object: "list",
+            data: body.input.map((_, index) => ({
+              object: "embedding",
+              index,
+              embedding: [0.1, 0.2],
+            })),
+            model: "x",
+            usage: { prompt_tokens: 1, total_tokens: 1 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }),
+    );
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends the key to the configured baseUrl, not to OpenAI", async () => {
+    // The documented gateway setup: the key belongs to the gateway.
+    const ai = new AI({
+      provider: "cloudflare-ai-gateway",
+      model: "openai/gpt-4o-mini",
+      apiKey: "gateway-secret",
+      baseUrl: "https://gateway.example.com/v1",
+    });
+
+    const vectors = await ai.embed(["a", "b"]);
+
+    expect(vectors).toEqual([
+      [0.1, 0.2],
+      [0.1, 0.2],
+    ]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.url).toMatch(/^https:\/\/gateway\.example\.com\/v1\/embeddings/);
+    expect(requests[0]!.authorization).toBe("Bearer gateway-secret");
+  });
+
+  it("sends a gateway credential in config headers, never a stand-in key", async () => {
+    // A gateway that authenticates with its own header: the SDK is given no
+    // real key, so whatever it adds as `Authorization` must not be a secret.
+    const ai = new AI({
+      provider: "gateway",
+      model: "m",
+      baseUrl: "https://gateway.example.com/v1",
+      headers: { "cf-aig-authorization": "Bearer gateway-secret" },
+    });
+
+    await ai.embed("a");
+
+    expect(requests[0]!.url).toMatch(/^https:\/\/gateway\.example\.com\/v1\/embeddings/);
+    expect(requests[0]!.cfAuth).toBe("Bearer gateway-secret");
+    // The stand-in satisfies the SDK's constructor check and nothing else.
+    expect(requests[0]!.authorization).not.toContain("gateway-secret");
+  });
+
+  it("lets config headers supply Authorization to a custom endpoint", async () => {
+    const ai = new AI({
+      provider: "gateway",
+      model: "m",
+      baseUrl: "https://gateway.example.com/v1",
+      headers: { Authorization: "Bearer from-headers" },
+    });
+
+    await ai.embed("a");
+
+    expect(requests[0]!.url).toMatch(/^https:\/\/gateway\.example\.com\/v1\/embeddings/);
+    expect(requests[0]!.authorization).toBe("Bearer from-headers");
   });
 });

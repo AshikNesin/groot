@@ -4,7 +4,7 @@ import { env } from "../env";
 import { config } from "../config";
 import { utf8Encode } from "../utils/encoding.utils";
 import type { SessionUser, SignInResponse } from "../auth/auth.schema";
-import type { AuthUser } from "../types";
+import type { SessionClaims } from "../types";
 
 /**
  * The session token: an HS256 JWT carrying `{ userId, email }`, signed with
@@ -27,7 +27,7 @@ export function sessionLifetimeMs(): number {
   return parsed;
 }
 
-export async function signSessionToken(user: AuthUser): Promise<string> {
+export async function signSessionToken(user: SessionClaims): Promise<string> {
   return new SignJWT({ userId: user.userId, email: user.email })
     .setProtectedHeader({ alg: ALGORITHM })
     .setIssuedAt()
@@ -40,13 +40,20 @@ export async function signSessionToken(user: AuthUser): Promise<string> {
  * fresh token and the user in the one `SessionUser` shape, nothing more.
  * `startSession` sends it and sets the cookie.
  */
-export async function issueSession({ id, email, name }: SessionUser): Promise<SignInResponse> {
+export async function issueSession({
+  id,
+  email,
+  name,
+  isAdmin,
+}: SessionUser): Promise<SignInResponse> {
+  // The token carries the account's identity only; `isAdmin` rides in the
+  // response and is re-read from the row on every request.
   const token = await signSessionToken({ userId: id, email });
-  return { token, user: { id, email, name } };
+  return { token, user: { id, email, name, isAdmin } };
 }
 
 /** The claims of a valid, unexpired token; null for anything else. */
-export async function decodeSessionToken(token: string): Promise<AuthUser | null> {
+export async function decodeSessionToken(token: string): Promise<SessionClaims | null> {
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: [ALGORITHM] });
     if (typeof payload.userId !== "number" || typeof payload.email !== "string") return null;

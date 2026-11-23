@@ -3,9 +3,16 @@ import type { Logger } from "./logger";
 import type { RateLimitStore } from "./rate-limit/store";
 import type { ClientAddressResolver } from "./utils/client-ip";
 
-export interface AuthUser {
+/** The claims a session token carries: who the signed-in account is, nothing about what it may do. */
+export interface SessionClaims {
   userId: number;
   email: string;
+}
+
+/** The signed-in account on a request: the token's claims, plus its role read from its row. */
+export interface AuthUser extends SessionClaims {
+  /** Whether the account is an admin, read from its row on this request (see `users.isAdmin`). */
+  isAdmin: boolean;
 }
 
 /**

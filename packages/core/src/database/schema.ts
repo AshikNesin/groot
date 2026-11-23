@@ -22,6 +22,13 @@ export const users = sqliteTable("users", {
   /** PBKDF2 hash, see `utils/password.utils.ts`. */
   password: text("password").notNull(),
   name: text("name"),
+  /**
+   * Reaches the admin-only surface (the jobs dashboard and API). Read from the
+   * row on every request by `requireSession`, never from the session token,
+   * so promoting or demoting an account takes effect at once. The first
+   * account is an admin (`setupFirstUser`).
+   */
+  isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
   ...timestamps,
 });
 

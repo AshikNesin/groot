@@ -32,12 +32,27 @@ describe("env", () => {
     const env = parseEnv({
       NODE_ENV: "production",
       JWT_SECRET_KEY: "x".repeat(40),
-      ADMIN_AUTH_KEY: "admin",
+      ADMIN_AUTH_KEY: "a-strong-admin-key-with-enough-entropy",
       ORIGIN: "https://app.example.com",
       RP_ID: "app.example.com",
     });
     expect(env.ORIGIN).toBe("https://app.example.com");
     expect(env.DATABASE_URL).toBe("file:/data/prod.db");
+  });
+
+  it("refuses a short ADMIN_AUTH_KEY in production, as it does a short JWT_SECRET_KEY", () => {
+    // The key is the only guard on user management and can be guessed online.
+    for (const ADMIN_AUTH_KEY of ["a", "admin", "x".repeat(31)]) {
+      expect(() =>
+        parseEnv({
+          NODE_ENV: "production",
+          JWT_SECRET_KEY: "x".repeat(40),
+          ADMIN_AUTH_KEY,
+          ORIGIN: "https://app.example.com",
+          RP_ID: "app.example.com",
+        }),
+      ).toThrow(/ADMIN_AUTH_KEY/);
+    }
   });
 
   it("keeps an explicit DATABASE_URL in every environment", () => {

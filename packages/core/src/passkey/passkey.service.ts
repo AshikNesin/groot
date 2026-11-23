@@ -286,12 +286,14 @@ export async function updatePasskeyName({
   userId: number;
   credentialName: string;
 }): Promise<PasskeySummary> {
-  await findOwnedPasskey(userId, passkeyId);
+  // One compare-and-set UPDATE, scoped to the owner: a passkey of another
+  // user, or one deleted while this request was in flight, matches no row.
   const [updated] = await db
     .update(passkeys)
     .set({ credentialName })
-    .where(eq(passkeys.id, passkeyId))
+    .where(and(eq(passkeys.id, passkeyId), eq(passkeys.userId, userId)))
     .returning();
+  if (!updated) throw Boom.notFound("Passkey not found");
   logger.info({ userId, passkeyId, credentialName }, "Passkey renamed");
-  return toSummary(updated!, await countPasskeys(userId));
+  return toSummary(updated, await countPasskeys(userId));
 }

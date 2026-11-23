@@ -38,6 +38,8 @@ export interface SessionUser {
   id: number;
   email: string;
   name: string | null;
+  /** Reaches the admin-only pages (the jobs dashboard). */
+  isAdmin: boolean;
 }
 
 /**

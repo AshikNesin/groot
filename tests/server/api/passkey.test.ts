@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { api, createTestApp, signIn } from "../helpers";
 import { createSoftPasskey } from "../fixtures/passkey";
@@ -280,5 +280,50 @@ describe("passkey API", () => {
         })
       ).status,
     ).toBe(404);
+  });
+
+  it("answers 404, not 500, when a passkey is deleted while it is being renamed", async () => {
+    // Renaming checks ownership, then writes. Another session can delete the
+    // passkey in between, and the write then finds no row.
+    const { user, token } = await signIn(app);
+    await storePasskey(user.id, {
+      transports: ["internal"],
+      deviceType: "singleDevice",
+      credentialName: "Before",
+    });
+    const [row] = await db
+      .select({ id: passkeys.id })
+      .from(passkeys)
+      .where(eq(passkeys.userId, user.id));
+    const { id } = row!;
+
+    // The race is "deleted between the check and the write". Hook the write:
+    // just before the rename's UPDATE runs, the row is removed, as a
+    // concurrent delete would have done.
+    const realUpdate = db.update.bind(db);
+    const updateSpy = vi.spyOn(db, "update");
+    let raced = false;
+    updateSpy.mockImplementation(((table: Parameters<typeof db.update>[0]) => {
+      const builder = realUpdate(table);
+      if (raced || table !== passkeys) return builder;
+      raced = true;
+      // Run the competing delete now, synchronously, before the UPDATE is built on.
+      db.delete(passkeys).where(eq(passkeys.id, id)).run();
+      return builder;
+    }) as typeof db.update);
+
+    try {
+      const renamed = await api(app, `/api/v1/passkey/${id}`, {
+        method: "PATCH",
+        json: { credentialName: "After" },
+        token,
+      });
+      // Deleted before the write ran.
+      expect(raced).toBe(true);
+      expect(await db.select().from(passkeys).where(eq(passkeys.id, id))).toHaveLength(0);
+      expect(renamed.status).toBe(404);
+    } finally {
+      updateSpy.mockRestore();
+    }
   });
 });

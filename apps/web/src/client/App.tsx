@@ -25,7 +25,8 @@ import { GrootUIProvider } from "@groot/ui/provider";
 const PAGES: Array<NavDestination & { element: ReactNode; path?: string }> = [
   { label: "Todos", icon: CheckSquare, to: "/todos", primary: true, element: <Todos /> },
   { label: "Storage", icon: HardDrive, to: "/storage", element: <Storage /> },
-  { label: "Jobs", icon: Briefcase, to: "/jobs", element: <Jobs /> },
+  // The jobs API is admin-only; the server refuses other sessions with 403.
+  { label: "Jobs", icon: Briefcase, to: "/jobs", adminOnly: true, element: <Jobs /> },
   {
     label: "Settings",
     icon: SettingsIcon,
@@ -65,9 +66,29 @@ function App() {
               >
                 <Route index element={<Navigate to="/todos" replace />} />
                 {PAGES.map((page) => (
-                  <Route key={page.to} path={page.path ?? page.to} element={page.element} />
+                  <Route
+                    key={page.to}
+                    path={page.path ?? page.to}
+                    element={
+                      // A page marked `adminOnly` is not for every signed-in account.
+                      page.adminOnly ? (
+                        <ProtectedRoute adminOnly fallback="/todos">
+                          {page.element}
+                        </ProtectedRoute>
+                      ) : (
+                        page.element
+                      )
+                    }
+                  />
                 ))}
-                <Route path="jobs/:jobId" element={<JobDetail />} />
+                <Route
+                  path="jobs/:jobId"
+                  element={
+                    <ProtectedRoute adminOnly fallback="/todos">
+                      <JobDetail />
+                    </ProtectedRoute>
+                  }
+                />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

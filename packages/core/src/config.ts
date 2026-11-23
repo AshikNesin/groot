@@ -34,7 +34,13 @@ export interface AppConfig {
   };
   logging: { level: LogLevel };
   passkey: { rpName: string; rpId: string; origin: string };
-  rateLimits: { auth: RateLimitWindow; storage: RateLimitWindow; upload: RateLimitWindow };
+  rateLimits: {
+    auth: RateLimitWindow;
+    /** Admin-key routes (user management): a tighter budget, since a guess is cheap. */
+    admin: RateLimitWindow;
+    storage: RateLimitWindow;
+    upload: RateLimitWindow;
+  };
   /** Error reporting. The entries start Sentry only when `dsn` is set. */
   sentry: { dsn: string; release?: string };
 }
@@ -76,6 +82,7 @@ export function defaultConfig(e: Env): AppConfig {
     passkey: { rpName: e.RP_NAME, rpId: e.RP_ID, origin: e.ORIGIN },
     rateLimits: {
       auth: { windowMs: fifteenMinutes, max: 20 },
+      admin: { windowMs: fifteenMinutes, max: 10 },
       storage: { windowMs: fifteenMinutes, max: 100 },
       upload: { windowMs: fifteenMinutes, max: 50 },
     },

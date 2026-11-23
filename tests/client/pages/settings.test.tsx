@@ -52,7 +52,9 @@ const pathname = () => screen.getByTestId("pathname").textContent;
 const heading = () => screen.getByRole("heading", { level: 1 });
 
 beforeEach(() => {
-  useAuthStore.setState({ user: { id: 7, email: "demo@example.com", name: "Demo User" } });
+  useAuthStore.setState({
+    user: { id: 7, email: "demo@example.com", name: "Demo User", isAdmin: false },
+  });
 });
 
 afterEach(() => {

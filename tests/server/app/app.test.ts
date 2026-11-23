@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { createApp } from "@groot/core/app";
 import { db, users } from "@groot/core/database";
 import { Boom } from "@groot/core/errors";
+import { loadEnv } from "@groot/core/env";
 import type { AppEnv } from "@groot/core/types";
 import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody } from "@groot/core/utils/controller.utils";
@@ -67,6 +68,27 @@ describe("createApp", () => {
     expect(response.headers.get("x-request-id")).toBe("abc-123");
   });
 
+  it("replaces a request id that is not a plain short token", async () => {
+    // The id goes into logs and straight back as a response header, so a
+    // client must not be able to plant ANSI escapes, another request's id, or
+    // an unbounded string through it. (A line break cannot be sent at all: the
+    // Fetch API refuses such a header value.)
+    for (const supplied of [
+      "req-1\u001b[31mred",
+      "req-1\u0007",
+      "a".repeat(200),
+      "../admin",
+      "id with spaces",
+    ]) {
+      const response = await api(buildApp(), "/api/v1/t/ok", {
+        headers: { "x-request-id": supplied },
+      });
+      const echoed = response.headers.get("x-request-id");
+      expect(echoed).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+      expect(echoed).not.toBe(supplied);
+    }
+  });
+
   it("formats HttpErrors, validation errors, 404s and crashes consistently", async () => {
     const app = buildApp();
     expect(await api(app, "/api/v1/t/boom")).toMatchObject({
@@ -92,6 +114,46 @@ describe("createApp", () => {
     const crash = await api(app, "/api/v1/t/crash");
     expect(crash.status).toBe(500);
     expect(crash.body.error?.code).toBe("INTERNAL_ERROR");
+  });
+
+  describe("what a crash tells the client", () => {
+    const app = buildApp();
+    const crash = () =>
+      api<{ error: { message: string; details?: unknown } }>(app, "/api/v1/t/crash");
+
+    it("hides the message and stack unless NODE_ENV is explicitly development", async () => {
+      // Unset defaults to development, but an operator who merely forgot the
+      // variable did not ask for stack traces to be sent to the internet.
+      const production = {
+        NODE_ENV: "production",
+        JWT_SECRET_KEY: "x".repeat(40),
+        ADMIN_AUTH_KEY: "a-strong-admin-key-with-enough-entropy",
+        ORIGIN: "https://app.example.com",
+        RP_ID: "app.example.com",
+      };
+      try {
+        for (const source of [{}, production, { NODE_ENV: "test" }]) {
+          loadEnv(source);
+          const res = await crash();
+          expect(res.body.error?.message).toBe("An unexpected error occurred");
+          expect(res.body.error?.details).toBeUndefined();
+          expect(JSON.stringify(res.body)).not.toContain("kaboom");
+        }
+      } finally {
+        loadEnv({ NODE_ENV: "test" });
+      }
+    });
+
+    it("shows the message and stack in development", async () => {
+      loadEnv({ NODE_ENV: "development" });
+      try {
+        const res = await crash();
+        expect(res.body.error?.message).toBe("kaboom");
+        expect(res.body.error?.details).toMatchObject({ stack: expect.stringContaining("kaboom") });
+      } finally {
+        loadEnv({ NODE_ENV: "test" });
+      }
+    });
   });
 
   it("maps UNIQUE violations to a 409 conflict envelope", async () => {

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { adminAuthMiddleware } from "../middlewares/admin-auth.middleware";
-import { authRateLimiter } from "../middlewares/rate-limit.middleware";
+import { adminRateLimiter, authRateLimiter } from "../middlewares/rate-limit.middleware";
 import { parseBody, requireUser } from "../utils/controller.utils";
 import { endSession, requireSession, startSession } from "../session";
 import { ok } from "../utils/api-response.utils";
@@ -36,13 +36,14 @@ router.get("/me", requireSession, async (c) => {
   return ok(c, await authService.getUserById({ userId }));
 });
 
-// Admin-only user management (X-Admin-Auth-Key header).
-router.post("/users", adminAuthMiddleware, async (c) => {
+// Admin-only user management (X-Admin-Auth-Key header). The rate limiter runs
+// first so every guess at the key is counted, whatever the key check decides.
+router.post("/users", adminRateLimiter, adminAuthMiddleware, async (c) => {
   const body = await parseBody(c, createUserSchema);
   return ok(c, await authService.createUser(body), 201);
 });
 
-router.get("/users", adminAuthMiddleware, async (c) => {
+router.get("/users", adminRateLimiter, adminAuthMiddleware, async (c) => {
   return ok(c, await authService.getAllUsers());
 });
 

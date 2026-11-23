@@ -22,6 +22,34 @@
       "when": 1794253122225,
       "tag": "0002_todo_completed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795451844259,
+      "tag": "0003_singleton_jobs_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795451845071,
+      "tag": "0004_singleton_jobs_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795451845876,
+      "tag": "0005_user_is_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795451846671,
+      "tag": "0006_first_user_is_admin",
+      "breakpoints": true
     }
   ]
 }

@@ -3,9 +3,17 @@
 import m0 from "./0000_init.sql";
 import m1 from "./0001_housekeeping_indexes.sql";
 import m2 from "./0002_todo_completed_at.sql";
+import m3 from "./0003_singleton_jobs_dedupe.sql";
+import m4 from "./0004_singleton_jobs_unique.sql";
+import m5 from "./0005_user_is_admin.sql";
+import m6 from "./0006_first_user_is_admin.sql";
 
 export const migrations = [
   { name: "0000_init.sql", sql: m0 },
   { name: "0001_housekeeping_indexes.sql", sql: m1 },
   { name: "0002_todo_completed_at.sql", sql: m2 },
+  { name: "0003_singleton_jobs_dedupe.sql", sql: m3 },
+  { name: "0004_singleton_jobs_unique.sql", sql: m4 },
+  { name: "0005_user_is_admin.sql", sql: m5 },
+  { name: "0006_first_user_is_admin.sql", sql: m6 },
 ];

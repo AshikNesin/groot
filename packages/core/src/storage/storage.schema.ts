@@ -29,6 +29,16 @@ const isSegment = (segment: string) =>
 
 const isKey = (path: string) => path.split("/").every(isSegment);
 
+/**
+ * Content a browser would run script for when it renders a document of this
+ * type (HTML, SVG, XML with a stylesheet, JavaScript). The download route
+ * serves these as attachments, and the client must not re-serve their bytes
+ * as a same-origin document, so both ask here rather than each keeping a list.
+ */
+export function isActiveContentType(contentType: string): boolean {
+  return /html|svg|xml|javascript/i.test(contentType);
+}
+
 /** An uploaded file's name: exactly one key segment (no `/`, `.`, `..` or `\\`). */
 const isFileName = (name: string) => !name.includes("/") && isSegment(name);
 
