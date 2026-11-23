@@ -7,9 +7,10 @@
 
 Smaller fixes, each with a test that failed before it.
 
-- **R2 `copy()` streams.** It read the whole source object with `arrayBuffer()`
-  before writing it, which a large object cannot fit in a Workers isolate. It
-  now hands `put` the source's stream.
+- **R2 `copy()` no longer reads the whole source object into memory.** It
+  called `arrayBuffer()` before writing, which a large object cannot fit in a
+  Workers isolate. It now hands `put` the source's stream, which R2 streams
+  from object to object.
 - **Updating or deleting a todo answers `404` when the row is gone.** Each did
   an existence check and then the write; a todo deleted in between produced a
   `200` with no data. The write is the check now: an empty `RETURNING` is the

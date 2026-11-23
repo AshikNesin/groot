@@ -1,4 +1,6 @@
+---
 "groot": patch
+---
 
 Documentation only. The docs now describe the code as it is after the fixes in
 this release, and state two limits that were left as they are:
