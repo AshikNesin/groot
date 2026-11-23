@@ -14,6 +14,8 @@ import { FIXED_NOW } from "../../test-clock";
 
 /** The fake server's objects: key → bytes. Folders are key prefixes, as on an object store. */
 let objects: Map<string, string>;
+/** The content type the fake server stores per key (default `text/plain`). */
+let contentTypes: Map<string, string>;
 /** Every request the page sent, as "METHOD path". */
 let requests: string[];
 
@@ -64,6 +66,21 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
     for (const key of filePaths) objects.delete(key);
     return new Response(null, { status: 204 });
   }
+  if (method === "GET" && path === "/storage/files/download") {
+    const key = url.searchParams.get("filePath") ?? "";
+    const body = objects.get(key);
+    if (body === undefined) return new Response("not found", { status: 404 });
+    const contentType = contentTypes.get(key) ?? "text/plain";
+    // As the real route does: active content is an attachment, never inline.
+    const active = /html|svg|xml|javascript/i.test(contentType);
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "content-type": contentType,
+        "content-disposition": `${active ? "attachment" : "inline"}; filename=x`,
+      },
+    });
+  }
   return new Response("not found", { status: 404 });
 }
 
@@ -108,6 +125,24 @@ async function select(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(within(rowOf(name)).getByRole("checkbox", { name: `Select ${name}` }));
 }
 
+/**
+ * Stand in for the browser's blob URLs (jsdom has none): each blob the page
+ * turns into a URL is kept, so a test can read the MIME type the browser
+ * would give that document.
+ */
+function captureBlobs(): Blob[] {
+  const blobs: Blob[] = [];
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: (blob: Blob) => {
+      blobs.push(blob);
+      return `blob:http://localhost/${blobs.length}`;
+    },
+  });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => {} });
+  return blobs;
+}
+
 beforeEach(() => {
   objects = new Map([
     ["a/one.txt", "1"],
@@ -116,6 +151,7 @@ beforeEach(() => {
     ["root.txt", "r"],
   ]);
   requests = [];
+  contentTypes = new Map();
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
 });
 
@@ -219,5 +255,45 @@ describe("Storage browser", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(requests.filter((r) => r.startsWith("DELETE"))).toEqual([]);
     expect(objects.has("root.txt")).toBe(true);
+  });
+});
+
+describe("Storage view", () => {
+  /** Render with a tab for "View" to open, and give back the blobs it turns into URLs. */
+  function renderViewable() {
+    // jsdom has no window.open; "View" opens a tab and navigates it to a blob URL.
+    vi.spyOn(window, "open").mockReturnValue({ location: { href: "" }, close: () => {} } as never);
+    renderStorage();
+    return captureBlobs();
+  }
+
+  it.each([
+    ["report.html", "text/html"],
+    ["logo.svg", "image/svg+xml"],
+    ["feed.xml", "application/xml"],
+    ["app.js", "text/javascript"],
+  ])("never opens %s as %s, which would run script on the app's origin", async (name, type) => {
+    const user = userEvent.setup();
+    objects.set(name, "<script>alert(1)</script>");
+    contentTypes.set(name, type);
+    const blobs = renderViewable();
+    await screen.findByText(name, { selector: "td *" });
+
+    await user.click(within(rowOf(name)).getByRole("button", { name: `View ${name}` }));
+    await waitFor(() => expect(blobs).toHaveLength(1));
+
+    // A blob URL is same-origin: its type decides whether the browser parses it.
+    expect(blobs[0]!.type).not.toMatch(/html|svg|xml|javascript/i);
+  });
+
+  it("still opens a text file as text", async () => {
+    const user = userEvent.setup();
+    const blobs = renderViewable();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    await user.click(within(rowOf("root.txt")).getByRole("button", { name: "View root.txt" }));
+    await waitFor(() => expect(blobs).toHaveLength(1));
+
+    expect(blobs[0]!.type).toMatch(/^text\/plain/);
   });
 });

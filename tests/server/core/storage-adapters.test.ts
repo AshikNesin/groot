@@ -26,7 +26,7 @@ interface FakeObject {
 
 function fakeR2Bucket() {
   const objects = new Map<string, FakeObject>();
-  const calls = { head: 0, delete: 0 };
+  const calls = { head: 0, delete: 0, buffered: 0 };
   const describeObject = (object: FakeObject, withMetadata = true) => ({
     key: object.key,
     size: object.bytes.byteLength,
@@ -34,15 +34,20 @@ function fakeR2Bucket() {
     httpMetadata: withMetadata ? object.httpMetadata : undefined,
     customMetadata: withMetadata ? object.customMetadata : undefined,
   });
+  /** As the binding's `put` takes a body: bytes, or a stream (an `R2ObjectBody` is one). */
+  const toBytes = async (value: ArrayBuffer | ReadableStream<Uint8Array>) => {
+    if ("getReader" in value) return new Response(value).arrayBuffer();
+    return value;
+  };
   const bucket = {
     async put(
       key: string,
-      value: ArrayBuffer,
+      value: ArrayBuffer | ReadableStream<Uint8Array>,
       options: Pick<FakeObject, "httpMetadata" | "customMetadata"> = {},
     ) {
       const object: FakeObject = {
         key,
-        bytes: new Uint8Array(value.slice(0)),
+        bytes: new Uint8Array(await toBytes(value)),
         uploaded: new Date(),
         httpMetadata: { ...options.httpMetadata },
         customMetadata: { ...options.customMetadata },
@@ -53,7 +58,18 @@ function fakeR2Bucket() {
     async get(key: string) {
       const object = objects.get(key);
       if (!object) return null;
-      return { ...describeObject(object), arrayBuffer: async () => object.bytes.slice().buffer };
+      // As a real R2ObjectBody: the object's fields, a `body` stream and
+      // `arrayBuffer()`. It is not itself a stream. `calls.buffered` counts the
+      // reads that took the whole object into memory at once.
+      const body = {
+        ...describeObject(object),
+        body: new Blob([object.bytes.slice() as BlobPart]).stream(),
+        arrayBuffer: async () => {
+          calls.buffered += 1;
+          return object.bytes.slice().buffer;
+        },
+      };
+      return body;
     },
     async head(key: string) {
       calls.head += 1;
@@ -313,6 +329,25 @@ describe.each(adapters)("$name storage adapter", ({ create, storesContentType })
     await storage.copy("from.txt", "nested/dir/to.txt");
     expect(text((await storage.get("nested/dir/to.txt"))!.bytes)).toBe("copy me");
     await expect(storage.copy("missing.txt", "x.txt")).rejects.toThrow(/missing\.txt/);
+  });
+});
+
+describe("r2 storage adapter", () => {
+  it("copies by streaming the source, not by reading the whole object into memory", async () => {
+    // An R2 object can be far larger than a Workers isolate may hold (the
+    // upload route caps uploads at 100 MB, a bucket holds more). `put` takes
+    // the source body itself, so `copy` must never buffer it with `arrayBuffer()`.
+    const { bucket, calls } = fakeR2Bucket();
+    const storage = r2Storage(bucket);
+    await storage.put("big.bin", new Uint8Array(64 * 1024), { contentType: "application/x-big" });
+    calls.buffered = 0;
+
+    await storage.copy("big.bin", "copy.bin");
+
+    expect(calls.buffered).toBe(0);
+    const copied = await storage.get("copy.bin");
+    expect(copied!.object.size).toBe(64 * 1024);
+    expect(copied!.object.contentType).toBe("application/x-big");
   });
 });
 

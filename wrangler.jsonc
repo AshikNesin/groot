@@ -59,10 +59,15 @@
   //   "previews": { "d1_databases": [{ "binding": "DB", "database_id": "<preview id>" }] }
   "previews": {},
 
-  // Optional: accurate rate limiting across isolates (free, open beta). The
-  // entry's cloudflareRateLimitStore uses these bindings when present and
-  // falls back to per-isolate memory otherwise.
+  // Rate limiting across isolates. None by default: without these, each
+  // isolate counts in its own memory. A binding cannot express the app's
+  // 15-minute windows (its `period` must be 10 or 60), and its limit applies
+  // per Cloudflare location and is approximate, so enabling one is a
+  // trade-off. The entry's cloudflareRateLimitStore uses a binding named for
+  // a limiter when present: AUTH_RATE_LIMITER, ADMIN_RATE_LIMITER,
+  // STORAGE_RATE_LIMITER, UPLOAD_RATE_LIMITER. See "Rate limits on Workers"
+  // in docs/guides/deploy-cloudflare.md before choosing limits.
   // "ratelimits": [
-  //   { "name": "AUTH_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  //   { "name": "AUTH_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 2, "period": 60 } }
   // ]
 }

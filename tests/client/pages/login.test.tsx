@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Login } from "@groot/shell/pages/auth/Login";
 import { useAuthStore, type SessionUser } from "@groot/shell/store/auth";
 
-const USER: SessionUser = { id: 1, email: "demo@example.com", name: "Demo" };
+const USER: SessionUser = { id: 1, email: "demo@example.com", name: "Demo", isAdmin: false };
 
 /** A sign-in the test settles by hand. */
 function deferred() {

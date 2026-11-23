@@ -118,6 +118,18 @@ describe("queue + tick", () => {
     expect(third).not.toBe(first);
   });
 
+  it("keeps one job per singletonKey when enqueues race", async () => {
+    // Each enqueue checks for an existing job, then inserts. Concurrent calls
+    // interleave between those two statements, so the check alone cannot keep
+    // the promise the option's name makes.
+    registerJobHandler("single", () => undefined);
+    const ids = await Promise.all(
+      Array.from({ length: 50 }, (_, i) => addJob("single", { i }, { singletonKey: "raced" })),
+    );
+    expect(new Set(ids).size).toBe(1);
+    expect(await db.select().from(jobs).where(eq(jobs.singletonKey, "raced"))).toHaveLength(1);
+  });
+
   it("rejects an empty job name; route words are fine as names", async () => {
     await expect(addJob("", {})).rejects.toThrow(/Invalid job name/);
     registerJobHandler("stats", () => undefined);

@@ -5,13 +5,66 @@ import { api, createTestApp, signIn } from "../helpers";
 const app = createTestApp();
 let token: string;
 
+/** A session that is signed in but not an admin. */
+let memberToken: string;
+
 beforeEach(async () => {
   jobRunner.reset();
   registerJobHandler("report", () => ({ ok: true }));
-  if (!token) ({ token } = await signIn(app));
+  if (!token) ({ token } = await signIn(app, { isAdmin: true }));
+  memberToken ??= (await signIn(app)).token;
 });
 
 describe("jobs API", () => {
+  it("is an admin API: a signed-in non-admin gets 403 on every route", async () => {
+    const jobId = (
+      await api<{ jobId: string }>(app, "/api/v1/jobs", {
+        method: "POST",
+        json: { jobName: "report" },
+        token,
+      })
+    ).body.data!.jobId;
+    await api(app, "/api/v1/jobs/schedule", {
+      method: "POST",
+      json: { jobName: "report", cron: "0 9 * * *" },
+      token,
+    });
+
+    // Every route the router declares: reads, writes and deletes alike.
+    const as = (method: string, path: string, json?: unknown) =>
+      api(app, path, { method, json, token: memberToken });
+    const refused = [
+      await as("GET", "/api/v1/jobs"),
+      await as("GET", "/api/v1/jobs/stats"),
+      await as("GET", "/api/v1/jobs/available"),
+      await as("GET", "/api/v1/jobs/schedule"),
+      await as("GET", `/api/v1/jobs/${jobId}`),
+      await as("GET", `/api/v1/jobs/${jobId}/logs`),
+      await as("POST", "/api/v1/jobs", { jobName: "report" }),
+      await as("POST", "/api/v1/jobs/bulk-rerun", { jobIds: [jobId] }),
+      await as("POST", "/api/v1/jobs/schedule", { jobName: "report", cron: "0 9 * * *" }),
+      await as("DELETE", "/api/v1/jobs/schedule/report"),
+      await as("DELETE", "/api/v1/jobs/state/created"),
+      await as("DELETE", `/api/v1/jobs/${jobId}`),
+      await as("POST", `/api/v1/jobs/${jobId}/retry`),
+      await as("POST", `/api/v1/jobs/${jobId}/cancel`),
+      await as("POST", `/api/v1/jobs/${jobId}/resume`),
+      await as("POST", `/api/v1/jobs/${jobId}/rerun`),
+    ];
+    for (const res of refused) expect(res.status).toBe(403);
+
+    // Nothing the member tried went through.
+    const stats = await api<Record<string, number>>(app, "/api/v1/jobs/stats", { token });
+    expect(stats.body.data).toMatchObject({ created: 1, cancelled: 0 });
+    expect(
+      (await api<Array<{ name: string }>>(app, "/api/v1/jobs/schedule", { token })).body.data,
+    ).toHaveLength(1);
+
+    // Leave the queue empty for the tests that follow.
+    await api(app, "/api/v1/jobs/schedule/report", { method: "DELETE", token });
+    await api(app, `/api/v1/jobs/${jobId}`, { method: "DELETE", token });
+  });
+
   it("validates payloads", async () => {
     expect(
       (await api(app, "/api/v1/jobs", { method: "POST", json: { jobName: "" }, token })).status,
@@ -67,6 +120,67 @@ describe("jobs API", () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it("refuses options with no upper bound, which could grow or stall the queue", async () => {
+    // Each is refused; the same value one step inside the limit is accepted,
+    // so the limit is the reason and not the shape of the request.
+    const within: Record<string, number> = {
+      retryLimit: 100,
+      retryDelaySeconds: 1000,
+      priority: 1_000_000,
+      delaySeconds: 1000,
+    };
+    const beyond: Record<string, number>[] = [
+      { retryLimit: 101 },
+      { retryLimit: 1_000_000 },
+      { retryDelaySeconds: 31_536_001 }, // over a year
+      { delaySeconds: 31_536_001 },
+      { delaySeconds: 1e15 }, // past the largest valid Date
+      { priority: 1_000_001 },
+      { priority: -1_000_001 },
+    ];
+    const create = (options: Record<string, number>) =>
+      api(app, "/api/v1/jobs", { method: "POST", json: { jobName: "report", options }, token });
+
+    expect((await create(within)).status).toBe(201);
+    try {
+      for (const option of beyond) {
+        const res = await create(option);
+        expect(res.status, JSON.stringify(option)).toBe(400);
+        // The refusal names the field by its path in the request body.
+        const field = `options.${Object.keys(option)[0]!}`;
+        expect(res.body.error?.details, JSON.stringify(option)).toHaveProperty(field);
+      }
+    } finally {
+      // Leave the queue as the other tests expect it.
+      await api(app, "/api/v1/jobs/state/created", { method: "DELETE", token });
+    }
+  });
+
+  it("bounds how many jobs one bulk-rerun may name", async () => {
+    // One read and one insert per id, all at once.
+    const ids = Array.from({ length: 501 }, () => crypto.randomUUID());
+    const refused = await api(app, "/api/v1/jobs/bulk-rerun", {
+      method: "POST",
+      json: { jobIds: ids },
+      token,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error?.details).toHaveProperty("jobIds");
+
+    // At the limit the request is valid; the ids simply name no job.
+    const accepted = await api<Array<{ jobId: string; success: boolean }>>(
+      app,
+      "/api/v1/jobs/bulk-rerun",
+      {
+        method: "POST",
+        json: { jobIds: ids.slice(0, 500) },
+        token,
+      },
+    );
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.data).toHaveLength(500);
   });
 
   it("creates, lists, inspects and acts on jobs", async () => {

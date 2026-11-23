@@ -35,6 +35,9 @@ export async function seed(): Promise<void> {
       email: SEED_USER.email,
       name: SEED_USER.name,
       password: await hashPassword(SEED_USER.password),
+      // The demo account stands in for the one a fresh setup creates, which is
+      // an admin: without this the admin-only Jobs page would be hidden in dev.
+      isAdmin: true,
     });
     console.log("   ✅ Seed user created");
   }

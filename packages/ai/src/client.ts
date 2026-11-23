@@ -190,13 +190,28 @@ export class AIClient {
   }
 
   /**
-   * Generate embeddings for the given text(s) using OpenAI.
+   * Generate embeddings for the given text(s) through the OpenAI-compatible
+   * embeddings API.
+   *
+   * The request goes wherever the rest of the client's traffic goes: with a
+   * `baseUrl` (a gateway or other OpenAI-compatible endpoint) the embeddings
+   * call goes there too, with the same `apiKey` and `headers`. Otherwise it
+   * goes to OpenAI, with the config's `apiKey` or else `OPENAI_API_KEY`.
    */
   async embed(texts: string | string[]): Promise<number[][]> {
     const input = Array.isArray(texts) ? texts : [texts];
     if (!this._openaiClient) {
-      // Without an explicit key the SDK falls back to OPENAI_API_KEY.
-      this._openaiClient = new OpenAI(this.config.apiKey ? { apiKey: this.config.apiKey } : {});
+      const { apiKey, baseUrl, headers } = this.config;
+      // The SDK refuses to build without an apiKey. A custom endpoint that
+      // authenticates through `headers` (a gateway's own auth header, or
+      // `Authorization` itself, which the SDK then leaves alone) has none to
+      // give it, so hand it a stand-in; the config's headers name the credential.
+      const key = apiKey ?? (baseUrl && headers ? "not-needed" : undefined);
+      this._openaiClient = new OpenAI({
+        ...(key ? { apiKey: key } : {}),
+        ...(baseUrl ? { baseURL: baseUrl } : {}),
+        ...(headers ? { defaultHeaders: headers } : {}),
+      });
     }
     const response = await this._openaiClient.embeddings.create({
       model: this.config.embeddingModel ?? "text-embedding-3-small",

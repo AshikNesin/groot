@@ -1,6 +1,9 @@
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
+import { eq } from "drizzle-orm";
 import type { Todo as TodoRow } from "../../../apps/web/src/server/db/schema";
+import { todos } from "../../../apps/web/src/server/db/schema";
 import type { Todo } from "../../../apps/web/src/server/api/todo/todo.schema";
+import { db } from "@groot/core/database";
 import { api, createTestApp, signIn } from "../helpers";
 
 const app = createTestApp();
@@ -43,6 +46,40 @@ describe("todos API", () => {
 
     expect((await api(app, `/api/v1/todos/${id}`, { method: "DELETE", token })).status).toBe(204);
     expect((await api(app, `/api/v1/todos/${id}`, { token })).status).toBe(404);
+  });
+
+  it("answers 404, not a 200 with no data, when a todo is deleted as it is updated", async () => {
+    // Update checks that the todo exists, then writes. Another request can
+    // delete it in between, and the write then changes no row.
+    const { token } = await signIn(app);
+    const { id } = (
+      await api<Todo>(app, "/api/v1/todos", {
+        method: "POST",
+        json: { title: "Raced" },
+        token,
+      })
+    ).body.data!;
+
+    // Remove the row just before the update's UPDATE statement runs.
+    const realUpdate = db.update.bind(db);
+    const updateSpy = vi.spyOn(db, "update");
+    updateSpy.mockImplementation(((table: Parameters<typeof db.update>[0]) => {
+      const statement = realUpdate(table);
+      if (table === todos) db.delete(todos).where(eq(todos.id, id)).run();
+      return statement;
+    }) as typeof db.update);
+
+    try {
+      const res = await api(app, `/api/v1/todos/${id}`, {
+        method: "PUT",
+        json: { completed: true },
+        token,
+      });
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ success: false, error: { code: "NOT_FOUND" } });
+    } finally {
+      updateSpy.mockRestore();
+    }
   });
 
   it("stamps completedAt when done, keeps it across edits, clears it on reopen", async () => {

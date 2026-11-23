@@ -3,9 +3,21 @@ import type { Logger } from "./logger";
 import type { RateLimitStore } from "./rate-limit/store";
 import type { ClientAddressResolver } from "./utils/client-ip";
 
-export interface AuthUser {
+/** The claims a session token carries: who the signed-in account is, and which generation of its tokens this is. */
+export interface SessionClaims {
   userId: number;
   email: string;
+  /**
+   * The account's `tokenVersion` when the token was minted. Absent from a
+   * token minted before logout revoked sessions; such a token is generation 0.
+   */
+  tokenVersion?: number;
+}
+
+/** The signed-in account on a request: the token's claims, plus its role read from its row. */
+export interface AuthUser extends SessionClaims {
+  /** Whether the account is an admin, read from its row on this request (see `users.isAdmin`). */
+  isAdmin: boolean;
 }
 
 /**

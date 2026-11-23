@@ -19,6 +19,7 @@ R1 to R9 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Code and every test under `tests/` typecheck.                      | `pnpm typecheck`, run by the pre-push hook |
 | No unused file or export.                                          | `pnpm check:dead`                          |
 | Every path, link and `pnpm` script a doc names exists.             | `pnpm check:doc-refs`                      |
+| Every GitHub Action is pinned to a commit SHA, never a tag.        | `pnpm check:action-pinning`                |
 | UI colors come from design tokens.                                 | `pnpm check:tokens`                        |
 | A new check is one line in `scripts/gates.mjs`.                    | `pnpm check:coverage`                      |
 | Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.        | Migrations gate in `scripts/gates.mjs`     |

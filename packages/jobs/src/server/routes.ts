@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "@groot/core/types";
+import { requireAdmin } from "@groot/core/session";
 import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as queue from "./queue";
@@ -13,8 +14,15 @@ import {
   scheduleJobSchema,
 } from "./validation";
 
-/** Admin API behind JWT: `/api/v1/jobs`. */
+/**
+ * The jobs dashboard's API, `/api/v1/jobs`: admin-only. It creates jobs with
+ * any registered handler and payload, rewrites schedules and purges the queue,
+ * so a session that is merely signed in is refused here (`403`), whichever app
+ * mounts this router.
+ */
 export const jobRoutes = new Hono<AppEnv>();
+
+jobRoutes.use(requireAdmin);
 
 jobRoutes.post("/", async (c) => {
   const { jobName, data, options } = await parseBody(c, createJobSchema);

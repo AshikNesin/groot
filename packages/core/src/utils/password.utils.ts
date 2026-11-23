@@ -5,17 +5,23 @@ import {
   utf8Encode,
   type Bytes,
 } from "./encoding.utils";
+import { config } from "../config";
 
 /**
  * Password hashing with PBKDF2-SHA256 through WebCrypto. Runs identically on
- * Node and Cloudflare Workers (which cap PBKDF2 at 100,000 iterations and
- * budget 10 ms of CPU per request on the free plan, so the count stays there).
+ * Node and Cloudflare Workers.
  *
- * Stored format: `pbkdf2-sha256$<iterations>$<salt>$<hash>` (base64url).
+ * The iteration count is `config.auth.passwordIterations`. Cloudflare Workers
+ * caps PBKDF2 at 100,000 iterations and budgets 10 ms of CPU per request on
+ * the free plan, which is the default; Node has neither limit, so a Node-only
+ * deployment raises it in its config.
+ *
+ * Stored format: `pbkdf2-sha256$<iterations>$<salt>$<hash>` (base64url). A
+ * hash carries the count it was made with, so one from another count still
+ * verifies, and `needsRehash` has login upgrade it: no migration is needed.
  */
 
 const ALGORITHM = "pbkdf2-sha256";
-const ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const KEY_BITS = 256;
 
@@ -33,8 +39,10 @@ async function derive(password: string, salt: Bytes, iterations: number): Promis
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
-  const hash = await derive(password, salt, ITERATIONS);
-  return `${ALGORITHM}$${ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(hash)}`;
+  // Read at call time: the config is set by bootstrap(), after import.
+  const iterations = config.auth.passwordIterations;
+  const hash = await derive(password, salt, iterations);
+  return `${ALGORITHM}$${iterations}$${toBase64Url(salt)}$${toBase64Url(hash)}`;
 }
 
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
@@ -53,5 +61,5 @@ export async function verifyPassword(password: string, stored: string): Promise<
 /** True when `stored` was produced with an older iteration count and should be re-hashed. */
 export function needsRehash(stored: string): boolean {
   const [algorithm, iterations] = stored.split("$");
-  return algorithm !== ALGORITHM || Number(iterations) !== ITERATIONS;
+  return algorithm !== ALGORITHM || Number(iterations) !== config.auth.passwordIterations;
 }

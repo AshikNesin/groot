@@ -11,14 +11,16 @@
  *     provenance/signature trust weakens between resolutions; the
  *     release-age gate blocks same-day publish-malware-then-unpublish
  *     attacks.
- *  2. `trustPolicyExclude` entries must be exact `name@version` pins. A
- *     wildcard entry (bare `name`, `name@*`, range) exempts every present
- *     and future version of a package — that is the weakening this check
- *     exists to prevent.
+ *  2. `trustPolicyExclude` entries must be exact `name@version` pins. A bare
+ *     `name` exempts every release of a package: pnpm accepts that here, and
+ *     it is the weakening this check exists to prevent. (pnpm itself refuses
+ *     a version range in this list; the guard fails it too, naming the
+ *     entry, rather than rely on which forms pnpm rejects.)
  *
- * YAML is parsed with a line scanner rather than a YAML library because the
- * workspace file is flat at the keys we guard and this keeps the check
- * dependency-free (it must run before any install that could add one).
+ * The file is parsed with js-yaml, a direct dependency the other checks in
+ * scripts/ use too, so this reads the same list pnpm does however it is
+ * written. An earlier line scanner read only the `- item` lines under the
+ * key, so `trustPolicyExclude: ["semver"]` passed with nothing checked.
  *
  * Usage:  pnpm check:pnpm-policy
  * Exit:   0 = policy intact, 1 = weakened or malformed.
@@ -26,6 +28,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
+import { load } from "js-yaml";
 
 const EXPECTED = {
   minimumReleaseAge: "1440",
@@ -37,46 +40,58 @@ export interface Failure {
   problem: string;
 }
 
-/** Exact `name@version` pin: a bare name, `@*`, or a range widens the hole. */
-const EXACT_PIN = /^[\w@/.-]+@\d+[^\s,]*$/;
+/** Exact `name@version` pin: full `major.minor.patch`, with an optional prerelease or build. */
+const EXACT_PIN = /^(?:@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
 
 /**
  * Pure verdict over the workspace file's text. Exported for tests.
+ *
+ * The file is parsed as YAML, so the guard reads what pnpm reads: a list
+ * written on one line (`trustPolicyExclude: ["pkg@*"]`) is the same list as
+ * one `- item` per line, and a scanner over lines is where the two diverge.
  */
 export function evaluatePolicy(yaml: string): Failure[] {
   const failures: Failure[] = [];
-  const lines = yaml.split(/\r?\n/);
 
-  // Top-level `key: value` entries; blank lines and comments fall through.
-  const entries = new Map<string, string>(
-    lines
-      .map((line) => /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line))
-      .filter((m): m is RegExpExecArray => m !== null)
-      .map((m) => [m[1], m[2]] as const),
-  );
+  let parsed: unknown;
+  try {
+    parsed = load(yaml);
+  } catch (error) {
+    return [
+      { key: "pnpm-workspace.yaml", problem: `is not valid YAML: ${String(error).split("\n")[0]}` },
+    ];
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return [{ key: "pnpm-workspace.yaml", problem: "is not a YAML mapping" }];
+  }
+  const entries = parsed as Record<string, unknown>;
 
   for (const [key, expected] of Object.entries(EXPECTED)) {
-    const actual = entries.get(key) ?? null;
-    if (actual === null) {
+    const actual = entries[key];
+    if (actual === undefined || actual === null) {
       failures.push({ key, problem: "missing" });
-    } else if (actual.replace(/["']/g, "") !== expected) {
-      failures.push({ key, problem: `expected "${expected}", found "${actual}"` });
+    } else if (String(actual) !== expected) {
+      failures.push({ key, problem: `expected "${expected}", found "${String(actual)}"` });
     }
   }
 
   // trustPolicyExclude: exact pins only. An absent or empty list is the
   // strongest state and valid.
-  const excludeStart = lines.findIndex((line) => line.startsWith("trustPolicyExclude:"));
-  if (excludeStart !== -1) {
-    for (const line of lines.slice(excludeStart + 1)) {
-      const item = /^\s+-\s*(.+)$/.exec(line)?.[1];
-      if (!item) break; // list ended
-      const pin = item.replace(/["']/g, "").trim();
-      if (!EXACT_PIN.test(pin)) {
-        failures.push({
-          key: "trustPolicyExclude",
-          problem: `"${pin}" is not an exact name@version pin`,
-        });
+  const excludes = entries.trustPolicyExclude;
+  if (excludes !== undefined && excludes !== null) {
+    if (!Array.isArray(excludes) || excludes.some((item) => typeof item !== "string")) {
+      failures.push({
+        key: "trustPolicyExclude",
+        problem: "must be a list of name@version strings",
+      });
+    } else {
+      for (const pin of excludes) {
+        if (!EXACT_PIN.test(pin)) {
+          failures.push({
+            key: "trustPolicyExclude",
+            problem: `"${pin}" is not an exact name@version pin`,
+          });
+        }
       }
     }
   }

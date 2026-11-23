@@ -1,6 +1,6 @@
 # Secrets for `pnpm dev:worker` (wrangler dev). Copy to `.dev.vars` (git-ignored).
 # wrangler.jsonc sets NODE_ENV=production, so these are required locally too.
 JWT_SECRET_KEY=local-worker-dev-secret-change-me-0123456789
-ADMIN_AUTH_KEY=local-admin-key
+ADMIN_AUTH_KEY=local-worker-dev-admin-key-change-me-0123456789
 ORIGIN=http://localhost:8787
 RP_ID=localhost

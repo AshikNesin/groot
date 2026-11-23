@@ -22,6 +22,21 @@ export const users = sqliteTable("users", {
   /** PBKDF2 hash, see `utils/password.utils.ts`. */
   password: text("password").notNull(),
   name: text("name"),
+  /**
+   * Reaches the admin-only surface (the jobs dashboard and API). Read from the
+   * row on every request by `requireSession`, never from the session token,
+   * so promoting or demoting an account takes effect at once. The first
+   * account is an admin (`setupFirstUser`).
+   */
+  isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
+  /**
+   * Which generation of session tokens the account holds. A token is minted
+   * with the current value and `requireSession` refuses one from an older
+   * value, so logout bumps this and ends every session of the account, on
+   * every device: a stolen token dies with them. Stateless JWTs cannot be
+   * revoked one by one, and a token a thief holds is one its owner cannot name.
+   */
+  tokenVersion: integer("token_version").notNull().default(0),
   ...timestamps,
 });
 

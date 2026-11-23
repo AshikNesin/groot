@@ -33,6 +33,7 @@
     "check:coverage": "tsx scripts/check-checks-coverage.ts",
     "check:dead": "knip --no-progress || { echo 'Dead code. If a flagged file is loaded by URL, dynamic import or a script, add it to `entry` in knip.json. Otherwise delete it: `pnpm exec tsx scripts/codemods/remove-dead-code.ts` (add --remove-files to delete unused files).'; exit 1; }",
     "check:doc-refs": "node scripts/check-doc-refs.mjs",
+    "check:action-pinning": "tsx scripts/check-action-pinning.ts",
     "check:migrations-immutable": "node scripts/check-migrations-immutable.mjs",
     "test": "NODE_ENV=test vp test run --config vitest.config.server.ts",
     "test:client": "vp test run",

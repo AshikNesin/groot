@@ -15,6 +15,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -77,6 +78,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => confirm, [confirm]);
+
+  // Unmounting with a confirmation open must settle it: nothing else will, and
+  // whoever awaits it would wait for ever. Cancelled, since it was not confirmed.
+  useEffect(
+    () => () => {
+      resolverRef.current?.(false);
+      resolverRef.current = null;
+    },
+    [],
+  );
 
   // AlertDialog's onOpenChange fires for Escape (and only Escape, since overlay
   // clicks are blocked by the alert semantics). Escape == cancel.

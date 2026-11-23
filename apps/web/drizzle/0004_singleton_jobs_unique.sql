@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `jobs_singleton_idx` ON `jobs` (`name`,`singleton_key`) WHERE "jobs"."state" IN ('created', 'active');

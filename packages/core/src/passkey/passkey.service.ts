@@ -9,7 +9,7 @@ import type {
 import { Boom } from "../errors";
 import { logger } from "../logger";
 import { db, passkeys, type Passkey } from "../database";
-import { findUserById, findUserByEmail, toPublicUser, type PublicUser } from "../auth/auth.service";
+import { findUserById, toPublicUser, type PublicUser } from "../auth/auth.service";
 import type { SignInResponse } from "../auth/auth.schema";
 import type { PasskeySummary } from "./passkey.schema";
 import { issueSession } from "../session/token";
@@ -170,18 +170,21 @@ export async function verifyRegistration({
   return toSummary(passkey!, await countPasskeys(userId));
 }
 
-export async function generateAuthenticationOptions({
-  email,
-}: { email?: string } = {}): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  let userPasskeys: Passkey[] = [];
-  if (email) {
-    const user = await findUserByEmail(email);
-    if (user) userPasskeys = await passkeysForUser(user.id);
-  }
-
-  const options = await generatePasskeyAuthenticationOptions(userPasskeys);
+/**
+ * Options for a passkey sign-in. Every request gets the same shape: the
+ * browser offers the discoverable credentials it holds for the site, so no
+ * `allowCredentials` is sent. Narrowing them to one user's passkeys told an
+ * unauthenticated caller whether an email belonged to an account that uses
+ * passkeys, and handed out that account's credential IDs.
+ *
+ * `email` is accepted, and ignored, so a client that sends it keeps working.
+ */
+export async function generateAuthenticationOptions(
+  _input: { email?: string } = {},
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  const options = await generatePasskeyAuthenticationOptions();
   await storeChallenge(options.challenge, { purpose: "authenticate" });
-  logger.debug({ email }, "Generated passkey authentication options");
+  logger.debug("Generated passkey authentication options");
   return options;
 }
 
@@ -286,12 +289,14 @@ export async function updatePasskeyName({
   userId: number;
   credentialName: string;
 }): Promise<PasskeySummary> {
-  await findOwnedPasskey(userId, passkeyId);
+  // One compare-and-set UPDATE, scoped to the owner: a passkey of another
+  // user, or one deleted while this request was in flight, matches no row.
   const [updated] = await db
     .update(passkeys)
     .set({ credentialName })
-    .where(eq(passkeys.id, passkeyId))
+    .where(and(eq(passkeys.id, passkeyId), eq(passkeys.userId, userId)))
     .returning();
+  if (!updated) throw Boom.notFound("Passkey not found");
   logger.info({ userId, passkeyId, credentialName }, "Passkey renamed");
-  return toSummary(updated!, await countPasskeys(userId));
+  return toSummary(updated, await countPasskeys(userId));
 }

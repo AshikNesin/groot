@@ -21,11 +21,23 @@ export function Settings({ sections = DEFAULT_SETTINGS_SECTIONS }: SettingsProps
   const { pathname } = useLocation();
   const splat = useParams()["*"] ?? "";
 
-  // Strip the splat by segment count, not length: `pathname` is URL-encoded
-  // and the param is decoded, so their lengths can differ.
+  // Strip the splat by segment count, not length: the param is decoded, so
+  // count the pathname's segments decoded too. (`/settings/a%2Fb` has a splat of
+  // `a/b`: two segments against one, which took the prefix for part of the
+  // splat.) The base is then built from the pathname as it is, so an encoded
+  // character in the mount's own path stays encoded in the links made from it.
+  // A pathname that is not valid percent-encoding is counted as it is.
+  let segmentCount = pathname.split("/").filter(Boolean).length;
+  try {
+    segmentCount = decodeURIComponent(pathname).split("/").filter(Boolean).length;
+  } catch {
+    // Not valid percent-encoding: leave it encoded.
+  }
   const splatSegments = splat.split("/").filter(Boolean);
-  const pathSegments = pathname.split("/").filter(Boolean);
-  const baseSegments = pathSegments.slice(0, pathSegments.length - splatSegments.length);
+  const baseSegments = pathname
+    .split("/")
+    .filter(Boolean)
+    .slice(0, segmentCount - splatSegments.length);
   const basePath = baseSegments.length > 0 ? `/${baseSegments.join("/")}` : "";
 
   const first = sections[0];

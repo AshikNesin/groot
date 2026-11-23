@@ -97,6 +97,12 @@ export type Env = Omit<ParsedEnv, "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUT
   DATABASE_URL: string;
   JWT_SECRET_KEY: string;
   ADMIN_AUTH_KEY: string;
+  /**
+   * `NODE_ENV` was set to `development` by the operator. It is false when the
+   * variable is unset, even though `NODE_ENV` then defaults to development:
+   * what a deployment forgot to set is not a request for developer output.
+   */
+  isDevelopment: boolean;
 };
 
 export type EnvSource = Record<string, string | undefined>;
@@ -134,6 +140,7 @@ export function parseEnv(source: EnvSource): Env {
     DATABASE_URL: parsed.DATABASE_URL ?? defaultDatabaseUrl(parsed.NODE_ENV),
     JWT_SECRET_KEY: secret("JWT_SECRET_KEY"),
     ADMIN_AUTH_KEY: secret("ADMIN_AUTH_KEY"),
+    isDevelopment: cleaned.NODE_ENV === "development",
   };
 
   if (isProduction) {
@@ -142,6 +149,13 @@ export function parseEnv(source: EnvSource): Env {
     if (missing.length > 0) {
       throw new Error(
         `Missing required environment variables in production: ${missing.join(", ")}`,
+      );
+    }
+    // The admin key is the only guard on user management and can be guessed
+    // online, so it gets the same floor as the JWT secret it sits beside.
+    if (env.ADMIN_AUTH_KEY.length < 32) {
+      throw new Error(
+        "Invalid environment variables:\n  ADMIN_AUTH_KEY: must be at least 32 characters",
       );
     }
   }
