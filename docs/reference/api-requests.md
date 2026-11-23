@@ -46,7 +46,7 @@ curl -H "X-Admin-Auth-Key: $ADMIN_KEY" $BASE/api/v1/auth/users
 # Current user (JWT) → 200
 curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/auth/me
 
-# Logout (JWT; clears the cookie) → 200
+# Logout (JWT; ends every session of the account) → 200
 curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/auth/logout
 ```
 

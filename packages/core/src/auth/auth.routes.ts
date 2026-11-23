@@ -26,8 +26,8 @@ router.post("/setup", authRateLimiter, async (c) => {
   return ok(c, await startSession(c, await authService.setupFirstUser(body)), 201);
 });
 
-router.post("/logout", requireSession, (c) => {
-  endSession(c);
+router.post("/logout", requireSession, async (c) => {
+  await endSession(c);
   return ok(c, { status: "logged out" });
 });
 

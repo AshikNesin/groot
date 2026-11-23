@@ -7,6 +7,7 @@ import m3 from "./0003_singleton_jobs_dedupe.sql";
 import m4 from "./0004_singleton_jobs_unique.sql";
 import m5 from "./0005_user_is_admin.sql";
 import m6 from "./0006_first_user_is_admin.sql";
+import m7 from "./0007_user_token_version.sql";
 
 export const migrations = [
   { name: "0000_init.sql", sql: m0 },
@@ -16,4 +17,5 @@ export const migrations = [
   { name: "0004_singleton_jobs_unique.sql", sql: m4 },
   { name: "0005_user_is_admin.sql", sql: m5 },
   { name: "0006_first_user_is_admin.sql", sql: m6 },
+  { name: "0007_user_token_version.sql", sql: m7 },
 ];

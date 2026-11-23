@@ -232,8 +232,13 @@ return the account; the route then calls `startSession(c, account)` once,
 which mints the token, sets the cookie and returns the body every sign-in
 route sends, `{ token, user }` (`SignInResponse`, with `user` exactly the
 `SessionUser` fields; the token is for non-browser clients). `endSession(c)`
-clears the cookie. `requireSession` is the guard: it reads the cookie, else the
-bearer token, verifies it, checks the account still exists and sets
+clears the cookie and ends the account's sessions: it bumps the account's
+`tokenVersion`, and a token is minted with that value, so every outstanding
+token of the account stops working, on every device. That is how a stolen
+token is cut off, since its owner cannot say which one it is. A JWT cannot be
+revoked on its own. `requireSession` is the guard: it reads the cookie, else the
+bearer token, verifies it, checks the account still exists and that the token
+is of its current `tokenVersion`, and sets
 `c.get("user")`. It alone answers 401 `SESSION_INVALID`, the code the client
 signs out on (R9); a wrong password or passkey is a plain 401 `UNAUTHORIZED`.
 `jwtAuthMiddleware`, `utils/jwt.utils` and `utils/auth-cookie.utils` remain as
