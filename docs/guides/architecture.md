@@ -38,8 +38,8 @@ apps/web/src/server/               # App-owned (not synced)
 ```
 HTTP request
   → requestLoggerMiddleware   request id (x-request-id), child logger, AsyncLocalStorage context, one log line
-  → cors                      config.cors.origins (empty = reflect the requesting origin)
-  → bodyLimit                 1 MB on /api/*, unless the matched route declares its own (routeBodyLimit)
+  → cors                      config.cors.origins + the app's own ORIGIN, with credentials
+  → bodyLimit                 1 MB on /api/*; a route that declares its own (routeBodyLimit) owns its limit
   → router                    new Hono<AppEnv>() mounted by createWebApp() in apps/web/src/server/app.ts
   → handler                   await parseBody(c, schema) → service → ok(c, data, status?)
   → service                   Drizzle query builder → SQLite
@@ -204,15 +204,26 @@ optional TTL; app settings and passkey challenges use it. See [KV](../features/k
 
 ## Authentication
 
-| Layer     | Routes                                                                         | Requirement                                                                            |
-| --------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Public    | `POST /api/v1/auth/login`, `POST /api/v1/passkey/login/*`, `/health`, `/ready` | none (login routes: 20 requests / 15 min per IP)                                       |
-| Setup     | `GET` / `POST /api/v1/auth/setup`                                              | none, but `POST` only succeeds while no user exists (403 after; rate-limited as login) |
-| Protected | everything else under `/api/v1`                                                | JWT in the `token` httpOnly cookie or `Authorization: Bearer …` (`requireSession`)     |
-| Admin     | `POST` / `GET /api/v1/auth/users`                                              | `X-Admin-Auth-Key` equal to `ADMIN_AUTH_KEY` (`adminAuthMiddleware`)                   |
+| Layer     | Routes                                                                         | Requirement                                                                                       |
+| --------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Public    | `POST /api/v1/auth/login`, `POST /api/v1/passkey/login/*`, `/health`, `/ready` | none (login routes: 20 requests / 15 min per IP)                                                  |
+| Setup     | `GET` / `POST /api/v1/auth/setup`                                              | none, but `POST` only succeeds while no user exists (403 after; rate-limited as login)            |
+| Protected | everything else under `/api/v1`                                                | JWT in the `token` httpOnly cookie or `Authorization: Bearer …` (`requireSession`)                |
+| Admin     | `/api/v1/jobs` (the dashboard's API)                                           | a session whose account has `isAdmin` (`requireAdmin`): 403 for any other session                 |
+| Admin key | `POST` / `GET /api/v1/auth/users`                                              | `X-Admin-Auth-Key` equal to `ADMIN_AUTH_KEY` (`adminAuthMiddleware`); 10 requests / 15 min per IP |
 
-Passwords are PBKDF2-SHA256 (100,000 iterations through WebCrypto); tokens are
-HS256 via jose, valid for `config.auth.jwtExpiresIn` (30 days).
+The first account (first-run setup) is an admin. `isAdmin` is read from the
+account's row on every request, never from the session token, so promoting or
+demoting an account takes effect at once.
+
+Passwords are PBKDF2-SHA256 through WebCrypto, at `config.auth.passwordIterations`
+(100,000 by default: the most Cloudflare Workers allows, and what fits its free-plan
+CPU budget). A hash stores the count it was made with, so one from another count still
+verifies, and the next login re-hashes it: changing the count needs no migration. A
+deployment on Node only can raise it, but only if the same database will never be served
+by Workers, which would then verify each hash at several times the cost. The config
+reference has the setting. Tokens are HS256 via jose, valid for
+`config.auth.jwtExpiresIn` (30 days).
 
 The session is one module, `@groot/core/session`
 (`packages/core/src/session/index.ts`). A sign-in path (password login,

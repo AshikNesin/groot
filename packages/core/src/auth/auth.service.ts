@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, users, type User } from "../database";
+import { config } from "../config";
 import { Boom } from "../errors";
 import { issueSession } from "../session/token";
 import { hashPassword, needsRehash, verifyPassword } from "../utils/password.utils";
@@ -7,8 +8,16 @@ import type { CreateUserDTO, LoginDTO, SignInResponse } from "./auth.schema";
 
 export type PublicUser = Pick<User, "id" | "email" | "name" | "createdAt"> & { isAdmin: boolean };
 
-/** A well-formed hash that matches nothing, so login timing is identical for unknown emails. */
-const DUMMY_HASH = `pbkdf2-sha256$100000$${"A".repeat(22)}$${"A".repeat(43)}`;
+/**
+ * A well-formed hash that matches nothing, so login timing is identical for
+ * unknown emails. Made at call time with the configured iteration count: a
+ * constant would hash faster or slower than a real account's hash once a
+ * deployment raises the count, and the difference would reveal which emails
+ * exist.
+ */
+export function dummyHash(): string {
+  return `pbkdf2-sha256$${config.auth.passwordIterations}$${"A".repeat(22)}$${"A".repeat(43)}`;
+}
 
 const publicColumns = {
   id: users.id,
@@ -45,7 +54,7 @@ export async function findUserByEmail(email: string): Promise<User | null> {
  */
 export async function authenticate(data: LoginDTO): Promise<PublicUser> {
   const user = await findUserByEmail(data.email);
-  const isValid = await verifyPassword(data.password, user?.password ?? DUMMY_HASH);
+  const isValid = await verifyPassword(data.password, user?.password ?? dummyHash());
   if (!user || !isValid) {
     throw Boom.unauthorized("Invalid email or password");
   }
