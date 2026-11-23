@@ -1,5 +1,133 @@
 # Changelog
 
+## 3.4.0
+
+### Minor Changes
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The jobs API (`/api/v1/jobs`) is admin-only. Its own comment called it an admin
+  API, but it only required a session, so any signed-in user could create jobs
+  with arbitrary payloads, overwrite schedules and purge the queue. Every route
+  now answers `403` to a session that is not an admin.
+  
+  Users gain an `isAdmin` column. It is read from the database row on every
+  request, never from the session token, so promoting or demoting an account
+  takes effect at once. `requireAdmin` (`@groot/core/session`) is the guard, and
+  `jobRoutes` applies it itself, so any app that mounts it is covered.
+  
+  - The first account (first-run setup) is an admin. On an existing install the
+    migration promotes the lowest-id account, so someone can still open the
+    dashboard after upgrading.
+  - `SessionUser` and `/auth/me` include `isAdmin`.
+  - A `NavDestination` can be `adminOnly`: `useShellConfig()` hides it from
+    non-admins in the sidebar, the account menu and ⌘K, and
+    `<ProtectedRoute adminOnly>` keeps them off the page. The Jobs page is marked
+    this way in the app.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Defaults that failed open now fail closed.
+  
+  - **`ADMIN_AUTH_KEY` must be at least 32 characters in production**, the same
+    floor as `JWT_SECRET_KEY`. It is the only guard on user management and could
+    be a single character. The admin routes are rate limited too
+    (`config.rateLimits.admin`, 10 per 15 minutes; `ADMIN_RATE_LIMITER` on
+    Workers), with their own budget so it cannot lock a person out of login.
+  - **An empty `CORS_ALLOWED_ORIGINS` allows only the app's own `ORIGIN`**, where
+    it used to reflect whichever origin asked. A separate frontend on another
+    origin must now list it, as the docs already described.
+  - **A crash no longer sends its message and stack to the client unless
+    `NODE_ENV` is explicitly `development`.** It defaulted to development when
+    unset, so a deployment that forgot the variable leaked stack traces.
+  - A client-supplied `X-Request-Id` is used only if it is a short token of
+    letters, digits, `-` and `_`; anything else (ANSI escapes, spaces, very long
+    strings) is replaced by a fresh id. It goes into logs and back as a response
+    header.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`66f6efb`](https://github.com/AshikNesin/groot/commit/66f6efb5c9af1c643025dc566ff5fc8e67037713) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Logout ends every session of the account, not only the cookie in the browser
+  that asked. Users gain a `tokenVersion`, a session token carries the value it
+  was minted with, and `requireSession` refuses a token from an older one. So a
+  stolen bearer token stops working when its owner logs out, where before it
+  stayed valid for up to 30 days and nothing could revoke it.
+  
+  A token minted before this change carries no version and counts as
+  generation 0, as existing rows do, so upgrading signs nobody out. Existing
+  tokens keep working until their account logs out.
+  
+  `endSession()` is now async; the logout route awaits it. Every sign-in mints
+  its token for the account's current generation, the deprecated service-level
+  ones included, so none hands out a token that logout has superseded.
+
+### Patch Changes
+
+- [#177](https://github.com/AshikNesin/groot/pull/177) [`ec99182`](https://github.com/AshikNesin/groot/commit/ec991820df98d57d03fe6a67264f5af4c08c09a0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm dev` no longer needs portless. It serves plain `http://localhost:3000` on
+  a fresh clone with nothing installed globally. The named HTTPS URL
+  (`https://groot.localhost`) moved to the opt-in `pnpm dev:portless`, and
+  `pnpm groot:setup` no longer offers to install portless.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`6e7031e`](https://github.com/AshikNesin/groot/commit/6e7031e8f1c7fc1e4de0a7ad2335553000ec78d6) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Documentation only. The docs now describe the code as it is after the fixes in
+  this release, and state two limits that were left as they are:
+  
+  - Storage is one shared namespace, not per user: every signed-in user can
+    read, overwrite and delete every file. `docs/features/storage.md` says so,
+    and how to scope it for a multi-user app.
+  - A Workers `ratelimits` binding cannot express the app's 15-minute windows
+    (its `period` must be 10 or 60 seconds), and its limit is per location and
+    approximate. `wrangler.jsonc` ships none, and
+    "Rate limits on Workers" in the deploy guide sets out the trade-off.
+  
+  Also corrected: `ADMIN_AUTH_KEY` needs 32 characters in production, an empty
+  `CORS_ALLOWED_ORIGINS` allows only the app's own origin, `SessionUser` has
+  `isAdmin`, the jobs API is admin-only with bounded options, and `embed()`
+  follows `baseUrl`.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`1878331`](https://github.com/AshikNesin/groot/commit/18783311de09f0ce3e75e0698254db6ec93b66a3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - GitHub Actions are pinned to commit SHAs everywhere. `test.yml` and
+  `react-doctor.yml` used `actions/checkout@v5`, and `test.yml` and
+  `groot-sync.yml` used `pnpm/action-setup@v4`, `actions/setup-node@v5` and
+  `peter-evans/create-pull-request@v6`, while the other workflows pinned to
+  SHAs: a moved tag would have run unreviewed code with the workflows' write
+  tokens. `pnpm check:action-pinning` (a static gate) fails a workflow that uses
+  a tag or a branch again.
+  
+  The merged-branch cleanup now runs `scripts/delete-merged-branches.sh`
+  (tested in `tests/server/checks/delete-merged-branches.test.ts`) instead of
+  an inline loop:
+  
+  - It passes `--` to `git push --delete`. A branch may be named `-lead` (a
+    push creates it), and git read that as an option, printed its usage and
+    deleted nothing.
+  - It exits non-zero when it cannot tell the default branch. On an empty
+    repository `git remote show` answers `(unknown)`, which the loop took for a
+    branch name. The step runs with `shell: bash` so that failure is not
+    swallowed by its `tee` pipeline.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`841f666`](https://github.com/AshikNesin/groot/commit/841f66637d9447ecac2574c060af5ffea457eb16) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm check:pnpm-policy` parses `pnpm-workspace.yaml` as YAML instead of
+  scanning lines, so it reads the `trustPolicyExclude` list however it is
+  written. The scanner read only `- item` lines under the key, so
+  `trustPolicyExclude: ["semver"]` passed with nothing checked. A bare name
+  exempts every release of a package, and pnpm accepts one in that list.
+  
+  An exclude must now be a full `major.minor.patch` (with an optional
+  prerelease or build). pnpm already refuses a range there, so those forms
+  broke the install; the guard now fails them too, naming the entry. A file
+  that is not valid YAML fails the check instead of passing it.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`247dc9a`](https://github.com/AshikNesin/groot/commit/247dc9a9213821e9201c4baf918a6c78efe710a1) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Read this before upgrading to 3.4.** Two things change for an existing
+  install, and one of them stops the app from starting:
+  
+  - **`ADMIN_AUTH_KEY` must be at least 32 characters in production**, the same
+    floor as `JWT_SECRET_KEY`. Set a longer one before you start the new
+    version, or it refuses to boot. Development and test are unaffected.
+  - **There are admins now.** The jobs dashboard and its API answer only an admin.
+    The migration makes the account with the lowest id an admin, so someone can
+    still open the dashboard after upgrading. Accounts created through first-run
+    setup or `pnpm db:seed` are admins from the start.
+  
+    Accounts created any other way are not admins, and there is no page to
+    promote one yet. Until there is, set `is_admin` on the user's row.
+  
+  Also: this release adds five database migrations. They apply on boot as usual,
+  and nobody is signed out by them. A `CORS_ALLOWED_ORIGINS` that was left empty
+  now allows only the app's own `ORIGIN`; a frontend on another origin has to be
+  listed.
+
 ## 3.3.0
 
 ### Minor Changes

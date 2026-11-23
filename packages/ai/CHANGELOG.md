@@ -1,5 +1,19 @@
 # @groot/ai
 
+## 1.2.0
+
+### Minor Changes
+
+- [`f750092`](https://github.com/AshikNesin/groot/commit/f750092f9fca3b34012ff545870914183e9ef2c5) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Migrate to `@earendil-works/pi-ai` 1.5: `zodToTypeBox` is now `zodToSchema` and emits `@earendil-works/pi-schema` builders instead of TypeBox schemas (pi-ai 1.5 dropped its TypeBox compat re-exports; `Tool.parameters` now accepts pi-schema builders, TypeBox schemas, or any JSON Schema object). `Type`, `Static`, and `TSchema` re-exports from `@groot/ai` are replaced by `Schema` and `Static` from `@earendil-works/pi-schema`.
+
+### Patch Changes
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `embed()` sends its requests where the rest of the client's traffic goes. It
+  always called `api.openai.com` and sent the config's `apiKey` there, whatever
+  `provider` and `baseUrl` said, so with the documented Cloudflare AI Gateway
+  setup calling `embed()` handed the gateway token to OpenAI. It now uses the
+  configured `baseUrl` and `headers`.
+
 ## 1.1.0
 
 ### Minor Changes
