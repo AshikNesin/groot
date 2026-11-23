@@ -1,5 +1,71 @@
 # @groot/web
 
+## 0.3.1
+
+### Patch Changes
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fixes for races between a check and the write that follows it.
+  
+  - **A `singletonKey` now allows one pending job, however many enqueues race.**
+    The rule was only a lookup before the insert, and concurrent `addJob` calls
+    interleaved around it: 50 at once produced 50 jobs. A unique index
+    (`jobs_singleton_idx`, on name and key where the job is `created` or
+    `active`) enforces it in the database. The migration first cancels duplicates
+    a database may already hold, keeping a running job over a waiting one, else
+    the earliest.
+  - **`kv.get()` no longer deletes a value written while it was expiring the old
+    one.** The lazy delete of an expired row now matches the expiry it read.
+  - **Renaming a passkey is one statement scoped to its owner.** The ownership
+    check and the update were separate, and a passkey deleted in between turned
+    the rename into a `500`; it answers `404` now.
+
+- [#173](https://github.com/AshikNesin/groot/pull/173) [`941d0fd`](https://github.com/AshikNesin/groot/commit/941d0fdc04c78614fb9ecd430b36db80e56bf6dd) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix: make the remaining implicit state machines explicit, and index them all
+  
+  - shell: `/login` runs one sign-in at a time. While a password or passkey
+    sign-in runs, its button shows that it is busy and the other method is
+    disabled, so a double click no longer starts a second WebAuthn prompt (which
+    the browser refuses with an error toast).
+  - shell: `CodeMirrorEditor` loads as `loading`, then `ready` or `failed`. When
+    its chunks fail to load (a dropped connection, or a deploy under an open
+    tab) it renders a plain text field that still edits the value, where it
+    used to stay blank.
+  - jobs: the bulk "Rerun N" button counts and sends only the selected jobs the
+    job state machine allows to re-run (completed and failed); with none it is
+    disabled and says why. It used to send every selected job, and the server
+    refused the rest.
+  - jobs: the runner's tick is one tagged slot (`idle`, or `running` with a
+    `rerun` flag) instead of two fields that had to agree. Behaviour is
+    unchanged.
+  - web: the Node process moves from `serving` to `draining` on the first
+    SIGTERM/SIGINT. A second signal during the drain now exits at once, where it
+    used to start a second shutdown that cut the first one short.
+  - docs: `docs/reference/state-machines.md` lists every state machine with its
+    states, the file that moves it and the test that pins it.
+
+- [#178](https://github.com/AshikNesin/groot/pull/178) [`05e6aef`](https://github.com/AshikNesin/groot/commit/05e6aefa150ed6dba7beb5c4a77ad518089dd8d9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Smaller fixes, each with a test that failed before it.
+  
+  - **R2 `copy()` no longer reads the whole source object into memory.** It
+    called `arrayBuffer()` before writing, which a large object cannot fit in a
+    Workers isolate. It now hands `put` the source's stream, which R2 streams
+    from object to object.
+  - **Updating or deleting a todo answers `404` when the row is gone.** Each did
+    an existence check and then the write; a todo deleted in between produced a
+    `200` with no data. The write is the check now: an empty `RETURNING` is the
+    `404`.
+  - **A pending `confirm()` settles when `ConfirmProvider` unmounts.** Whoever
+    awaited it was left waiting for ever, so the code after the `await`, its
+    `finally` blocks included, never ran. It resolves `false`.
+  - **The settings page keeps its prefix on a redirect.** For a section with an
+    encoded slash (`/settings/a%2Fb`) the splat param decodes to two segments
+    while the pathname has one, and the redirect went to `/account` instead of
+    `/settings/account`. The pathname is now counted decoded. A pathname that is
+    not valid percent-encoding is counted as it is.
+- Updated dependencies [[`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68), [`8fe9496`](https://github.com/AshikNesin/groot/commit/8fe949668a6a34e1710b9378683ecc03cf1ca843), [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68), [`941d0fd`](https://github.com/AshikNesin/groot/commit/941d0fdc04c78614fb9ecd430b36db80e56bf6dd), [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68), [`05e6aef`](https://github.com/AshikNesin/groot/commit/05e6aefa150ed6dba7beb5c4a77ad518089dd8d9), [`66f6efb`](https://github.com/AshikNesin/groot/commit/66f6efb5c9af1c643025dc566ff5fc8e67037713), [`651e710`](https://github.com/AshikNesin/groot/commit/651e71005e9a9b2abc510b0a95b37611015b692d), [`23f14f6`](https://github.com/AshikNesin/groot/commit/23f14f6b843093bd06521bde13cbf592aee4127b), [`05e6aef`](https://github.com/AshikNesin/groot/commit/05e6aefa150ed6dba7beb5c4a77ad518089dd8d9), [`cb37122`](https://github.com/AshikNesin/groot/commit/cb37122eed238dbd14f60ffb1cc4214f2bf8fa68)]:
+  - @groot/jobs@3.1.0
+  - @groot/core@2.4.0
+  - @groot/shell@3.2.0
+  - @groot/ui@1.3.1
+
 ## 0.3.0
 
 ### Minor Changes
