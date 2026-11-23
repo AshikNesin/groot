@@ -88,17 +88,43 @@ cron handler locally, run `pnpm exec wrangler dev --test-scheduled` and request
   file in one batch and the second isolate sees it recorded. The Node entry
   applies the same files on boot through `openDatabase()` in
   `apps/web/src/server/db/node.ts`.
-- **Rate limiting** is per isolate in memory. For exact limits add
-  `ratelimits` bindings named `AUTH_RATE_LIMITER`, `STORAGE_RATE_LIMITER` and
-  `UPLOAD_RATE_LIMITER` (`wrangler.jsonc` has a commented example for the
-  first); the entry's `cloudflareRateLimitStore(bindings)` uses each one when
-  present. A binding applies its own limit and period, not
-  `config.rateLimits`, and reports no counts, so its responses carry no
-  `RateLimit-*` headers. The client is `cf-connecting-ip`
-  (`cloudflareClientAddress`).
+
 - **Jobs run inside the request or the cron invocation** and share its CPU
   budget. Long work should be split into several jobs.
 - **Workspace packages** resolve through the `exports` map in each
   package's `package.json`, so wrangler bundles the TypeScript sources directly.
 - `wrangler.jsonc` and `apps/web/drizzle/**` are app-owned and never synced
   from the boilerplate.
+
+## Rate limits on Workers
+
+`config.rateLimits` sets windows of 15 minutes. On Node one process counts
+every request, so those limits hold exactly. On Workers each isolate counts in
+its own memory, and a caller's requests land on whichever isolates serve them,
+so the limit is effectively multiplied by the number of isolates and resets
+when one is evicted.
+
+A `ratelimits` binding counts across isolates instead, and the entry's
+`cloudflareRateLimitStore(bindings)` uses one named for a limiter
+(`AUTH_RATE_LIMITER`, `ADMIN_RATE_LIMITER`, `STORAGE_RATE_LIMITER`,
+`UPLOAD_RATE_LIMITER`) when it is present. `wrangler.jsonc` ships none, with a
+commented example, because a binding cannot express the app's policy:
+
+- Its `period` must be **10 or 60 seconds**; `wrangler deploy` refuses any
+  other value, so a 15-minute window is not available.
+- Its limit applies **per Cloudflare location**, and is approximate: requests
+  can exceed it while counts update in the background.
+- It enforces the limit and period set in `wrangler.jsonc`, not
+  `config.rateLimits`, and reports no counts, so responses carry no
+  `RateLimit-*` headers.
+
+So enabling bindings is a trade-off between two kinds of inaccuracy. Either
+way, keep the per-isolate counting as the fallback and rate limit anything
+that writes.
+
+| Bindings set to                  | What it means for login (`config.rateLimits.auth` is 20 per 15 min)                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `period: 60`, about `limit / 15` | The same average rate (20 per 15 min is about 1 a minute), counted across isolates. The allowance renews every minute rather than every 15. |
+| `period: 60`, the full `limit`   | 20 a minute, 15 times the configured rate, but one count across isolates.                                                                   |
+
+The client is `cf-connecting-ip` (`cloudflareClientAddress`).

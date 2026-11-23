@@ -110,6 +110,20 @@ is mounted. The
 limits come from `config.rateLimits.storage` and `.upload`; defaults are in
 [Config](../reference/config.md#settings).
 
+**Storage is one shared namespace, not per user.** The session guard checks
+that a caller is signed in and nothing more: every route acts on the path it
+is given, and never on who is asking. So in an app with more than one account,
+each signed-in user can list, download, overwrite and delete every file, in
+every folder. That is right for a single-user app, which is what the browser
+page is built for. For a multi-user app, scope storage before you ship it:
+
+- Prefix each user's keys with their id (`users/<userId>/…`), adding the
+  prefix on the server and refusing a path that escapes it; or
+- Record an owner for each file and check it in every route.
+
+The admin model does not help here on its own: `requireAdmin` would keep
+non-admins off the whole API, and with it the storage page.
+
 | Method | Path                          | Notes                                                                                                                                       |
 | ------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/files?folder=docs/`         | One folder level, folders first then files, each by name. Omit `folder` for the root                                                        |
@@ -202,8 +216,10 @@ in-memory fake of the API.
 ## Troubleshooting
 
 - **429** — rate limits; tune `config.rateLimits.storage` / `.upload`. On
-  Workers with the `STORAGE_RATE_LIMITER` / `UPLOAD_RATE_LIMITER` bindings, the
-  binding's own limit applies instead.
+  Workers each isolate counts on its own unless you add the
+  `STORAGE_RATE_LIMITER` / `UPLOAD_RATE_LIMITER` bindings to `wrangler.jsonc`,
+  which ship commented out; the binding's own limit then applies instead. See
+  [Rate limits on Workers](../guides/deploy-cloudflare.md#rate-limits-on-workers).
 - **413 on upload** — larger than 100 MB (`MAX_UPLOAD_BYTES` in `storage.routes.ts`).
   A route of your own that takes big bodies declares its limit the same way,
   with `routeBodyLimit()`; otherwise the app's 1 MB API limit applies.

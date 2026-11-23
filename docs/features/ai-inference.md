@@ -153,7 +153,7 @@ const { model, complete, stream } = ai.raw();
 
 A model pi-ai knows the thinking levels of (catalog models with a `thinkingLevelMap`) gets `reasoning` as asked, and pi-ai clamps it. Any other model, such as a custom endpoint's, gets it capped at `maxReasoningEffort(model.id)` (so `"max"` becomes `"xhigh"` on `glm-5.2` and `"high"` on an unknown id), and none at all when that model takes no effort control (`kimi-k2*`, `minimax*`, ...). `clampReasoningEffort(modelId, level)` is the same rule as a function.
 
-`embed` always calls the OpenAI API, whatever `provider` and `baseUrl` say, and sends the config's `apiKey` when one is set (otherwise `OPENAI_API_KEY`). Use a separate client for embeddings when the main one holds another provider's key. `embeddingModel` in the config picks the model.
+`embed` goes where the rest of the client's traffic goes: with a `baseUrl` the embeddings call goes there too, with the same `apiKey` and `headers`, so the key is only ever sent to the endpoint it belongs to. Without one it calls the OpenAI API, with the config's `apiKey` or else `OPENAI_API_KEY`. `embeddingModel` in the config picks the model.
 
 ## Testing code that calls the client
 
