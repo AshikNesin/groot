@@ -21,7 +21,7 @@ import type { AppContext, Middleware } from "../types";
  * limit lives as long as the middleware that holds it and is not shared
  * between apps in the process.
  */
-const routeLimits = new WeakMap<MiddlewareHandler, number>();
+const routeLimits = new WeakMap<MiddlewareHandler, RouteBodyLimitOptions & { maxSize: number }>();
 
 /** Options for `routeBodyLimit`. */
 export interface RouteBodyLimitOptions {
@@ -39,12 +39,14 @@ export interface RouteBodyLimitOptions {
  */
 export function routeBodyLimit(maxSize: number, options: RouteBodyLimitOptions = {}): Middleware {
   const middleware = bodyLimit({ maxSize, onError: options.onError });
-  routeLimits.set(middleware, maxSize);
+  routeLimits.set(middleware, { maxSize, onError: options.onError });
   return middleware;
 }
 
 /** The limit a handler declared with `routeBodyLimit`, else `undefined`. */
-function limitOf(handler: MiddlewareHandler): number | undefined {
+function limitOf(
+  handler: MiddlewareHandler,
+): (RouteBodyLimitOptions & { maxSize: number }) | undefined {
   // `app.route()` wraps a sub-app's handler when the sub-app has its own
   // `onError`; the original rides along under `COMPOSED_HANDLER`.
   const original = (handler as { [COMPOSED_HANDLER]?: MiddlewareHandler })[COMPOSED_HANDLER];
@@ -79,12 +81,13 @@ export function defaultBodyLimit(maxSize: number, skip?: (c: AppContext) => bool
 
     // Otherwise no limit runs before a route handler may read the body. Keep
     // this one, at the largest limit a matched route declared, so a legitimate
-    // big-body route still works where it overlaps an unguarded one.
-    const routeLimit = Math.max(
-      -1,
-      ...routes.map(limitOf).filter((limit): limit is number => limit !== undefined),
-    );
-    return routeLimit < 0 ? defaultLimit(c, next) : bodyLimit({ maxSize: routeLimit })(c, next);
+    // big-body route still works where it overlaps an unguarded one. That
+    // limit's `onError` words the refusal, when it declared one.
+    const declared = routes.map(limitOf).filter((limit) => limit !== undefined);
+    const routeLimit = Math.max(-1, ...declared.map((limit) => limit.maxSize));
+    if (routeLimit < 0) return defaultLimit(c, next);
+    const worded = declared.find((limit) => limit.maxSize === routeLimit && limit.onError);
+    return bodyLimit({ maxSize: routeLimit, onError: worded?.onError })(c, next);
   };
   return middleware;
 }

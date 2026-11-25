@@ -105,6 +105,42 @@ describe("routeBodyLimit", () => {
     }
   });
 
+  it("keeps a route's onError wording when other middleware runs before its limit", async () => {
+    // A session guard or rate limiter ahead of the route's limit keeps the
+    // default from stepping aside; the ceiling it keeps instead must still
+    // answer with the route's own words, not Hono's bare 413.
+    const echo = async (c: { req: { text(): Promise<string> }; json(v: unknown): Response }) =>
+      c.json({ size: (await c.req.text()).length });
+    const router = new Hono<AppEnv>();
+    router.use(async (_c, next) => next());
+    router.post(
+      "/guarded",
+      async (_c, next) => next(),
+      routeBodyLimit(64, {
+        onError: () => {
+          throw Boom.entityTooLarge("Files can be up to 64 bytes.");
+        },
+      }),
+      echo as never,
+    );
+    const app = createApp({
+      bodyLimitBytes: 16,
+      routes(app) {
+        app.route("/api/v1", router);
+      },
+    });
+
+    expect((await app.fetch(post("/api/v1/guarded", 48))).status).toBe(200);
+    for (const request of [post("/api/v1/guarded", 65), postStream("/api/v1/guarded", 65)]) {
+      const refused = await app.fetch(request);
+      expect(refused.status).toBe(413);
+      expect(await refused.json()).toMatchObject({
+        success: false,
+        error: { message: "Files can be up to 64 bytes." },
+      });
+    }
+  });
+
   it("keeps a ceiling on a route without its own limit that overlaps a limited one", async () => {
     // The default used to step aside for the whole request when any matched
     // route owned a limit. A route sharing the path, registered first, then
