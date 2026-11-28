@@ -12,6 +12,8 @@ const MAX_DELAY_SECONDS = 365 * 24 * 60 * 60;
 const MAX_PRIORITY = 1_000_000;
 /** Jobs one bulk-rerun may name: one read and one insert each, all at once. */
 const MAX_BULK_RERUN = 500;
+/** Log lines one request may return: a running job can write without end. */
+export const MAX_JOB_LOGS = 500;
 
 const seconds = z.coerce.number().int().min(0).max(MAX_DELAY_SECONDS);
 
@@ -60,4 +62,5 @@ export const getJobsSchema = paginationQuerySchema.extend({
 
 export const getLogsQuerySchema = z.object({
   afterId: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_JOB_LOGS).optional(),
 });

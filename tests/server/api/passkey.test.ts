@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
+import { isoCBOR } from "@simplewebauthn/server/helpers";
+import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import { api, createTestApp, signIn } from "../helpers";
 import { createSoftPasskey } from "../fixtures/passkey";
 import { db, passkeys } from "@groot/core/database";
@@ -31,6 +34,68 @@ function clientData(challenge: string): string {
   return Buffer.from(
     JSON.stringify({ type: "webauthn.get", challenge, origin: "http://localhost:3000" }),
   ).toString("base64url");
+}
+
+/**
+ * A `none`-attestation registration a real authenticator could send: a fresh
+ * P-256 key for `credentialId`, signed for `challenge` on localhost.
+ */
+function registrationResponse(
+  challenge: string,
+  credentialId: Uint8Array = randomBytes(16),
+): RegistrationResponseJSON {
+  const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  const coseKey = isoCBOR.encode(
+    new Map<number, number | Uint8Array>([
+      [1, 2],
+      [3, -7],
+      [-1, 1],
+      [-2, new Uint8Array(Buffer.from(jwk.x!, "base64url"))],
+      [-3, new Uint8Array(Buffer.from(jwk.y!, "base64url"))],
+    ]),
+  );
+  const credId = Buffer.from(credentialId);
+  // rpIdHash, flags (user present, user verified, attested credential data),
+  // sign count, AAGUID, credential id length and id, then the COSE key.
+  const authData = Buffer.concat([
+    createHash("sha256").update("localhost").digest(),
+    Buffer.from([0x45]),
+    Buffer.alloc(4),
+    Buffer.alloc(16),
+    Buffer.from([0, credId.length]),
+    credId,
+    coseKey,
+  ]);
+  const attestationObject = Buffer.from(
+    isoCBOR.encode(
+      new Map<string, Uint8Array | string | Map<number, Uint8Array>>([
+        ["fmt", "none"],
+        ["attStmt", new Map()],
+        ["authData", new Uint8Array(authData)],
+      ]),
+    ),
+  );
+  const clientDataJSON = Buffer.from(
+    JSON.stringify({
+      type: "webauthn.create",
+      challenge,
+      origin: "http://localhost:3000",
+      crossOrigin: false,
+    }),
+  );
+  const id = credId.toString("base64url");
+  return {
+    id,
+    rawId: id,
+    type: "public-key",
+    response: {
+      clientDataJSON: clientDataJSON.toString("base64url"),
+      attestationObject: attestationObject.toString("base64url"),
+      transports: ["internal"],
+    },
+    clientExtensionResults: {},
+  };
 }
 
 describe("passkey API", () => {
@@ -362,5 +427,89 @@ describe("passkey API", () => {
     } finally {
       updateSpy.mockRestore();
     }
+  });
+
+  it("registers a passkey and words the 409 when the same credential is registered twice, even racing", async () => {
+    const { token } = await signIn(app);
+    const options = await api<{ challenge: string }>(app, "/api/v1/passkey/register/options", {
+      method: "POST",
+      token,
+    });
+    expect(options.status).toBe(200);
+    const credentialId = randomBytes(16);
+
+    const first = await api<{ id: number; credentialName: string }>(
+      app,
+      "/api/v1/passkey/register/verify",
+      {
+        method: "POST",
+        json: { response: registrationResponse(options.body.data!.challenge, credentialId) },
+        token,
+      },
+    );
+    expect(first.status).toBe(200);
+    expect(first.body.data).toMatchObject({ credentialName: "Security key" });
+
+    // The same credential again, one after the other: a worded 409.
+    const secondOptions = await api<{ challenge: string }>(
+      app,
+      "/api/v1/passkey/register/options",
+      { method: "POST", token },
+    );
+    const second = await api(app, "/api/v1/passkey/register/verify", {
+      method: "POST",
+      json: {
+        response: registrationResponse(secondOptions.body.data!.challenge, credentialId),
+        credentialName: "Second",
+      },
+      token,
+    });
+    expect(second.status).toBe(409);
+    expect(second.body.error?.message).toMatch(/already registered/);
+    expect(
+      await db
+        .select()
+        .from(passkeys)
+        .where(eq(passkeys.credentialId, credentialId.toString("base64url"))),
+    ).toHaveLength(1);
+
+    // Another request lands the same credential between this one's checks and
+    // its insert (a real race on an async driver such as D1). A temporary
+    // trigger plays that request, so the race runs the same way every time.
+    // The refusal still names the passkey, not the unique index's column.
+    const racing = randomBytes(16).toString("base64url");
+    await db.run(
+      sql.raw(`CREATE TEMP TRIGGER passkey_race BEFORE INSERT ON passkeys
+        WHEN NEW.credential_id = '${racing}' AND NOT EXISTS
+          (SELECT 1 FROM passkeys WHERE credential_id = NEW.credential_id)
+        BEGIN
+          INSERT INTO passkeys (user_id, credential_id, public_key, created_at, updated_at)
+          VALUES (NEW.user_id, NEW.credential_id, NEW.public_key, NEW.created_at, NEW.updated_at);
+        END`),
+    );
+    try {
+      const racedOptions = await api<{ challenge: string }>(
+        app,
+        "/api/v1/passkey/register/options",
+        { method: "POST", token },
+      );
+      const raced = await api(app, "/api/v1/passkey/register/verify", {
+        method: "POST",
+        json: {
+          response: registrationResponse(
+            racedOptions.body.data!.challenge,
+            Buffer.from(racing, "base64url"),
+          ),
+        },
+        token,
+      });
+      expect(raced.status).toBe(409);
+      expect(raced.body.error?.message).toMatch(/already registered/);
+    } finally {
+      await db.run(sql.raw("DROP TRIGGER passkey_race"));
+    }
+    expect(await db.select().from(passkeys).where(eq(passkeys.credentialId, racing))).toHaveLength(
+      1,
+    );
   });
 });

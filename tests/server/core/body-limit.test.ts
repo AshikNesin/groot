@@ -130,6 +130,42 @@ describe("routeBodyLimit", () => {
     expect((await app.fetch(postStream("/api/v1/files/upload", 65))).status).toBe(413);
   });
 
+  it("keeps the overlapped route's onError wording on that ceiling", async () => {
+    // The ceiling used to be a bare `bodyLimit`, so a route that worded its
+    // refusal answered Hono's plain 413 whenever an unguarded route overlapped it.
+    const router = new Hono<AppEnv>();
+    const read = async (c: { req: { text(): Promise<string> }; json(v: unknown): Response }) =>
+      c.json({ read: (await c.req.text()).length });
+    router.post("/files/:name", read as never);
+    router.post(
+      "/files/upload",
+      routeBodyLimit(64, {
+        onError: () => {
+          throw Boom.entityTooLarge("Files can be up to 64 bytes.");
+        },
+      }),
+      read as never,
+    );
+    const app = createApp({
+      bodyLimitBytes: 16,
+      routes(app) {
+        app.route("/api/v1", router);
+      },
+    });
+
+    for (const request of [
+      post("/api/v1/files/upload", 65),
+      postStream("/api/v1/files/upload", 65),
+    ]) {
+      const refused = await app.fetch(request);
+      expect(refused.status).toBe(413);
+      expect(await refused.json()).toMatchObject({
+        success: false,
+        error: { message: "Files can be up to 64 bytes." },
+      });
+    }
+  });
+
   it("keeps each app's limit to itself when two apps share the process", async () => {
     // Tests and tooling build many apps in one process. A limit declared in
     // one app must not change what another app enforces.

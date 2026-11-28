@@ -142,16 +142,11 @@ export async function verifyRegistration({
   if (!credential?.id) throw Boom.badRequest("Missing credential ID in registration info");
   if (!credential.publicKey) throw Boom.badRequest("Missing public key in registration info");
 
-  const [existing] = await db
-    .select({ id: passkeys.id })
-    .from(passkeys)
-    .where(eq(passkeys.credentialId, credential.id))
-    .limit(1);
-  if (existing) throw Boom.conflict("This passkey is already registered");
-
   const name =
     credentialName || generateDeviceName(response.authenticatorAttachment, credential.transports);
 
+  // One insert, no read first: a second registration of the credential, even
+  // one racing this, finds the unique index and gets the worded 409.
   const [passkey] = await db
     .insert(passkeys)
     .values({
@@ -164,10 +159,12 @@ export async function verifyRegistration({
       transports: credential.transports ?? [],
       credentialName: name,
     })
+    .onConflictDoNothing({ target: passkeys.credentialId })
     .returning();
+  if (!passkey) throw Boom.conflict("This passkey is already registered");
 
-  logger.info({ userId, passkeyId: passkey!.id, credentialName: name }, "Passkey registered");
-  return toSummary(passkey!, await countPasskeys(userId));
+  logger.info({ userId, passkeyId: passkey.id, credentialName: name }, "Passkey registered");
+  return toSummary(passkey, await countPasskeys(userId));
 }
 
 /**
