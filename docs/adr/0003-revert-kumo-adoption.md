@@ -1,6 +1,6 @@
 # ADR 0003: Revert Kumo adoption; reinstate own DLS on shadcn stack
 
-- Status: **accepted**
+- Status: **accepted** (amended by [0005](0005-base-ui-replaces-radix.md))
 - Date: 2026-09-23
 - Reverts: [0002](0002-adopt-kumo-directly.md)
 - Reinstates: [0001](0001-own-dls-on-shadcn-stack.md)

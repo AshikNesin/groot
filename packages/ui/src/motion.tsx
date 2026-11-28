@@ -72,10 +72,10 @@ export function useModalPresence(open: boolean, tier: Tier = spring.slow) {
 type HighlightRect = { top: number; left: number; width: number; height: number };
 
 /**
- * Fluid Functionalism's fluid hover for Radix menus and selects
+ * Fluid Functionalism's fluid hover for Base UI menus and selects
  * (https://www.fluidfunctionalism.com/docs/dropdown): one highlight that
  * springs from row to row instead of each row lighting up on its own. It
- * follows the row Radix marks `data-highlighted` (pointer and keyboard
+ * follows the row Base UI marks `data-highlighted` (pointer and keyboard
  * alike), so item behaviour is untouched. Render it as the first child of
  * the element that holds the rows; that element must be `relative isolate`.
  */
@@ -84,7 +84,7 @@ export function FluidHighlight({
   selector = "[data-highlighted]",
 }: {
   className?: string;
-  /** The active row: Radix marks `data-highlighted`, cmdk `data-selected="true"`. */
+  /** The active row: Base UI marks `data-highlighted`, cmdk `data-selected="true"`. */
   selector?: string;
 }) {
   const ref = React.useRef<HTMLSpanElement>(null);

@@ -139,6 +139,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     },
   },
   {
+    id: "R10",
+    kind: "import",
+    scope: "**",
+    except: ["packages/ui/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: "^(radix-ui|@radix-ui/.*|@base-ui/react|@base-ui/react/.*|cmdk)$",
+          message:
+            "R10: UI primitives are imported only inside packages/ui (ADR 0005). Use the @groot/ui component, or add one there first.",
+        },
+      ],
+    },
+  },
+  {
     id: "R5b",
     kind: "plugin",
     scope: "**/*.tsx",

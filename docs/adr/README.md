@@ -15,9 +15,10 @@ that the code alone cannot show.
 
 ## Index
 
-| #    | Title                                                                                            | Status                        |
-| ---- | ------------------------------------------------------------------------------------------------ | ----------------------------- |
-| 0001 | [Own the DLS on the shadcn stack, Kumo as reference](0001-own-dls-on-shadcn-stack.md)            | accepted (reinstated by 0003) |
-| 0002 | [Adopt @cloudflare/kumo directly](0002-adopt-kumo-directly.md)                                   | reverted by 0003              |
-| 0003 | [Revert Kumo adoption; reinstate own DLS](0003-revert-kumo-adoption.md)                          | accepted                      |
-| 0004 | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md) | accepted                      |
+| #    | Title                                                                                            | Status                                         |
+| ---- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| 0001 | [Own the DLS on the shadcn stack, Kumo as reference](0001-own-dls-on-shadcn-stack.md)            | accepted (reinstated by 0003; amended by 0005) |
+| 0002 | [Adopt @cloudflare/kumo directly](0002-adopt-kumo-directly.md)                                   | reverted by 0003                               |
+| 0003 | [Revert Kumo adoption; reinstate own DLS](0003-revert-kumo-adoption.md)                          | accepted (amended by 0005)                     |
+| 0004 | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md) | accepted                                       |
+| 0005 | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)              | accepted                                       |

@@ -59,6 +59,12 @@ import { Tabs, TabsList } from "@groot/ui/tabs";
 import { Textarea } from "@groot/ui/textarea";
 import { Text } from "@groot/ui/typography";
 import { FluidHighlight, spring, useModalPresence } from "@groot/ui/motion";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@groot/ui/collapsible";
+import { ContextMenu, ContextMenuContent, ContextMenuItem } from "@groot/ui/context-menu";
+import { Item, ItemContent, ItemTitle } from "@groot/ui/item";
+import { SearchSelect } from "@groot/ui/search-select";
+import { Switch } from "@groot/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@groot/ui/toggle-group";
 
 // The @groot/ui barrel, alongside the subpaths above.
 import { Button as ButtonFromBarrel, Toaster as ToasterFromBarrel } from "@groot/ui";
@@ -229,6 +235,19 @@ const checks = {
     TabsList,
     Textarea,
     Text,
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+    ContextMenu,
+    ContextMenuContent,
+    ContextMenuItem,
+    Item,
+    ItemContent,
+    ItemTitle,
+    SearchSelect,
+    Switch,
+    ToggleGroup,
+    ToggleGroupItem,
   ],
   jobsServer: [
     addJobFromBarrel,

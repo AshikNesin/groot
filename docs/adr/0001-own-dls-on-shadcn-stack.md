@@ -1,7 +1,8 @@
 # ADR 0001: Own the DLS on the shadcn stack, with Kumo as reference
 
 - Status: **accepted** (superseded by [0002](0002-adopt-kumo-directly.md),
-  reinstated by [0003](0003-revert-kumo-adoption.md))
+  reinstated by [0003](0003-revert-kumo-adoption.md); amended by
+  [0005](0005-base-ui-replaces-radix.md))
 - Date: 2026-09-21
 
 ## Context

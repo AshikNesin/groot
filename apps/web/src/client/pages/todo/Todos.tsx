@@ -57,11 +57,9 @@ export function Todos() {
 
   const actions = (
     <Dialog>
-      <DialogTrigger asChild>
-        <Button size="lg">
-          <Plus className="size-4" />
-          Create Todo
-        </Button>
+      <DialogTrigger render={<Button size="lg" />}>
+        <Plus className="size-4" />
+        Create Todo
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

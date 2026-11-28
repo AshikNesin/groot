@@ -7,31 +7,32 @@ runs. Guides start at [`docs/README.md`](./docs/README.md).
 
 ## Rules and their enforcers
 
-R1 to R9 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
+R1 to R10 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
-| Rule                                                               | Enforcer                                   |
-| ------------------------------------------------------------------ | ------------------------------------------ |
-| Packages never import from `apps/`.                                | R1                                         |
-| `packages/core/src` uses Web APIs, not `node:` modules.            | R2                                         |
-| Read env through core `env`, never `process.env`.                  | R3                                         |
-| Import `cn` from `@groot/ui/lib/utils`.                            | R4                                         |
-| Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`. | R5a, R5b, R5c                              |
-| Code and every test under `tests/` typecheck.                      | `pnpm typecheck`, run by the pre-push hook |
-| No unused file or export.                                          | `pnpm check:dead`                          |
-| Every path, link and `pnpm` script a doc names exists.             | `pnpm check:doc-refs`                      |
-| Every GitHub Action is pinned to a commit SHA, never a tag.        | `pnpm check:action-pinning`                |
-| UI colors come from design tokens.                                 | `pnpm check:tokens`                        |
-| A new check is one line in `scripts/gates.mjs`.                    | `pnpm check:coverage`                      |
-| Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.        | Migrations gate in `scripts/gates.mjs`     |
-| Never edit an applied migration.                                   | `pnpm check:migrations-immutable`          |
-| A managed-path change adds a changeset or `.no-release/` reason.   | `pnpm check:changesets`                    |
-| Remove a kit export only in a major, after a deprecation.          | `scripts/check-kit-exports.ts`             |
-| No transactions in `packages/`; D1 has none.                       | R7                                         |
-| Only `bootstrap()` sets `db`; never open a driver.                 | R8a, R8b                                   |
-| Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.       | `tests/server/setup.ts` freezes `Date`     |
-| Only the session guard sets the `SESSION_INVALID` code.            | R9                                         |
-| A new test fails on the old code and checks an observable result.  | Testing, below                             |
-| Turn each operator correction into a row here.                     | Judgment, see below                        |
+| Rule                                                                                            | Enforcer                                   |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Packages never import from `apps/`.                                                             | R1                                         |
+| `packages/core/src` uses Web APIs, not `node:` modules.                                         | R2                                         |
+| Read env through core `env`, never `process.env`.                                               | R3                                         |
+| Import `cn` from `@groot/ui/lib/utils`.                                                         | R4                                         |
+| Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                              | R5a, R5b, R5c                              |
+| UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; pages use `@groot/ui`. | R10                                        |
+| Code and every test under `tests/` typecheck.                                                   | `pnpm typecheck`, run by the pre-push hook |
+| No unused file or export.                                                                       | `pnpm check:dead`                          |
+| Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                      |
+| Every GitHub Action is pinned to a commit SHA, never a tag.                                     | `pnpm check:action-pinning`                |
+| UI colors come from design tokens.                                                              | `pnpm check:tokens`                        |
+| A new check is one line in `scripts/gates.mjs`.                                                 | `pnpm check:coverage`                      |
+| Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.                                     | Migrations gate in `scripts/gates.mjs`     |
+| Never edit an applied migration.                                                                | `pnpm check:migrations-immutable`          |
+| A managed-path change adds a changeset or `.no-release/` reason.                                | `pnpm check:changesets`                    |
+| Remove a kit export only in a major, after a deprecation.                                       | `scripts/check-kit-exports.ts`             |
+| No transactions in `packages/`; D1 has none.                                                    | R7                                         |
+| Only `bootstrap()` sets `db`; never open a driver.                                              | R8a, R8b                                   |
+| Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.                                    | `tests/server/setup.ts` freezes `Date`     |
+| Only the session guard sets the `SESSION_INVALID` code.                                         | R9                                         |
+| A new test fails on the old code and checks an observable result.                               | Testing, below                             |
+| Turn each operator correction into a row here.                                                  | Judgment, see below                        |
 
 Wire types are R1's one exception: `import type` from `@groot/core` or
 `@groot/jobs` into `@groot/shell` is erased at build. Publish each slice's wire

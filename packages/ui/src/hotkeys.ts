@@ -210,10 +210,11 @@ export function isEditable(target: EventTarget | null): boolean {
   );
 }
 
-// Radix dialogs (Dialog, AlertDialog, the command menu) mark their open
-// panel with data-state="open"; other libraries use aria-modal or <dialog>.
+// Base UI dialogs (Dialog, AlertDialog, the command menu) mark their open
+// panel with data-open, Radix with data-state="open"; other libraries use
+// aria-modal or <dialog>. An inert aria-modal panel is one closing behind another.
 const OPEN_DIALOG =
-  '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"], dialog[open]';
+  '[role="dialog"][data-open], [role="alertdialog"][data-open], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]:not([inert]), dialog[open]';
 
 /** Whether a dialog is open on the page: one a `"dialog"` hotkey says is
  *  open, or any open `role="dialog"` / `role="alertdialog"` panel. */
@@ -285,7 +286,7 @@ function pickBinding(hits: Binding[]): Binding | undefined {
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.repeat || e.defaultPrevented) return;
-  const inField = isEditable(e.target);
+  const inField = isEditable(e.composedPath?.()[0] ?? e.target);
   const hits = bindings.filter((b) => matchesShortcut(e, b.parsed) && (!inField || b.inFields()));
   if (hits.length === 0) return;
   const winner = pickBinding(hits);
