@@ -57,9 +57,9 @@ export function DesktopFileRow({ file, selected, onToggle, onNavigate, actions }
         </button>
       </TableCell>
       <TableCell>{file.isDirectory ? "-" : formatBytes(file.size)}</TableCell>
-      {/* Folders show "-" like Size: the service derives them from key
-          prefixes, which carry no mtime, so lastModified is an epoch sentinel. */}
-      <TableCell>{file.isDirectory ? "-" : formatDate(file.lastModified)}</TableCell>
+      {/* "-" when the date is unknown: folders are key prefixes with no mtime,
+          and an adapter may omit a file's. */}
+      <TableCell>{file.lastModified ? formatDate(file.lastModified) : "-"}</TableCell>
       <TableCell className="text-right">
         <div className="flex justify-end gap-2">
           {actions.map(({ id, label, ariaLabel, icon: Icon, destructive, run }) => (

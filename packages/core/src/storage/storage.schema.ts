@@ -10,8 +10,11 @@ export interface FileInfo {
   key: string;
   name: string;
   size: number;
-  /** ISO string (JSON has no `Date`). */
-  lastModified: string;
+  /**
+   * ISO string (JSON has no `Date`), or `null` when unknown: folders are key
+   * prefixes with no mtime, and an adapter may omit a file's.
+   */
+  lastModified: string | null;
   isDirectory: boolean;
 }
 

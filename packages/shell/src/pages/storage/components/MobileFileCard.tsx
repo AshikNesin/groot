@@ -59,9 +59,8 @@ export function MobileFileCard({ file, selected, onToggle, onNavigate, actions }
         <div>
           <span className="block">Modified</span>
           <span className="font-medium text-foreground">
-            {/* Folders: "-" — the epoch sentinel isn't a date (see
-                DesktopFileRow). */}
-            {file.isDirectory ? "-" : formatDate(file.lastModified)}
+            {/* An unknown date shows "-" (see DesktopFileRow). */}
+            {file.lastModified ? formatDate(file.lastModified) : "-"}
           </span>
         </div>
       </div>

@@ -37,7 +37,11 @@ interface AuthState {
   setup: (values: { email: string; password: string; name?: string }) => Promise<SessionUser>;
   /** Sign in with a passkey (WebAuthn). Word a rejection with `loginErrorDescription`. */
   loginWithPasskey: () => Promise<SessionUser>;
-  /** Clear the server cookie and the local session. Never rejects. */
+  /**
+   * Clear the server cookie and the local session. The local session always
+   * ends; rejects when the server call failed for a reason other than a 4xx
+   * (offline, 5xx), since the server session may still be active.
+   */
   logout: () => Promise<void>;
   /** Resolve the session from the cookie on app load. */
   checkAuth: () => Promise<void>;
@@ -140,8 +144,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
     logout: async () => {
       try {
         await apiClient.post("/auth/logout");
-      } catch {
-        // An expired cookie answers 401; the local session ends either way.
+      } catch (error) {
+        // The local session ends either way. A 4xx (an expired cookie answers
+        // 401) means there is no server session left; anything else may have
+        // left it active, so the caller reports it.
+        change(null);
+        if (!(error instanceof ApiError) || error.status >= 500) throw error;
+        return;
       }
       change(null);
     },

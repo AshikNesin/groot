@@ -29,8 +29,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+// fileURLToPath, not `.pathname`: a checkout path with spaces or non-ASCII
+// characters stays percent-encoded in `.pathname` and matches no file.
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 /**
  * Directories that ship client-side UI. Globs, so a new package or app is

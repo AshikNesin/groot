@@ -86,6 +86,18 @@ describe("useHotkey", () => {
     input.remove();
   });
 
+  it("keeps a bare key out of a text field inside a shadow root, like a web component's input", () => {
+    const { handler } = bindHotkey("n");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const input = document.createElement("input");
+    host.attachShadow({ mode: "open" }).append(input);
+    // The event retargets to `host` outside the shadow root; composedPath() still sees the input.
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true, composed: true }));
+    expect(handler).not.toHaveBeenCalled();
+    host.remove();
+  });
+
   it("lets only the most recently bound of two global hotkeys answer", () => {
     const first = bindHotkey("mod+j");
     const second = bindHotkey("mod+j");
@@ -139,6 +151,21 @@ describe("useHotkey", () => {
     view.unmount();
     press(",", { ctrlKey: true, code: "Comma" });
     expect(nav.handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a closed modal left in the page as inert, like a headless widget's hidden panel", () => {
+    const palette = bindHotkey("mod+k", { scope: "dialog", open: false });
+    const closed = document.createElement("div");
+    closed.setAttribute("aria-modal", "true");
+    closed.setAttribute("role", "dialog");
+    closed.setAttribute("inert", "");
+    document.body.append(closed);
+    try {
+      press("k", { ctrlKey: true });
+      expect(palette.handler).toHaveBeenCalledTimes(1);
+    } finally {
+      closed.remove();
+    }
   });
 
   it("answers only while focus is inside `within`", () => {

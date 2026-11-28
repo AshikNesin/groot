@@ -8,7 +8,8 @@ import { Form, FormField } from "@groot/ui/form";
 import { loginErrorDescription, useAuthStore } from "@groot/shell/store/auth";
 import { type LoginFeature, useShellConfig } from "@groot/shell/lib/shell-config";
 import { useSetupStatus } from "@groot/shell/hooks/useSetupStatus";
-import { z } from "zod";
+import type { z } from "zod";
+import { loginSchema } from "@groot/core/auth/auth.schema";
 import { toast } from "sonner";
 import { LayoutDashboard, ShieldCheck, Zap, ArrowRight, KeyRound, Loader2 } from "lucide-react";
 
@@ -16,12 +17,8 @@ const isDev = import.meta.env.DEV;
 
 const DEMO_CREDENTIALS = { email: "demo@example.com", password: "demo@example.com" }; // gitleaks:allow (dev-only demo account)
 
-// Mirrors the server's loginSchema (packages/core/src/auth/auth.schema.ts),
-// duplicated so the client bundle never imports the server package.
-const loginSchema = z.object({
-  email: z.email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
+// The server's own loginSchema: auth.schema.ts is zod-only, so the client
+// validates with the same rules and messages.
 type LoginValues = z.infer<typeof loginSchema>;
 
 export { loginErrorDescription };

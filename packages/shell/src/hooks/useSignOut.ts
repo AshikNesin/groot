@@ -7,8 +7,15 @@ export function useSignOut(): () => void {
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
   return () => {
-    void logout();
+    void logout().catch(reportSignOutFailure);
     toast.success("Signed out", { description: "You have been logged out safely." });
     navigate("/login");
   };
+}
+
+/** The server may still hold the session (offline, 5xx): say so instead of failing silently. */
+function reportSignOutFailure(): void {
+  toast.error("Sign out failed", {
+    description: "The session may still be active. Check your connection and try again.",
+  });
 }

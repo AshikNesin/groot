@@ -18,6 +18,8 @@ let objects: Map<string, string>;
 let contentTypes: Map<string, string>;
 /** Every request the page sent, as "METHOD path". */
 let requests: string[];
+/** Keys whose modification time the fake store does not know (an adapter may omit it). */
+let undated: Set<string>;
 
 function listing(folder: string): FileInfo[] {
   const folders = new Set<string>();
@@ -32,7 +34,7 @@ function listing(folder: string): FileInfo[] {
         key,
         name: rest,
         size: body.length,
-        lastModified: new Date(FIXED_NOW).toISOString(),
+        lastModified: undated.has(key) ? null : new Date(FIXED_NOW).toISOString(),
         isDirectory: false,
       });
     }
@@ -41,7 +43,7 @@ function listing(folder: string): FileInfo[] {
     key: `${folder}${name}/`,
     name,
     size: 0,
-    lastModified: new Date(0).toISOString(),
+    lastModified: null,
     isDirectory: true,
   }));
   return [...dirs, ...files.sort((a, b) => a.name.localeCompare(b.name))];
@@ -152,6 +154,7 @@ beforeEach(() => {
   ]);
   requests = [];
   contentTypes = new Map();
+  undated = new Set();
   vi.stubGlobal("fetch", vi.fn(fakeFetch));
 });
 
@@ -160,6 +163,30 @@ afterEach(() => {
 });
 
 describe("Storage browser", () => {
+  it("shows the folder trail only inside a folder", async () => {
+    const user = userEvent.setup();
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+    // At the root a trail would be a lone home button to where you already are.
+    expect(screen.queryByRole("button", { name: "Go to root folder" })).not.toBeInTheDocument();
+
+    await user.click(within(rowOf("a")).getByRole("button", { name: "a" }));
+    await screen.findByText("one.txt", { selector: "td *" });
+    await user.click(screen.getByRole("button", { name: "Go to root folder" }));
+    await screen.findByText("root.txt", { selector: "td *" });
+  });
+
+  it("shows a dash, not 1970, for a file whose date the store does not know", async () => {
+    undated.add("root.txt");
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    const cells = within(rowOf("root.txt")).getAllByRole("cell");
+    expect(cells.map((cell) => cell.textContent)).toContain("-");
+    expect(rowOf("root.txt")).not.toHaveTextContent("1970");
+    expect(cardOf("root.txt")).not.toHaveTextContent("1970");
+  });
+
   it("drops a selection made in another folder, so a path change can never delete it", async () => {
     const user = userEvent.setup();
     const { navigate } = renderStorage("?path=a/");

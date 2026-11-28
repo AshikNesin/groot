@@ -145,7 +145,8 @@ Every JSON route returns `200` with the `{ success, data }` envelope, except
 it is listed in `failedFiles`. curl examples are in
 [API requests](../reference/api-requests.md#storage-jwt).
 
-The response types `FileInfo` (with `lastModified` as an ISO string) and
+The response types `FileInfo` (with `lastModified` as an ISO string, or `null`
+when unknown, as for every folder) and
 `UploadFilesResult` are declared in `storage.schema.ts`. Client code imports
 them type-only from `@groot/core/storage/storage.schema`: the barrel's import
 graph reaches server middleware that the client tsconfig cannot type.
