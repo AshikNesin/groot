@@ -1,4 +1,15 @@
-import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { chromium, defineConfig, devices } from "@playwright/test";
+
+// PLAYWRIGHT_CHROMIUM_PATH wins; otherwise Playwright's own build, falling back
+// to a preinstalled Chromium (cloud and CI images) when that is missing.
+function chromiumPath(): string | undefined {
+  const explicit = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+  if (explicit) return explicit;
+  const preinstalled = "/opt/pw-browsers/chromium";
+  if (!existsSync(chromium.executablePath()) && existsSync(preinstalled)) return preinstalled;
+  return undefined;
+}
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -14,6 +25,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
     // Use headed mode for local development (works better on macOS)
     headless: !!process.env.CI,
+    launchOptions: { executablePath: chromiumPath() },
   },
   projects: [
     {
