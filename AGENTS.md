@@ -53,6 +53,14 @@ layout, and helpers are in [Testing](./docs/guides/testing.md). Run `pnpm test`
 for the server, `pnpm test:client` for the client, and `pnpm test:all` for
 both.
 
+After a change, prefer `pnpm test -- --since-last-run` and
+`pnpm test:client -- --since-last-run` to run only tests whose loaded
+files changed since their last run (no Git needed; the first such run
+is a full suite that records those files). Use `pnpm test -- --changed`
+for uncommitted work, or `pnpm test -- --changed origin/main` for
+everything on the branch since main (same flags on `pnpm test:client`).
+Before you finish, run `pnpm test:all` once for the whole suite.
+
 Add a test only when the change needs one.
 
 - Write the test first. It fails on the code before the change and passes
