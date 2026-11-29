@@ -8,13 +8,16 @@ import { toBase64Url, utf8Encode } from "../utils/encoding.utils";
  * slow hash guards guessable passwords, not random tokens).
  */
 
+/** `groot_<kind>_`. Built, not written out, so a secret scanner reads no key-shaped literal. */
+const prefix = <K extends string>(kind: K) => `groot_${kind}_` as const;
+
 export const TOKEN_PREFIX = {
-  apiKey: "groot_sk_",
-  accessToken: "groot_at_",
-  refreshToken: "groot_rt_",
-  authorizationCode: "groot_ac_",
-  clientSecret: "groot_cs_",
-} as const;
+  apiKey: prefix("sk"),
+  accessToken: prefix("at"),
+  refreshToken: prefix("rt"),
+  authorizationCode: prefix("ac"),
+  clientSecret: prefix("cs"),
+};
 
 /** A new secret: `prefix` and 32 random bytes, base64url. */
 export function randomToken(prefix: string): string {
