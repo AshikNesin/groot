@@ -60,6 +60,131 @@ function rankRows(value: string, search: string, keywords?: string[]): number {
 export const searchSelectTriggerClass =
   "text-muted-foreground hover:text-foreground hover:bg-muted aria-expanded:bg-muted aria-expanded:text-foreground focus-visible:ring-ring/50 inline-flex h-7 min-w-0 shrink items-center gap-1 rounded-lg px-2 text-xs font-medium outline-none select-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5";
 
+/** Options keyed by their `group` (ungrouped first-seen as ""), in first-seen order. */
+function useGroups(options: SearchSelectOption[]) {
+  return React.useMemo(() => {
+    const map = new Map<string, SearchSelectOption[]>();
+    for (const option of options) {
+      const key = option.group ?? "";
+      const list = map.get(key) ?? [];
+      list.push(option);
+      map.set(key, list);
+    }
+    return [...map.entries()];
+  }, [options]);
+}
+
+/** The "create" row for `query`, unless it is empty or names an existing option. */
+function createRowFor(
+  query: string,
+  options: SearchSelectOption[],
+  createOption: SearchSelectProps["createOption"],
+): SearchSelectAction | null {
+  if (!createOption || !query) return null;
+  if (options.some((o) => o.value === query || o.label === query)) return null;
+  return createOption(query);
+}
+
+function OptionRow({
+  option,
+  checked,
+  inlineDescriptions,
+  onSelect,
+}: {
+  option: SearchSelectOption;
+  checked: boolean;
+  inlineDescriptions: boolean;
+  onSelect(): void;
+}) {
+  return (
+    <CommandItem
+      value={`${option.label} ${option.value}`}
+      keywords={option.keywords}
+      disabled={option.disabled}
+      data-checked={checked}
+      onSelect={onSelect}
+      className={cn(
+        "h-auto min-h-8 py-1.5",
+        option.description && !inlineDescriptions && "items-start",
+      )}
+    >
+      {option.icon}
+      <span
+        className={cn(
+          "flex min-w-0 flex-1",
+          inlineDescriptions ? "items-baseline justify-between gap-3" : "flex-col",
+        )}
+      >
+        <span className="truncate">{option.label}</span>
+        {option.description && (
+          <span className="text-muted-foreground truncate text-xs">{option.description}</span>
+        )}
+      </span>
+    </CommandItem>
+  );
+}
+
+function ActionRow({
+  action,
+  value,
+  onSelect,
+}: {
+  action: SearchSelectAction;
+  value: string;
+  onSelect(): void;
+}) {
+  return (
+    <CommandItem value={value} forceMount onSelect={onSelect} className="h-8">
+      {action.icon}
+      <span className="truncate">{action.label}</span>
+    </CommandItem>
+  );
+}
+
+/** The create row and the actions, after the options. Nothing when there are neither. */
+function ActionRows({
+  create,
+  actions,
+  query,
+  separated,
+  onDone,
+}: {
+  create: SearchSelectAction | null;
+  actions: SearchSelectAction[];
+  query: string;
+  separated: boolean;
+  onDone(): void;
+}) {
+  if (!create && actions.length === 0) return null;
+  const run = (action: SearchSelectAction) => () => {
+    action.onSelect(query);
+    onDone();
+  };
+  return (
+    <>
+      {separated && <CommandSeparator className="my-1" />}
+      <CommandGroup className="p-0" forceMount>
+        {create && (
+          <ActionRow
+            key={create.key}
+            action={create}
+            value={`__create__ ${query}`}
+            onSelect={run(create)}
+          />
+        )}
+        {actions.map((action) => (
+          <ActionRow
+            key={action.key}
+            action={action}
+            value={`__action__ ${action.label}`}
+            onSelect={run(action)}
+          />
+        ))}
+      </CommandGroup>
+    </>
+  );
+}
+
 export function SearchSelect({
   value,
   onValueChange,
@@ -85,22 +210,9 @@ export function SearchSelect({
   const inputRef = React.useRef<HTMLInputElement>(null);
   const selected = options.find((o) => o.value === value);
 
-  const groups = React.useMemo(() => {
-    const map = new Map<string, SearchSelectOption[]>();
-    for (const option of options) {
-      const key = option.group ?? "";
-      const list = map.get(key) ?? [];
-      list.push(option);
-      map.set(key, list);
-    }
-    return [...map.entries()];
-  }, [options]);
-
+  const groups = useGroups(options);
   const trimmed = query.trim();
-  const create =
-    createOption && trimmed && !options.some((o) => o.value === trimmed || o.label === trimmed)
-      ? createOption(trimmed)
-      : null;
+  const create = createRowFor(trimmed, options, createOption);
 
   const close = () => {
     setOpen(false);
@@ -175,79 +287,27 @@ export function SearchSelect({
                     {index > 0 && <CommandSeparator className="my-1" />}
                     <CommandGroup heading={heading || undefined} className="p-0">
                       {list.map((option) => (
-                        <CommandItem
+                        <OptionRow
                           key={option.value}
-                          value={`${option.label} ${option.value}`}
-                          keywords={option.keywords}
-                          disabled={option.disabled}
-                          data-checked={option.value === value}
+                          option={option}
+                          checked={option.value === value}
+                          inlineDescriptions={inlineDescriptions}
                           onSelect={() => {
                             onValueChange(option.value);
                             close();
                           }}
-                          className={cn(
-                            "h-auto min-h-8 py-1.5",
-                            option.description && !inlineDescriptions && "items-start",
-                          )}
-                        >
-                          {option.icon}
-                          <span
-                            className={cn(
-                              "flex min-w-0 flex-1",
-                              inlineDescriptions
-                                ? "items-baseline justify-between gap-3"
-                                : "flex-col",
-                            )}
-                          >
-                            <span className="truncate">{option.label}</span>
-                            {option.description && (
-                              <span className="text-muted-foreground truncate text-xs">
-                                {option.description}
-                              </span>
-                            )}
-                          </span>
-                        </CommandItem>
+                        />
                       ))}
                     </CommandGroup>
                   </React.Fragment>
                 ))}
-                {(create || (actions && actions.length > 0)) && (
-                  <>
-                    {options.length > 0 && <CommandSeparator className="my-1" />}
-                    <CommandGroup className="p-0" forceMount>
-                      {create && (
-                        <CommandItem
-                          key={create.key}
-                          value={`__create__ ${trimmed}`}
-                          forceMount
-                          onSelect={() => {
-                            create.onSelect(trimmed);
-                            close();
-                          }}
-                          className="h-8"
-                        >
-                          {create.icon}
-                          <span className="truncate">{create.label}</span>
-                        </CommandItem>
-                      )}
-                      {actions?.map((action) => (
-                        <CommandItem
-                          key={action.key}
-                          value={`__action__ ${action.label}`}
-                          forceMount
-                          onSelect={() => {
-                            action.onSelect(trimmed);
-                            close();
-                          }}
-                          className="h-8"
-                        >
-                          {action.icon}
-                          <span className="truncate">{action.label}</span>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </>
-                )}
+                <ActionRows
+                  create={create}
+                  actions={actions ?? []}
+                  query={trimmed}
+                  separated={options.length > 0}
+                  onDone={close}
+                />
               </CommandList>
             </Command>
           </PopoverPrimitive.Popup>
