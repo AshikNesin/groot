@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
-import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
+import {
+  LazyMotion,
+  animate,
+  domAnimation,
+  m as lazy,
+  useMotionValue,
+  useReducedMotion,
+} from "motion/react";
 
 import { cn } from "./lib/utils";
 
@@ -81,76 +88,85 @@ function Switch({
   };
 
   return (
-    <SwitchPrimitive.Root
-      data-slot="switch"
-      data-size={size}
-      checked={checked}
-      onCheckedChange={(next) => setChecked(next)}
-      disabled={disabled}
-      className={cn(
-        "peer relative inline-flex shrink-0 touch-none rounded-full outline-none select-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 data-disabled:cursor-not-allowed data-disabled:opacity-50",
-        className,
-      )}
-      style={{ width: m.trackWidth, height: m.trackHeight }}
-      onPointerEnter={(e) => {
-        onPointerEnter?.(e);
-        if (e.pointerType === "mouse") setHovered(true);
-      }}
-      onPointerLeave={(e) => {
-        onPointerLeave?.(e);
-        setHovered(false);
-      }}
-      onPointerDown={(e) => {
-        onPointerDown?.(e);
-        if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
-        setPressed(true);
-        swallowClick.current = false;
-        drag.current = { startX: e.clientX, originX: x.get(), active: false };
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        onPointerMove?.(e);
-        const state = drag.current;
-        if (!state) return;
-        const delta = e.clientX - state.startX;
-        if (!state.active) {
-          if (Math.abs(delta) < DRAG_DEAD_ZONE) return;
-          state.active = true;
-        }
-        const { min, max } = dragBounds();
-        x.set(Math.max(min, Math.min(max, state.originX + delta)));
-      }}
-      onPointerUp={(e) => {
-        onPointerUp?.(e);
-        endPress(true);
-      }}
-      onPointerCancel={(e) => {
-        onPointerCancel?.(e);
-        endPress(false);
-      }}
-      onClick={(e) => {
-        onClick?.(e);
-        if (swallowClick.current) {
+    <LazyMotion features={domAnimation}>
+      <SwitchPrimitive.Root
+        data-slot="switch"
+        data-size={size}
+        checked={checked}
+        onCheckedChange={(next) => setChecked(next)}
+        disabled={disabled}
+        className={cn(
+          "peer relative inline-flex shrink-0 touch-none rounded-full outline-none select-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 data-disabled:cursor-not-allowed data-disabled:opacity-50",
+          className,
+        )}
+        style={{ width: m.trackWidth, height: m.trackHeight }}
+        onPointerEnter={(e) => {
+          onPointerEnter?.(e);
+          if (e.pointerType === "mouse") setHovered(true);
+        }}
+        onPointerLeave={(e) => {
+          onPointerLeave?.(e);
+          setHovered(false);
+        }}
+        onPointerDown={(e) => {
+          onPointerDown?.(e);
+          if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+          setPressed(true);
           swallowClick.current = false;
-          e.preventDefault();
-          e.preventBaseUIHandler();
-        }
-      }}
-      {...props}
-    >
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        render={
-          <motion.span
-            className="pointer-events-none absolute top-0 left-0 block rounded-full bg-background shadow-sm dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
-            initial={false}
-            style={{ x }}
-            animate={{ y: OFFSET + (m.thumb - height) / 2, width, height }}
-            transition={mounted.current && !reduceMotion ? SPRING : { duration: 0 }}
-          />
-        }
-      />
-    </SwitchPrimitive.Root>
+          drag.current = { startX: e.clientX, originX: x.get(), active: false };
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          onPointerMove?.(e);
+          const state = drag.current;
+          if (!state) return;
+          const delta = e.clientX - state.startX;
+          if (!state.active) {
+            if (Math.abs(delta) < DRAG_DEAD_ZONE) return;
+            state.active = true;
+          }
+          const { min, max } = dragBounds();
+          x.set(Math.max(min, Math.min(max, state.originX + delta)));
+        }}
+        onPointerUp={(e) => {
+          onPointerUp?.(e);
+          endPress(true);
+        }}
+        onPointerCancel={(e) => {
+          onPointerCancel?.(e);
+          endPress(false);
+        }}
+        onClick={(e) => {
+          onClick?.(e);
+          if (swallowClick.current) {
+            swallowClick.current = false;
+            e.preventDefault();
+            e.preventBaseUIHandler();
+          }
+        }}
+        {...props}
+      >
+        <SwitchPrimitive.Thumb
+          data-slot="switch-thumb"
+          render={
+            // The thumb keeps its resting size and stretches with scale from its
+            // top-left corner, so `x` and `y` stay its left and top edges and
+            // the browser never re-lays it out mid-animation.
+            <lazy.span
+              className="pointer-events-none absolute top-0 left-0 block rounded-full bg-background shadow-sm dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
+              initial={false}
+              style={{ x, width: m.thumb, height: m.thumb, originX: 0, originY: 0 }}
+              animate={{
+                y: OFFSET + (m.thumb - height) / 2,
+                scaleX: width / m.thumb,
+                scaleY: height / m.thumb,
+              }}
+              transition={mounted.current && !reduceMotion ? SPRING : { duration: 0 }}
+            />
+          }
+        />
+      </SwitchPrimitive.Root>
+    </LazyMotion>
   );
 }
 
