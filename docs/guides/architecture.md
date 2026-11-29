@@ -15,6 +15,7 @@ packages/core/src/                 # Boilerplate (synced)
 ├── types.ts                       # AppEnv (Hono generics), AuthUser
 ├── database/                      # db handle (index.ts), core tables (schema.ts), Node driver (node.ts), D1 migrator (d1.ts)
 ├── auth/ passkey/ settings/       # Reusable feature modules (routes + service + schema); import the module, there is no barrel
+├── mcp/                           # MCP endpoint, its OAuth 2.1 server and API keys (features/mcp.md)
 ├── storage/                       # StorageAdapter contract, local/R2/memory adapters, routes
 ├── kv/ logger/ errors/            # kv table store · structured logger + breadcrumbs · HttpError, Boom, toHttpError, reporting seam
 ├── session/                       # startSession() / endSession() / requireSession guard; JWT (token.ts), cookie (cookie.ts)
@@ -30,6 +31,7 @@ apps/web/src/server/               # App-owned (not synced)
 ├── entry.node.ts · entry.worker.ts
 ├── db/schema.ts                   # app tables; drizzle-kit entry (re-exports core + jobs tables)
 ├── db/node.ts                     # openDatabase(url): SQLite with migrations applied (Node entry, scripts, tests)
+├── mcp/server.ts                  # createMcpServer(caller): the app's MCP tools
 └── api/<feature>/                 # feature.routes.ts, .service.ts, .schema.ts, .jobs.ts
 ```
 
@@ -104,17 +106,17 @@ both entries, `scripts/seed.ts` and the test setup go through
 config, registers the job handlers and builds the app. A runtime supplies only
 its env source and adapters:
 
-|                | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                                       |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| env            | `process.env` (+ `.env` via `process.loadEnvFile` when present)                                                                                       | Worker vars + secrets bindings                                                          |
-| db             | `openDatabase(DATABASE_URL)` (`db/node.ts`), migrates on boot                                                                                         | `drizzle(env.DB)` (D1); `migrateD1()` on the first request of an isolate                |
-| storage        | `localStorage(uploadsRoot(env))`: `UPLOADS_DIR`, else `uploads/` next to the SQLite file in production (`/data/uploads`), `./local/uploads` otherwise | `r2Storage(env.STORAGE)` when the bucket is bound                                       |
-| client address | `peerClientAddress(getConnInfo)`: the socket peer, or the hop a `TRUSTED_PROXIES` proxy vouches for                                                   | `cloudflareClientAddress`: `cf-connecting-ip`                                           |
-| rate limits    | `memoryRateLimitStore()`                                                                                                                              | `cloudflareRateLimitStore(env)`: the `*_RATE_LIMITER` bindings, else per-isolate memory |
-| errors         | `@sentry/node` when `config.sentry.dsn` is set                                                                                                        | `@sentry/cloudflare` `withSentry`, same config                                          |
-| client         | Vite middleware (dev) / `dist/client` + SPA fallback (prod)                                                                                           | Static Assets; `run_worker_first` for `/api/*`, `/health`, `/ready`                     |
-| jobs           | `startWorkers()` poller when `config.jobs.enabled`                                                                                                    | `scheduled` handler → `runTick()`                                                       |
-| shutdown       | `SIGTERM` / `SIGINT` → `/health` 503 → stop workers → close                                                                                           | n/a                                                                                     |
+|                | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| env            | `process.env` (+ `.env` via `process.loadEnvFile` when present)                                                                                       | Worker vars + secrets bindings                                                                            |
+| db             | `openDatabase(DATABASE_URL)` (`db/node.ts`), migrates on boot                                                                                         | `drizzle(env.DB)` (D1); `migrateD1()` on the first request of an isolate                                  |
+| storage        | `localStorage(uploadsRoot(env))`: `UPLOADS_DIR`, else `uploads/` next to the SQLite file in production (`/data/uploads`), `./local/uploads` otherwise | `r2Storage(env.STORAGE)` when the bucket is bound                                                         |
+| client address | `peerClientAddress(getConnInfo)`: the socket peer, or the hop a `TRUSTED_PROXIES` proxy vouches for                                                   | `cloudflareClientAddress`: `cf-connecting-ip`                                                             |
+| rate limits    | `memoryRateLimitStore()`                                                                                                                              | `cloudflareRateLimitStore(env)`: the `*_RATE_LIMITER` bindings, else per-isolate memory                   |
+| errors         | `@sentry/node` when `config.sentry.dsn` is set                                                                                                        | `@sentry/cloudflare` `withSentry`, same config                                                            |
+| client         | Vite middleware (dev) / `dist/client` + SPA fallback (prod); `isServerRoute()` keeps the app's own paths                                              | Static Assets; `run_worker_first` for `/api/*`, `/health`, `/ready`, `/mcp`, `/oauth/*`, `/.well-known/*` |
+| jobs           | `startWorkers()` poller when `config.jobs.enabled`                                                                                                    | `scheduled` handler → `runTick()`                                                                         |
+| shutdown       | `SIGTERM` / `SIGINT` → `/health` 503 → stop workers → close                                                                                           | n/a                                                                                                       |
 
 Core stays runtime-neutral: Web APIs only (`crypto.subtle`, `fetch`,
 `TextEncoder`), with `node:` imports confined to `database/node.ts`,
@@ -211,6 +213,8 @@ optional TTL; app settings and passkey challenges use it. See [KV](../features/k
 | Protected | everything else under `/api/v1`                                                | JWT in the `token` httpOnly cookie or `Authorization: Bearer …` (`requireSession`)                |
 | Admin     | `/api/v1/jobs` (the dashboard's API)                                           | a session whose account has `isAdmin` (`requireAdmin`): 403 for any other session                 |
 | Admin key | `POST` / `GET /api/v1/auth/users`                                              | `X-Admin-Auth-Key` equal to `ADMIN_AUTH_KEY` (`adminAuthMiddleware`); 10 requests / 15 min per IP |
+| MCP       | `/mcp`                                                                         | `Authorization: Bearer` with an OAuth access token or an API key ([MCP](../features/mcp.md))      |
+| OAuth     | `/oauth/*`, `/.well-known/oauth-*`                                             | none (the `/oauth/*` endpoints: 60 requests / 15 min per IP)                                      |
 
 The first account (first-run setup) is an admin. `isAdmin` is read from the
 account's row on every request, never from the session token, so promoting or

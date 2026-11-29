@@ -1,0 +1,9 @@
+# Findings gitleaks reports that are not secrets, one fingerprint per line.
+# Each pins one commit, file, rule and line, so nothing new is ever covered.
+
+# The public token prefixes (`groot_sk_`, ...) in packages/core/src/mcp/tokens.ts
+# as first committed; the file now builds them with prefix().
+63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3:packages/core/src/mcp/tokens.ts:generic-secret-assignment:12
+63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3:packages/core/src/mcp/tokens.ts:generic-secret-assignment:13
+63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3:packages/core/src/mcp/tokens.ts:generic-secret-assignment:14
+63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3:packages/core/src/mcp/tokens.ts:generic-secret-assignment:16

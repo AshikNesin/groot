@@ -57,6 +57,13 @@
       "when": 1795456046683,
       "tag": "0007_user_token_version",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795942008962,
+      "tag": "0008_mcp_api_keys_oauth",
+      "breakpoints": true
     }
   ]
 }

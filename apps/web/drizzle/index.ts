@@ -8,6 +8,7 @@ import m4 from "./0004_singleton_jobs_unique.sql";
 import m5 from "./0005_user_is_admin.sql";
 import m6 from "./0006_first_user_is_admin.sql";
 import m7 from "./0007_user_token_version.sql";
+import m8 from "./0008_mcp_api_keys_oauth.sql";
 
 export const migrations = [
   { name: "0000_init.sql", sql: m0 },
@@ -18,4 +19,5 @@ export const migrations = [
   { name: "0005_user_is_admin.sql", sql: m5 },
   { name: "0006_first_user_is_admin.sql", sql: m6 },
   { name: "0007_user_token_version.sql", sql: m7 },
+  { name: "0008_mcp_api_keys_oauth.sql", sql: m8 },
 ];

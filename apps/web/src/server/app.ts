@@ -7,9 +7,12 @@ import authRoutes from "@groot/core/auth/auth.routes";
 import passkeyRoutes from "@groot/core/passkey/passkey.routes";
 import storageRoutes from "@groot/core/storage/storage.routes";
 import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
+import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
+import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
 import { jobRoutes } from "@groot/jobs/server/routes";
 import todoRoutes from "./api/todo/todo.routes";
 import { registerTodoJobs } from "./api/todo/todo.jobs";
+import { createMcpServer } from "./mcp/server";
 import { appConfig } from "./config";
 
 /**
@@ -42,10 +45,15 @@ function registerJobHandlers(): void {
 export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
   return createApp({
     ...options,
+    // MCP clients that run in a browser call these cross-origin.
+    openCorsPaths: [...MCP_OPEN_CORS_PATHS, ...(options.openCorsPaths ?? [])],
     routes(app) {
       // Public
       app.route("/api/v1/auth", authRoutes);
       app.route("/api/v1/passkey", passkeyRoutes);
+
+      // MCP: the endpoint (bearer token or API key), OAuth discovery and endpoints
+      app.route("/", createMcpRoutes({ server: createMcpServer }));
 
       // Protected (JWT cookie or bearer token)
       const api = new Hono<AppEnv>();
@@ -54,6 +62,7 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
       api.route("/jobs", jobRoutes);
       api.route("/storage", storageRoutes);
       api.route("/settings", appSettingsRoutes);
+      api.route("/mcp", mcpAccountRoutes);
       app.route("/api/v1", api);
     },
   });

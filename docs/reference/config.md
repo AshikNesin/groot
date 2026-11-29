@@ -36,29 +36,37 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 
 ## Settings
 
-| Path                        | Default                                                                                    | Source                                   |
-| --------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `app.name`                  | `"Groot"`                                                                                  | app override                             |
-| `app.port`                  | `3000`                                                                                     | `PORT`                                   |
-| `cors.origins`              | `[]` (allow only the app's own `ORIGIN`)                                                   | `CORS_ALLOWED_ORIGINS` (comma-separated) |
-| `trustedProxies`            | loopback and private ranges                                                                | `TRUSTED_PROXIES` (`none` trusts none)   |
-| `auth.jwtExpiresIn`         | `"30d"`                                                                                    |                                          |
-| `auth.passwordIterations`   | `100_000` — PBKDF2 iterations; the most Workers allows. Raise it for Node only (see below) |                                          |
-| `jobs.enabled`              | `true` (`false` when `NODE_ENV=test`)                                                      |                                          |
-| `jobs.pollIntervalSeconds`  | `5` — Node poller interval                                                                 |                                          |
-| `jobs.batchSize`            | `10` — max jobs claimed per tick                                                           |                                          |
-| `jobs.retryLimit`           | `3`                                                                                        |                                          |
-| `jobs.retryDelaySeconds`    | `60` — base delay, doubles per attempt (max 24 h)                                          |                                          |
-| `jobs.activeTimeoutSeconds` | `300` — an `active` job older than this times out                                          |                                          |
-| `jobs.keepCompletedDays`    | `7` — completed/cancelled jobs + logs deleted after                                        |                                          |
-| `jobs.runInline`            | `true` — a job queued due runs a tick right away                                           |                                          |
-| `logging.level`             | `debug` dev / `info` prod / `silent` test                                                  | `LOG_LEVEL`                              |
-| `passkey.rpName`            | `"Groot"`                                                                                  | `RP_NAME`                                |
-| `passkey.rpId`              | `"localhost"`                                                                              | `RP_ID`                                  |
-| `passkey.origin`            | `"http://localhost:3000"`                                                                  | `ORIGIN`                                 |
-| `rateLimits.auth`           | 20 requests / 15 min per IP                                                                |                                          |
-| `rateLimits.storage`        | 100 requests / 15 min per IP                                                               |                                          |
-| `rateLimits.upload`         | 50 requests / 15 min per IP                                                                |                                          |
+| Path                            | Default                                                                                    | Source                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `app.name`                      | `"Groot"`                                                                                  | app override                             |
+| `app.port`                      | `3000`                                                                                     | `PORT`                                   |
+| `cors.origins`                  | `[]` (allow only the app's own `ORIGIN`)                                                   | `CORS_ALLOWED_ORIGINS` (comma-separated) |
+| `trustedProxies`                | loopback and private ranges                                                                | `TRUSTED_PROXIES` (`none` trusts none)   |
+| `auth.jwtExpiresIn`             | `"30d"`                                                                                    |                                          |
+| `auth.passwordIterations`       | `100_000` — PBKDF2 iterations; the most Workers allows. Raise it for Node only (see below) |                                          |
+| `jobs.enabled`                  | `true` (`false` when `NODE_ENV=test`)                                                      |                                          |
+| `jobs.pollIntervalSeconds`      | `5` — Node poller interval                                                                 |                                          |
+| `jobs.batchSize`                | `10` — max jobs claimed per tick                                                           |                                          |
+| `jobs.retryLimit`               | `3`                                                                                        |                                          |
+| `jobs.retryDelaySeconds`        | `60` — base delay, doubles per attempt (max 24 h)                                          |                                          |
+| `jobs.activeTimeoutSeconds`     | `300` — an `active` job older than this times out                                          |                                          |
+| `jobs.keepCompletedDays`        | `7` — completed/cancelled jobs + logs deleted after                                        |                                          |
+| `jobs.runInline`                | `true` — a job queued due runs a tick right away                                           |                                          |
+| `logging.level`                 | `debug` dev / `info` prod / `silent` test                                                  | `LOG_LEVEL`                              |
+| `passkey.rpName`                | `"Groot"`                                                                                  | `RP_NAME`                                |
+| `passkey.rpId`                  | `"localhost"`                                                                              | `RP_ID`                                  |
+| `passkey.origin`                | `"http://localhost:3000"`                                                                  | `ORIGIN`                                 |
+| `rateLimits.auth`               | 20 requests / 15 min per IP                                                                |                                          |
+| `rateLimits.storage`            | 100 requests / 15 min per IP                                                               |                                          |
+| `rateLimits.upload`             | 50 requests / 15 min per IP                                                                |                                          |
+| `rateLimits.oauth`              | 60 requests / 15 min per IP — the MCP OAuth endpoints                                      |                                          |
+| `mcp.path`                      | `"/mcp"` — the MCP endpoint; its URL on `ORIGIN` is the OAuth resource                     |                                          |
+| `mcp.legacyClients`             | `true` — also serve 2025-era MCP clients (stateless Streamable HTTP)                       |                                          |
+| `mcp.allowedOrigins`            | `[]` — browser origins allowed to call `/mcp` besides `ORIGIN` and `cors.origins`          |                                          |
+| `mcp.dynamicClientRegistration` | `true` — offer RFC 7591 `/oauth/register`                                                  |                                          |
+| `mcp.clientIdMetadataDocuments` | `true` — accept HTTPS-URL client ids (Client ID Metadata Documents)                        |                                          |
+| `mcp.accessTokenTtlSeconds`     | `3600`                                                                                     |                                          |
+| `mcp.refreshTokenTtlSeconds`    | 30 days — restarts on every refresh                                                        |                                          |
 
 The rate limits count in the app's `RateLimitStore`: in memory on Node, in
 Cloudflare's Rate Limiting bindings on Workers when they are bound, whose own

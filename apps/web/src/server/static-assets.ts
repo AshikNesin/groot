@@ -7,3 +7,21 @@ export function isAssetRequest(urlPath: string): boolean {
     )
   );
 }
+
+/**
+ * Paths the Hono app answers itself, never the client: the API, the probes,
+ * the MCP endpoint and its OAuth server. The dev server sends these to the
+ * app and everything else to Vite; production 404s an unknown one instead of
+ * serving index.html. Keep `run_worker_first` in wrangler.jsonc in step.
+ */
+export function isServerRoute(urlPath: string, mcpPath = "/mcp"): boolean {
+  const path = urlPath.split("?")[0]!;
+  return (
+    path.startsWith("/api/") ||
+    path === "/health" ||
+    path === "/ready" ||
+    path === mcpPath ||
+    path.startsWith("/oauth/") ||
+    path.startsWith("/.well-known/")
+  );
+}
