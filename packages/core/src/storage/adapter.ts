@@ -17,6 +17,9 @@
  * - `list` walks keys in ascending lexicographic order (see `ListOptions`).
  * - `copy` replaces `to` with the bytes and content type of `from`; it throws
  *   when `from` does not exist.
+ * - `stream` (optional) is `get` as a stream of chunks, for bodies too large
+ *   to hold in memory. Callers go through `openStream()`, which falls back to
+ *   `get` for an adapter without it.
  * - `contentType` is the type given to `put`, else the Blob's own type, else
  *   `application/octet-stream`. Adapters without a metadata store (local
  *   files) derive it from the key's extension instead.
@@ -68,6 +71,22 @@ export interface StorageAdapter {
   delete(keys: string[]): Promise<void>;
   list(options?: ListOptions): Promise<ListResult>;
   copy(from: string, to: string): Promise<void>;
+  /** The object's bytes as a stream, or `null` when missing. Optional; see `openStream()`. */
+  stream?(key: string): Promise<{ object: StoredObject; body: ReadableStream<Uint8Array> } | null>;
+}
+
+/**
+ * Read an object as a stream: the adapter's own `stream` when it has one,
+ * else its `get` bytes wrapped in a one-chunk stream. `null` when missing.
+ */
+export async function openStream(
+  adapter: StorageAdapter,
+  key: string,
+): Promise<{ object: StoredObject; body: ReadableStream<Uint8Array> } | null> {
+  if (adapter.stream) return adapter.stream(key);
+  const found = await adapter.get(key);
+  if (!found) return null;
+  return { object: found.object, body: new Blob([found.bytes]).stream() };
 }
 
 /** Normalise any accepted body into bytes. */

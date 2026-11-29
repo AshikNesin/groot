@@ -63,6 +63,13 @@ export function memoryStorage(): StorageAdapter {
       };
     },
 
+    async stream(key: string) {
+      const entry = objects.get(key);
+      return entry
+        ? { object: toObject(key, entry), body: new Blob([entry.bytes.slice()]).stream() }
+        : null;
+    },
+
     async copy(from: string, to: string) {
       const entry = objects.get(from);
       if (!entry) throw new Error(`Object not found: ${from}`);

@@ -9,6 +9,7 @@ import {
   deleteFilesSchema,
   deleteFolderSchema,
   downloadFileSchema,
+  downloadFolderSchema,
   isActiveContentType,
   listFilesSchema,
   renameFileSchema,
@@ -82,6 +83,23 @@ router.put("/files/rename", async (c) => {
 router.post("/folders", async (c) => {
   const body = await parseBody(c, createFolderSchema);
   return ok(c, await storageService.createFolder({ folderPath: body.folderPath }));
+});
+
+/**
+ * The folder as a ZIP, streamed: files are read one chunk at a time as the
+ * client takes them. `Content-Length` is exact, so the browser shows progress.
+ */
+router.get("/folders/download", async (c) => {
+  const query = parseQuery(c, downloadFolderSchema);
+  const zip = await storageService.downloadFolder({ folderPath: query.folderPath });
+  return c.body(zip.stream, 200, {
+    "Content-Type": "application/zip",
+    "Content-Length": String(zip.size),
+    "Content-Disposition": `attachment; ${sanitizeFileName(zip.fileName)}`,
+    "X-Content-Type-Options": "nosniff",
+    // Sizes are fixed up front: a transform (gzip) on the way would break them.
+    "Cache-Control": "no-store, no-transform",
+  });
 });
 
 router.delete("/folders/:folderPath{.+}", async (c) => {

@@ -5,6 +5,7 @@ import { Download, Edit3, Eye, Trash2, type LucideIcon } from "lucide-react";
 import { useAction } from "@groot/shell/lib/feedback";
 import {
   downloadFile,
+  downloadFolder,
   storageApi,
   storageKeys,
   useStorageFiles,
@@ -66,6 +67,8 @@ export interface StorageBrowserActions {
   removeSelection: () => Promise<void>;
   view: (file: StorageFile) => Promise<void>;
   download: (file: StorageFile) => Promise<void>;
+  /** Save a folder (a listing entry, or `""` for the root) as a ZIP. */
+  downloadFolder: (folderKey: string) => void;
 }
 
 export interface StorageBrowser {
@@ -279,11 +282,19 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       else await view.run(file);
     },
     download: async (file) => void (await download.run(file)),
+    downloadFolder: (folderKey) => downloadFolder(folderKey),
   };
 
   const fileActions = (file: StorageFile): FileAction[] =>
     file.isDirectory
       ? [
+          {
+            id: "download",
+            label: "Download",
+            ariaLabel: `Download folder ${file.name} as ZIP`,
+            icon: Download,
+            run: () => actions.downloadFolder(file.key),
+          },
           {
             id: "delete",
             label: "Delete folder",

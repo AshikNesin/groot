@@ -37,6 +37,7 @@ interface StorageAdapter {
     limit?: number;
   }): Promise<ListResult>;
   copy(from: string, to: string): Promise<void>;
+  stream?(key: string): Promise<{ object: StoredObject; body: ReadableStream<Uint8Array> } | null>;
 }
 // StoredObject = { key, size, contentType, lastModified: Date | null }
 // ListResult   = { objects: StoredObject[]; prefixes: string[]; cursor?: string }
@@ -56,6 +57,10 @@ The semantics every adapter follows:
   more exist, and passing it back reads the next page.
 - **`copy`** replaces `to` with the bytes and content type of `from`, and throws
   when `from` is missing.
+- **`stream`** (optional) is `get` as a stream of chunks, for bodies too large
+  to hold at once. Read through `openStream(adapter, key)` in `adapter.ts`,
+  which falls back to `get` when an adapter has no `stream`. All three
+  shipped adapters implement it (R2 hands over the binding's body stream).
 - **`contentType`** is the type given to `put`, else the Blob's type, else
   `application/octet-stream`. The local adapter has no metadata store and
   derives it from the extension instead.
@@ -63,7 +68,8 @@ The semantics every adapter follows:
 `tests/server/core/storage-adapters.test.ts` runs one contract suite against
 all three adapters (local on a temp directory, R2 on an in-memory bucket fake).
 
-Need S3, GCS or anything else? Implement these six methods (the helpers
+Need S3, GCS or anything else? Implement these six methods (and `stream`, if
+the store can stream, so folder downloads never buffer a whole file) (the helpers
 `bodyToBytes`, `bodyContentType` and `listKeys` in `adapter.ts` do the boring
 parts), add it to the contract suite, and pass it to `bootstrap()` in your
 entry file. Nothing else changes.
@@ -95,7 +101,8 @@ packages/core/src/storage/
 ├── node.ts · r2.ts · memory.ts
 ├── storage.routes.ts     # Hono router (rate-limited, 100 MB upload limit)
 ├── storage.service.ts    # listFiles, uploadFile, uploadFiles, downloadFile, deleteFiles,
-│                         # createFolder, deleteFolder, renameFile, copyFile
+│                         # createFolder, deleteFolder, downloadFolder, renameFile, copyFile
+├── zip.ts                # streaming ZIP writer (stored entries, Web streams)
 ├── storage.schema.ts     # Zod schemas (path validation) and the wire types
 └── storage.utils.ts      # getContentType(), sanitizeFileName()
 ```
@@ -124,15 +131,16 @@ page is built for. For a multi-user app, scope storage before you ship it:
 The admin model does not help here on its own: `requireAdmin` would keep
 non-admins off the whole API, and with it the storage page.
 
-| Method | Path                          | Notes                                                                                                                                       |
-| ------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/files?folder=docs/`         | One folder level, folders first then files, each by name. Omit `folder` for the root                                                        |
-| POST   | `/files/upload` _(multipart)_ | Field `file`, repeated for up to 50 files; optional `folder`. Each lands at `<folder><file name>`. Returns `{ uploadedFiles, failedFiles }` |
-| GET    | `/files/download?filePath=…`  | Raw bytes with the object's content type, `Content-Disposition: inline`; `404` when missing                                                 |
-| DELETE | `/files`                      | Body `{ "filePaths": [...] }` → `204`; missing files are ignored                                                                            |
-| PUT    | `/files/rename`               | Body `{ oldPath, newPath }` → `{ newPath }`; `404` when `oldPath` is missing. An existing `newPath` is overwritten                          |
-| POST   | `/folders`                    | Body `{ "folderPath": "docs/2026" }` → `{ folderPath: "docs/2026/" }`; writes a `.keep` marker                                              |
-| DELETE | `/folders/:folderPath`        | The path may contain `/`. Deletes every object under the prefix → `{ deletedCount }`                                                        |
+| Method | Path                                 | Notes                                                                                                                                                                                                     |
+| ------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/files?folder=docs/`                | One folder level, folders first then files, each by name. Omit `folder` for the root                                                                                                                      |
+| POST   | `/files/upload` _(multipart)_        | Field `file`, repeated for up to 50 files; optional `folder`. Each lands at `<folder><file name>`. Returns `{ uploadedFiles, failedFiles }`                                                               |
+| GET    | `/files/download?filePath=…`         | Raw bytes with the object's content type, `Content-Disposition: inline`; `404` when missing                                                                                                               |
+| DELETE | `/files`                             | Body `{ "filePaths": [...] }` → `204`; missing files are ignored                                                                                                                                          |
+| PUT    | `/files/rename`                      | Body `{ oldPath, newPath }` → `{ newPath }`; `404` when `oldPath` is missing. An existing `newPath` is overwritten                                                                                        |
+| POST   | `/folders`                           | Body `{ "folderPath": "docs/2026" }` → `{ folderPath: "docs/2026/" }`; writes a `.keep` marker                                                                                                            |
+| GET    | `/folders/download?folderPath=docs/` | The folder as a streamed ZIP (`attachment; filename="docs.zip"`), entries named from the folder down; omit `folderPath` for the whole bucket (`storage.zip`). `404` when empty, `413` past the ZIP limits |
+| DELETE | `/folders/:folderPath`               | The path may contain `/`. Deletes every object under the prefix → `{ deletedCount }`                                                                                                                      |
 
 Paths are checked once, by the schemas in `storage.schema.ts`: a file path has
 no leading, trailing or doubled `/`, no `.` or `..` segment and no `\`, and an
@@ -150,6 +158,33 @@ when unknown, as for every folder) and
 `UploadFilesResult` are declared in `storage.schema.ts`. Client code imports
 them type-only from `@groot/core/storage/storage.schema`: the barrel's import
 graph reaches server middleware that the client tsconfig cannot type.
+
+## Folder downloads
+
+`downloadFolder()` in `storage.service.ts` lists the folder once (one `list`
+page per 1000 keys), then hands the entries to `zipStream()` in `packages/core/src/storage/zip.ts`. The
+stream is pull-driven: a file is opened with `openStream()` only when the
+archive reaches it, and each chunk goes straight to the response with a
+running CRC-32, so memory holds one chunk however big the folder is.
+
+- **Stored, not deflated.** Most stored files (images, PDFs, video, archives)
+  are compressed already, and deflating costs CPU a Worker has little of.
+  Stored entries also make the archive's length known before the first byte,
+  so the route sends an exact `Content-Length` and the browser shows progress.
+- **`.keep` markers** become empty directory entries, so empty folders survive.
+- **Limits**: no ZIP64, so at most 65,535 entries and 4 GiB per archive; past
+  either the route answers `413` before streaming anything.
+- **A file that changes mid-download** (its length no longer matches the
+  listing) errors the stream, so the client sees a failed download rather than
+  a corrupt archive.
+- **Workers**: the CRC-32 runs in JavaScript and counts as CPU time, about
+  2.5 ms per MB. The free plan's 10 ms CPU limit covers only a few MB per
+  archive; the paid plan's default 30 s covers about 12 GB (above the 4 GiB
+  cap). I/O wait (reading R2, a slow client) is not CPU time.
+
+The page's folder "Download" action (`downloadFolder()` in `useStorage.ts`)
+points a link at the URL instead of fetching it into a blob, so the browser
+streams the ZIP to disk itself, with the session cookie.
 
 ## Runtime notes
 
@@ -184,14 +219,14 @@ const { files, isLoading, path, crumbs, selection, dialog, actions, fileActions,
   useStorageBrowser();
 ```
 
-| Member        | What it is                                                                                                                                                                          |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`        | The open folder, from `?path=` (`""` or `a/b/`); `crumbs` are its `{ name, path }` steps                                                                                            |
-| `selection`   | `{ keys, has, toggle, selectAll, clear, fileCount }`, derived from the listing on screen                                                                                            |
-| `dialog`      | `{ kind: "createFolder" }`, `{ kind: "rename", file }` or `null`                                                                                                                    |
-| `actions`     | `open`, `refresh`, `openDialog`, `closeDialog`, `upload(files)`, `createFolder(name)`, `rename(file, newName)`, `removeFile`, `removeFolder`, `removeSelection`, `view`, `download` |
-| `fileActions` | `(file) => FileAction[]`: View, Download, Rename, Delete for a file; Delete for a folder                                                                                            |
-| `pending`     | `{ upload, createFolder, rename, remove }`                                                                                                                                          |
+| Member        | What it is                                                                                                                                                                                                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`        | The open folder, from `?path=` (`""` or `a/b/`); `crumbs` are its `{ name, path }` steps                                                                                                                   |
+| `selection`   | `{ keys, has, toggle, selectAll, clear, fileCount }`, derived from the listing on screen                                                                                                                   |
+| `dialog`      | `{ kind: "createFolder" }`, `{ kind: "rename", file }` or `null`                                                                                                                                           |
+| `actions`     | `open`, `refresh`, `openDialog`, `closeDialog`, `upload(files)`, `createFolder(name)`, `rename(file, newName)`, `removeFile`, `removeFolder`, `removeSelection`, `view`, `download`, `downloadFolder(key)` |
+| `fileActions` | `(file) => FileAction[]`: View, Download, Rename, Delete for a file; Download (ZIP), Delete for a folder                                                                                                   |
+| `pending`     | `{ upload, createFolder, rename, remove }`                                                                                                                                                                 |
 
 Every operation runs through `useAction` (see
 [Mutation feedback](./client.md#mutation-feedback)), so it owns its

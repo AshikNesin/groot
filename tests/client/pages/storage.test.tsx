@@ -265,7 +265,10 @@ describe("Storage browser", () => {
       "Rename a.txt",
       "Delete a.txt",
     ]);
-    expect(buttonNames(rowOf("docs"))).toEqual(["Delete folder docs"]);
+    expect(buttonNames(rowOf("docs"))).toEqual([
+      "Download folder docs as ZIP",
+      "Delete folder docs",
+    ]);
   });
 
   it("asks before deleting a single file, and keeps it when cancelled", async () => {
@@ -282,6 +285,30 @@ describe("Storage browser", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(requests.filter((r) => r.startsWith("DELETE"))).toEqual([]);
     expect(objects.has("root.txt")).toBe(true);
+  });
+});
+
+describe("Storage folder download", () => {
+  it("hands the folder's ZIP URL to the browser, so it streams to disk instead of a blob", async () => {
+    const user = userEvent.setup();
+    const saved: Array<{ href: string; download: string }> = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push({ href: this.href, download: this.download });
+    });
+    const blobs = captureBlobs();
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    await user.click(within(rowOf("a")).getByRole("button", { name: "Download folder a as ZIP" }));
+
+    expect(saved).toEqual([
+      { href: `${location.origin}/api/v1/storage/folders/download?folderPath=a%2F`, download: "" },
+    ]);
+    // The browser fetches it; the page never pulls the archive into memory.
+    expect(blobs).toEqual([]);
+    expect(requests.filter((request) => request.includes("folders/download"))).toEqual([]);
   });
 });
 

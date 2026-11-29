@@ -9,7 +9,9 @@ import {
   writeFile,
   copyFile as fsCopy,
 } from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import path from "node:path";
 import {
   bodyToBytes,
@@ -131,6 +133,13 @@ export function localStorage(root: string = LOCAL_UPLOADS_ROOT): StorageAdapter 
     },
 
     head: headKey,
+
+    async stream(key: string) {
+      const object = await headKey(key);
+      if (!object) return null;
+      const body = Readable.toWeb(createReadStream(resolve(key))) as ReadableStream<Uint8Array>;
+      return { object, body };
+    },
 
     async delete(keys: string[]) {
       for (const key of keys) {
