@@ -77,7 +77,8 @@ type Params = Record<string, unknown>;
 
 const BASE_URL = "/api/v1";
 
-function buildUrl(path: string, params?: Params): string {
+/** `/api/v1` + `path`, with the defined `params` as its query string. */
+export function buildUrl(path: string, params?: Params): string {
   const url = /^https?:/.test(path) ? path : `${BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
   if (!params) return url;
   const search = new URLSearchParams();

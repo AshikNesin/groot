@@ -41,6 +41,16 @@ export function r2Storage(bucket: R2Bucket): StorageAdapter {
       return { object: toObject(object), bytes: new Uint8Array(await object.arrayBuffer()) };
     },
 
+    async stream(key: string) {
+      const object = await bucket.get(key);
+      if (!object) return null;
+      // The binding's body stream, read chunk by chunk: never `arrayBuffer()`.
+      return {
+        object: toObject(object),
+        body: object.body as unknown as ReadableStream<Uint8Array>,
+      };
+    },
+
     async head(key: string) {
       const object = await bucket.head(key);
       return object ? toObject(object) : null;

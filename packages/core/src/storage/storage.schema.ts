@@ -91,6 +91,11 @@ export const createFolderSchema = z.object({
   folderPath: requiredFolderPathSchema,
 });
 
+/** `folderPath` may be omitted (or `""`) to download the whole bucket. */
+export const downloadFolderSchema = z.object({
+  folderPath: folderPathSchema.default(""),
+});
+
 export const deleteFolderSchema = z.object({
   folderPath: requiredFolderPathSchema,
 });

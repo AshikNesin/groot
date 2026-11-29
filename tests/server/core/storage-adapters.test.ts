@@ -316,6 +316,15 @@ describe.each(adapters)("$name storage adapter", ({ create, storesContentType })
     expect(exact.cursor).toBeUndefined();
   });
 
+  it("streams an object's bytes, and null for a missing key", async () => {
+    const storage = await create();
+    const put = await storage.put("docs/stream.txt", "streamed ✓");
+    const found = await storage.stream!("docs/stream.txt");
+    expect(found?.object).toEqual(put);
+    expect(await new Response(found!.body).text()).toBe("streamed ✓");
+    expect(await storage.stream!("missing.txt")).toBeNull();
+  });
+
   it("copies an object over the target and keeps the source", async () => {
     const storage = await create();
     const source = await storage.put("from.txt", "copy me", { contentType: "text/plain" });
@@ -348,6 +357,20 @@ describe("r2 storage adapter", () => {
     const copied = await storage.get("copy.bin");
     expect(copied!.object.size).toBe(64 * 1024);
     expect(copied!.object.contentType).toBe("application/x-big");
+  });
+});
+
+describe("r2 storage adapter", () => {
+  it("streams without reading the whole object into memory", async () => {
+    const { bucket, calls } = fakeR2Bucket();
+    const storage = r2Storage(bucket);
+    await storage.put("big.bin", new Uint8Array(64 * 1024));
+    calls.buffered = 0;
+
+    const found = await storage.stream!("big.bin");
+
+    expect((await new Response(found!.body).arrayBuffer()).byteLength).toBe(64 * 1024);
+    expect(calls.buffered).toBe(0);
   });
 });
 

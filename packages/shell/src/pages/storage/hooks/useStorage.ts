@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@groot/shell/lib/api";
+import { apiClient, buildUrl } from "@groot/shell/lib/api";
 // Leaf module, not the `@groot/core/storage` barrel: the barrel's graph
 // reaches the server middlewares (`node:async_hooks`), which the client
 // tsconfig has no types for. It is zod-only, so its one function is safe here.
@@ -43,7 +43,22 @@ export const storageApi = {
     apiClient.put<{ newPath: string }>("/storage/files/rename", { oldPath, newPath }),
   /** The file's bytes, typed by the response's content type. */
   blob: (filePath: string) => apiClient.getBlob("/storage/files/download", { filePath }),
+  /** Where the folder's ZIP is served; `""` is the whole bucket. */
+  folderZipUrl: (folderPath: string) =>
+    buildUrl("/storage/folders/download", { folderPath: folderPath || undefined }),
 };
+
+/**
+ * Save a folder as a ZIP. The browser fetches the URL itself (the session
+ * cookie goes with it), so the archive streams to disk with a progress bar
+ * instead of being held in memory as a blob first, as `downloadFile` does.
+ */
+export function downloadFolder(folderPath: string): void {
+  const link = document.createElement("a");
+  link.href = storageApi.folderZipUrl(folderPath);
+  link.download = "";
+  link.click();
+}
 
 /** Save a file to the person's downloads through a temporary blob URL. Rejects on failure. */
 export async function downloadFile(filePath: string, name: string): Promise<void> {
