@@ -242,14 +242,6 @@ class ApiClient {
     return this.call<T>("POST", url, { body: formData });
   }
 
-  /**
-   * GET whose body the caller reads (or cancels) itself: resolves with the
-   * `Response` once its status is a success, throws the `ApiError` otherwise.
-   */
-  async getResponse(url: string, params?: Params): Promise<Response> {
-    return this.send("GET", url, { params });
-  }
-
   /** Download a binary file as a `Blob` (no envelope unwrapping). */
   async getBlob(url: string, params?: Params): Promise<Blob> {
     const response = await this.send("GET", url, { params });
