@@ -83,8 +83,26 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
       },
     });
   }
+  if (method === "GET" && path === "/storage/folders/download") {
+    const folder = url.searchParams.get("folderPath") ?? "";
+    if (folderError) return folderError;
+    if (![...objects.keys()].some((key) => key.startsWith(folder))) {
+      return errorResponse(404, "NOT_FOUND", `Folder not found: ${folder}`);
+    }
+    return new Response("PK", { status: 200, headers: { "content-type": "application/zip" } });
+  }
   return new Response("not found", { status: 404 });
 }
+
+/** The error envelope the API sends. */
+const errorResponse = (status: number, code: string, message: string) =>
+  new Response(JSON.stringify({ success: false, error: { code, message } }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+/** When set, the folder ZIP route answers with this instead. */
+let folderError: Response | null = null;
 
 function renderStorage(search = "") {
   const client = createShellQueryClient({ queries: { retry: false } });
@@ -146,6 +164,7 @@ function captureBlobs(): Blob[] {
 }
 
 beforeEach(() => {
+  folderError = null;
   objects = new Map([
     ["a/one.txt", "1"],
     ["a/two.txt", "22"],
@@ -289,26 +308,56 @@ describe("Storage browser", () => {
 });
 
 describe("Storage folder download", () => {
-  it("hands the folder's ZIP URL to the browser, so it streams to disk instead of a blob", async () => {
-    const user = userEvent.setup();
+  /** Record the links the page clicks instead of navigating jsdom. */
+  function captureLinks() {
     const saved: Array<{ href: string; download: string }> = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
       this: HTMLAnchorElement,
     ) {
       saved.push({ href: this.href, download: this.download });
     });
+    return saved;
+  }
+
+  it("hands the folder's ZIP URL to the browser, so it streams to disk instead of a blob", async () => {
+    const user = userEvent.setup();
+    const saved = captureLinks();
     const blobs = captureBlobs();
     renderStorage();
     await screen.findByText("root.txt", { selector: "td *" });
 
     await user.click(within(rowOf("a")).getByRole("button", { name: "Download folder a as ZIP" }));
 
-    expect(saved).toEqual([
-      { href: `${location.origin}/api/v1/storage/folders/download?folderPath=a%2F`, download: "" },
-    ]);
+    await waitFor(() =>
+      expect(saved).toEqual([
+        {
+          href: `${location.origin}/api/v1/storage/folders/download?folderPath=a%2F`,
+          download: "",
+        },
+      ]),
+    );
     // The browser fetches it; the page never pulls the archive into memory.
     expect(blobs).toEqual([]);
-    expect(requests.filter((request) => request.includes("folders/download"))).toEqual([]);
+  });
+
+  it("shows the server's error and saves nothing when the ZIP request fails", async () => {
+    // A bare link would make the browser save this JSON as "download.json", with no message.
+    folderError = errorResponse(
+      429,
+      "RATE_LIMIT_EXCEEDED",
+      "Too many storage operations from this IP, please try again later.",
+    );
+    const user = userEvent.setup();
+    const saved = captureLinks();
+    renderStorage();
+    await screen.findByText("root.txt", { selector: "td *" });
+
+    await user.click(within(rowOf("a")).getByRole("button", { name: "Download folder a as ZIP" }));
+
+    expect(
+      await screen.findByText("Too many storage operations from this IP, please try again later."),
+    ).toBeInTheDocument();
+    expect(saved).toEqual([]);
   });
 });
 

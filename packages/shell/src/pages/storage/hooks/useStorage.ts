@@ -52,8 +52,17 @@ export const storageApi = {
  * Save a folder as a ZIP. The browser fetches the URL itself (the session
  * cookie goes with it), so the archive streams to disk with a progress bar
  * instead of being held in memory as a blob first, as `downloadFile` does.
+ *
+ * The page asks first and only hands the URL over on a success: given an
+ * error response (a 404, a 429 from the rate limiter, a 500), a bare link
+ * makes the browser save the error JSON as "download.json" and the page never
+ * hears of it. Rejects with the `ApiError` instead, so the caller can show it.
  */
-export function downloadFolder(folderPath: string): void {
+export async function downloadFolder(folderPath: string): Promise<void> {
+  const params = { folderPath: folderPath || undefined };
+  const response = await apiClient.getResponse("/storage/folders/download", params);
+  // Only the status was wanted; stop the server zipping for this request.
+  await response.body?.cancel();
   const link = document.createElement("a");
   link.href = storageApi.folderZipUrl(folderPath);
   link.download = "";

@@ -262,6 +262,11 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     fallback: "Unable to download file",
   });
 
+  const downloadZip = useAction((folderKey: string) => downloadFolder(folderKey), {
+    errorTitle: "Download failed",
+    fallback: "Unable to download folder",
+  });
+
   const actions: StorageBrowserActions = {
     open: (folder) => void setPath(folder),
     refresh: () => void listing.refetch(),
@@ -282,7 +287,7 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       else await view.run(file);
     },
     download: async (file) => void (await download.run(file)),
-    downloadFolder: (folderKey) => downloadFolder(folderKey),
+    downloadFolder: (folderKey) => void downloadZip.run(folderKey),
   };
 
   const fileActions = (file: StorageFile): FileAction[] =>
