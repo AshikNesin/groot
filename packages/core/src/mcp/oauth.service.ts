@@ -45,6 +45,7 @@ const CODE_TTL_MS = 5 * 60 * 1000;
 const TOUCH_INTERVAL_MS = 60 * 1000;
 
 export const SUPPORTED_SCOPES = [MCP_SCOPE];
+const SUPPORTED_SCOPE_SET = new Set(SUPPORTED_SCOPES);
 
 interface PendingAuthorization {
   clientId: string;
@@ -131,7 +132,7 @@ export async function startAuthorization(
     return fail("invalid_request", "code_challenge_method must be S256");
   }
   const scopes = parseScope(query.scope);
-  const unknown = scopes.find((scope) => !SUPPORTED_SCOPES.includes(scope));
+  const unknown = scopes.find((scope) => !SUPPORTED_SCOPE_SET.has(scope));
   if (unknown) return fail("invalid_scope", `Unknown scope: ${unknown}`);
   const resource = query.resource ?? resourceUrl();
   if (!sameResource(resource, resourceUrl())) {
@@ -325,9 +326,9 @@ async function refresh(
   if (form.resource !== undefined && !sameResource(form.resource, grant.resource)) {
     throw new OAuthFailure("invalid_target", "resource does not match the grant");
   }
-  const granted = grant.scope.split(" ");
-  const scopes = form.scope ? parseScope(form.scope) : granted;
-  if (scopes.some((scope) => !granted.includes(scope))) {
+  const granted = new Set(grant.scope.split(" "));
+  const scopes = form.scope ? parseScope(form.scope) : [...granted];
+  if (scopes.some((scope) => !granted.has(scope))) {
     throw new OAuthFailure("invalid_scope", "A refresh cannot widen the granted scope");
   }
 
