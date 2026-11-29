@@ -107,7 +107,7 @@ when one is evicted.
 A `ratelimits` binding counts across isolates instead, and the entry's
 `cloudflareRateLimitStore(bindings)` uses one named for a limiter
 (`AUTH_RATE_LIMITER`, `ADMIN_RATE_LIMITER`, `STORAGE_RATE_LIMITER`,
-`UPLOAD_RATE_LIMITER`) when it is present. `wrangler.jsonc` ships none, with a
+`UPLOAD_RATE_LIMITER`, `OAUTH_RATE_LIMITER`) when it is present. `wrangler.jsonc` ships none, with a
 commented example, because a binding cannot express the app's policy:
 
 - Its `period` must be **10 or 60 seconds**; `wrangler deploy` refuses any

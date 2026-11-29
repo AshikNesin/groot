@@ -41,6 +41,7 @@ What ships in the box and how to use or extend it.
 | [`features/kv.md`](./features/kv.md)                                         | Key-value store on the `kv` table                           |
 | [`features/passkey-authentication.md`](./features/passkey-authentication.md) | WebAuthn passkeys                                           |
 | [`features/ai-inference.md`](./features/ai-inference.md)                     | Unified LLM API with Zod structured output                  |
+| [`features/mcp.md`](./features/mcp.md)                                       | Remote MCP server: tools, OAuth 2.1 and API keys            |
 | [`features/client.md`](./features/client.md)                                 | Client routing, auth guard, data fetching, API client       |
 | [`features/dls.md`](./features/dls.md)                                       | Design language system and its enforcement                  |
 
@@ -65,6 +66,9 @@ Lookup material.
 | `/api/v1/jobs`     | Job queue management + dashboard API    | JWT                                    |
 | `/api/v1/storage`  | File operations                         | JWT                                    |
 | `/api/v1/settings` | App key-value settings                  | JWT                                    |
+| `/api/v1/mcp`      | MCP API keys, connected apps, consent   | JWT                                    |
+| `/mcp`             | MCP endpoint (Streamable HTTP)          | OAuth access token or API key          |
+| `/oauth/*`         | OAuth 2.1 server for MCP clients        | Public (rate-limited)                  |
 | `GET /health`      | Liveness (503 while shutting down)      | None                                   |
 | `GET /ready`       | Readiness                               | None                                   |
 

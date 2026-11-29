@@ -16,6 +16,7 @@ import { Jobs, JobDetail } from "@groot/jobs/client";
 import { Settings } from "@groot/shell/pages/settings/Settings";
 import { Login } from "@groot/shell/pages/auth/Login";
 import { Setup } from "@groot/shell/pages/auth/Setup";
+import { Consent } from "@groot/shell/pages/oauth/Consent";
 import { GrootUIProvider } from "@groot/ui/provider";
 
 /**
@@ -56,6 +57,15 @@ function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/setup" element={<Setup />} />
+              {/* MCP clients' OAuth consent: signed in, outside the app layout. */}
+              <Route
+                path="/connect"
+                element={
+                  <ProtectedRoute>
+                    <Consent />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/"
                 element={

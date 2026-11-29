@@ -17,7 +17,7 @@ import { notificationService } from "@groot/core/notification/notification.servi
 import { startWorkers, stopWorkers } from "@groot/jobs/server/worker";
 import { startWebApp } from "./app";
 import { openDatabase } from "./db/node";
-import { isAssetRequest } from "./static-assets";
+import { isAssetRequest, isServerRoute } from "./static-assets";
 
 /**
  * Node entry: SQLite on disk, uploads on the local filesystem, jobs on a
@@ -132,7 +132,7 @@ async function createProductionServer(): Promise<http.Server> {
     }),
   );
   app.get("*", (c) => {
-    if (c.req.path.startsWith("/api/")) return c.notFound();
+    if (isServerRoute(c.req.path, config.mcp.path)) return c.notFound();
     // A missing build file must 404, not get index.html with a 200: a stale
     // tab importing an old chunk would run HTML as JS, and a CDN would cache
     // that HTML under the asset's URL.
@@ -145,7 +145,7 @@ async function createProductionServer(): Promise<http.Server> {
   return serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => undefined) as http.Server;
 }
 
-/** Development: Vite in middleware mode handles everything that is not the API. */
+/** Development: Vite in middleware mode handles everything the app does not (`isServerRoute`). */
 async function createDevServer(): Promise<http.Server> {
   const { createServer: createViteServer } = await import("vite-plus");
   const server = http.createServer();
@@ -180,7 +180,7 @@ async function createDevServer(): Promise<http.Server> {
   const template = () => readFileSync(path.join(clientRoot, "index.html"), "utf8");
   server.on("request", (req, res) => {
     const url = req.url ?? "/";
-    if (url.startsWith("/api/") || url === "/health" || url === "/ready") {
+    if (isServerRoute(url, config.mcp.path)) {
       void api(req, res);
       return;
     }

@@ -43,6 +43,34 @@ export interface AppConfig {
     runInline: boolean;
   };
   logging: { level: LogLevel };
+  /** The MCP endpoint and the OAuth authorization server in front of it (`@groot/core/mcp`). */
+  mcp: {
+    /** Path of the MCP endpoint; its URL on `ORIGIN` is the OAuth resource. Default `/mcp`. */
+    path: string;
+    /**
+     * Also serve 2025-era clients (`initialize` handshake), statelessly over
+     * Streamable HTTP. `false` answers only 2026-07-28 clients. The HTTP+SSE
+     * transport is never served.
+     */
+    legacyClients: boolean;
+    /**
+     * Browser origins allowed to call the endpoint besides `ORIGIN` and
+     * `cors.origins` (a browser-based client such as MCP Inspector). A request
+     * from any other `Origin` is refused, against DNS rebinding; clients that
+     * send no `Origin` (desktop and server clients) are unaffected.
+     */
+    allowedOrigins: string[];
+    /**
+     * Let clients register themselves (RFC 7591). MCP 2026-07-28 deprecates it
+     * for Client ID Metadata Documents, but many clients still use it.
+     */
+    dynamicClientRegistration: boolean;
+    /** Accept a `client_id` that is the HTTPS URL of a Client ID Metadata Document. */
+    clientIdMetadataDocuments: boolean;
+    accessTokenTtlSeconds: number;
+    /** A refresh rotates the token and restarts this lifetime. */
+    refreshTokenTtlSeconds: number;
+  };
   passkey: { rpName: string; rpId: string; origin: string };
   rateLimits: {
     auth: RateLimitWindow;
@@ -50,6 +78,8 @@ export interface AppConfig {
     admin: RateLimitWindow;
     storage: RateLimitWindow;
     upload: RateLimitWindow;
+    /** The OAuth endpoints: authorize, token, register, revoke. */
+    oauth: RateLimitWindow;
   };
   /** Error reporting. The entries start Sentry only when `dsn` is set. */
   sentry: { dsn: string; release?: string };
@@ -89,12 +119,22 @@ export function defaultConfig(e: Env): AppConfig {
       runInline: true,
     },
     logging: { level: e.LOG_LEVEL ?? (isTest ? "silent" : isProduction ? "info" : "debug") },
+    mcp: {
+      path: "/mcp",
+      legacyClients: true,
+      allowedOrigins: [],
+      dynamicClientRegistration: true,
+      clientIdMetadataDocuments: true,
+      accessTokenTtlSeconds: 60 * 60,
+      refreshTokenTtlSeconds: 30 * 24 * 60 * 60,
+    },
     passkey: { rpName: e.RP_NAME, rpId: e.RP_ID, origin: e.ORIGIN },
     rateLimits: {
       auth: { windowMs: fifteenMinutes, max: 20 },
       admin: { windowMs: fifteenMinutes, max: 10 },
       storage: { windowMs: fifteenMinutes, max: 100 },
       upload: { windowMs: fifteenMinutes, max: 50 },
+      oauth: { windowMs: fifteenMinutes, max: 60 },
     },
     sentry: { dsn: e.SENTRY_DSN ?? "", release: e.SENTRY_RELEASE },
   };

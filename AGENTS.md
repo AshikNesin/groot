@@ -106,7 +106,8 @@ dry run) · `pnpm groot:sync` (apply boilerplate updates) · `pnpm groot:check`
 [Config](./docs/reference/config.md) ·
 [State machines](./docs/reference/state-machines.md), read before changing a state ·
 [Todos, the reference feature](./docs/features/todos.md) ·
-[Jobs](./docs/features/jobs.md) · [Design system](./docs/features/dls.md) ·
+[Jobs](./docs/features/jobs.md) · [MCP](./docs/features/mcp.md) ·
+[Design system](./docs/features/dls.md) ·
 [Decisions](./docs/adr/README.md), read before reversing one ·
 [groot sync](./docs/guides/sync.md) ·
 [Setup](./docs/setup-guide.md), [`.env.example`](./.env.example),

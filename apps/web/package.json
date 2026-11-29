@@ -9,6 +9,7 @@
     "@groot/shell": "workspace:*",
     "@groot/ui": "workspace:*",
     "@hookform/resolvers": "^7.0.3",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@tanstack/react-query": "^5.104.5",
     "console-feed": "^3.8.0",
     "dayjs": "^1.11.23",

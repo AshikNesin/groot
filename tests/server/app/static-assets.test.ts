@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isAssetRequest } from "../../../apps/web/src/server/static-assets";
+import { isAssetRequest, isServerRoute } from "../../../apps/web/src/server/static-assets";
 
 /**
  * The SPA fallback's asset check: a request for build output that
@@ -26,5 +26,30 @@ describe("static assets", () => {
     // An extension only counts at the end of the path.
     expect(isAssetRequest("/notes/my.js-helper")).toBe(false);
     expect(isAssetRequest("/")).toBe(false);
+  });
+});
+
+describe("server routes", () => {
+  it("sends the API, the probes, MCP and its OAuth server to the app, the rest to the client", () => {
+    for (const path of [
+      "/api/v1/todos",
+      "/health",
+      "/ready",
+      "/mcp",
+      "/mcp?x=1",
+      "/oauth/authorize?client_id=a",
+      "/.well-known/oauth-authorization-server",
+      "/.well-known/oauth-protected-resource/mcp",
+    ]) {
+      expect(isServerRoute(path), path).toBe(true);
+    }
+    for (const path of ["/", "/connect?request=abc", "/settings/mcp", "/mcp-notes", "/todos"]) {
+      expect(isServerRoute(path), path).toBe(false);
+    }
+  });
+
+  it("follows a configured MCP path", () => {
+    expect(isServerRoute("/ai/mcp", "/ai/mcp")).toBe(true);
+    expect(isServerRoute("/mcp", "/ai/mcp")).toBe(false);
   });
 });
