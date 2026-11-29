@@ -319,7 +319,9 @@ describe("Storage folder download", () => {
     return saved;
   }
 
-  it("hands the folder's ZIP URL to the browser, so it streams to disk instead of a blob", async () => {
+  it("saves the ZIP the request returned, named after the folder", async () => {
+    // A link to the URL left downloading to the browser, which did nothing for
+    // some people; the page saves the bytes it already holds instead.
     const user = userEvent.setup();
     const saved = captureLinks();
     const blobs = captureBlobs();
@@ -329,15 +331,12 @@ describe("Storage folder download", () => {
     await user.click(within(rowOf("a")).getByRole("button", { name: "Download folder a as ZIP" }));
 
     await waitFor(() =>
-      expect(saved).toEqual([
-        {
-          href: `${location.origin}/api/v1/storage/folders/download?folderPath=a%2F`,
-          download: "",
-        },
-      ]),
+      expect(saved).toEqual([{ href: "blob:http://localhost/1", download: "a.zip" }]),
     );
-    // The browser fetches it; the page never pulls the archive into memory.
-    expect(blobs).toEqual([]);
+    expect(await blobs[0]!.text()).toBe("PK");
+    expect(requests.filter((request) => request.includes("folders/download"))).toEqual([
+      "GET /storage/folders/download",
+    ]);
   });
 
   it("shows the server's error and saves nothing when the ZIP request fails", async () => {

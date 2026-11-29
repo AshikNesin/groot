@@ -43,40 +43,43 @@ export const storageApi = {
     apiClient.put<{ newPath: string }>("/storage/files/rename", { oldPath, newPath }),
   /** The file's bytes, typed by the response's content type. */
   blob: (filePath: string) => apiClient.getBlob("/storage/files/download", { filePath }),
+  /** The folder as a ZIP; `""` is the whole bucket. */
+  folderZip: (folderPath: string) =>
+    apiClient.getBlob("/storage/folders/download", { folderPath: folderPath || undefined }),
   /** Where the folder's ZIP is served; `""` is the whole bucket. */
   folderZipUrl: (folderPath: string) =>
     buildUrl("/storage/folders/download", { folderPath: folderPath || undefined }),
 };
 
-/**
- * Save a folder as a ZIP. The browser fetches the URL itself (the session
- * cookie goes with it), so the archive streams to disk with a progress bar
- * instead of being held in memory as a blob first, as `downloadFile` does.
- *
- * The page asks first and only hands the URL over on a success: given an
- * error response (a 404, a 429 from the rate limiter, a 500), a bare link
- * makes the browser save the error JSON as "download.json" and the page never
- * hears of it. Rejects with the `ApiError` instead, so the caller can show it.
- */
-export async function downloadFolder(folderPath: string): Promise<void> {
-  const params = { folderPath: folderPath || undefined };
-  const response = await apiClient.getResponse("/storage/folders/download", params);
-  // Only the status was wanted; stop the server zipping for this request.
-  await response.body?.cancel();
-  const link = document.createElement("a");
-  link.href = storageApi.folderZipUrl(folderPath);
-  link.download = "";
-  link.click();
-}
-
-/** Save a file to the person's downloads through a temporary blob URL. Rejects on failure. */
-export async function downloadFile(filePath: string, name: string): Promise<void> {
-  const blobUrl = window.URL.createObjectURL(await storageApi.blob(filePath));
+/** Save `blob` to the person's downloads as `name`, through a temporary blob URL. */
+function saveBlob(blob: Blob, name: string): void {
+  const blobUrl = window.URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = blobUrl;
   link.download = name;
   link.click();
-  window.URL.revokeObjectURL(blobUrl);
+  // Revoked later, not at once: some browsers read the URL after `click()` returns.
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+}
+
+/**
+ * Save a folder as a ZIP named after it (`docs/` → `docs.zip`, the root →
+ * `storage.zip`). Rejects with the `ApiError` when the server refuses (a 404,
+ * a 429 from the rate limiter, a 500) or the archive breaks off mid-way.
+ *
+ * The page reads the archive itself and saves it from memory, as
+ * `downloadFile` does. A link to the URL, left for the browser to download,
+ * saved an error response as "download.json" with no message, and in some
+ * browsers did nothing at all.
+ */
+export async function downloadFolder(folderPath: string): Promise<void> {
+  const name = folderPath.replace(/\/$/, "").split("/").pop() || "storage";
+  saveBlob(await storageApi.folderZip(folderPath), `${name}.zip`);
+}
+
+/** Save a file to the person's downloads through a temporary blob URL. Rejects on failure. */
+export async function downloadFile(filePath: string, name: string): Promise<void> {
+  saveBlob(await storageApi.blob(filePath), name);
 }
 
 /**

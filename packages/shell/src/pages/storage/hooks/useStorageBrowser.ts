@@ -263,6 +263,7 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   });
 
   const downloadZip = useAction((folderKey: string) => downloadFolder(folderKey), {
+    success: { title: "Downloaded", description: "Folder downloaded as a ZIP" },
     errorTitle: "Download failed",
     fallback: "Unable to download folder",
   });
