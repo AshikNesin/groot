@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-import { motion, useReducedMotion } from "motion/react";
+import { LazyMotion, domAnimation, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { cn } from "./lib/utils";
 
 /**
@@ -75,51 +76,53 @@ function Tooltip({
   const trigger = React.isValidElement(children) ? children : <span>{children}</span>;
 
   return (
-    <TooltipPrimitive.Root
-      open={open}
-      onOpenChange={(next) => {
-        setUncontrolled(next);
-        onOpenChange?.(next);
-      }}
-      disableHoverablePopup={disableHoverablePopup}
-    >
-      <TooltipPrimitive.Trigger
-        delay={delay}
-        aria-describedby={open ? tipId : undefined}
-        render={trigger}
-      />
-      {mounted && (
-        <TooltipPrimitive.Portal keepMounted>
-          <TooltipPrimitive.Positioner
-            side={side}
-            sideOffset={sideOffset}
-            className="z-50"
-            {...props}
-          >
-            <TooltipPrimitive.Popup
-              id={tipId}
-              role="tooltip"
-              render={
-                <motion.div
-                  className={cn(
-                    "rounded-lg bg-foreground px-2.5 py-1.5 text-xs font-medium text-background shadow-md",
-                    className,
-                  )}
-                  initial={{ opacity: 0, ...SLIDE[side] }}
-                  animate={{ opacity: open ? 1 : 0, x: 0, y: 0 }}
-                  transition={reduceMotion ? { duration: 0 } : open ? ENTER : EXIT}
-                  onAnimationComplete={() => {
-                    if (!open) setMounted(false);
-                  }}
-                />
-              }
+    <LazyMotion features={domAnimation}>
+      <TooltipPrimitive.Root
+        open={open}
+        onOpenChange={(next) => {
+          setUncontrolled(next);
+          onOpenChange?.(next);
+        }}
+        disableHoverablePopup={disableHoverablePopup}
+      >
+        <TooltipPrimitive.Trigger
+          delay={delay}
+          aria-describedby={open ? tipId : undefined}
+          render={trigger}
+        />
+        {mounted && (
+          <TooltipPrimitive.Portal keepMounted>
+            <TooltipPrimitive.Positioner
+              side={side}
+              sideOffset={sideOffset}
+              className="z-50"
+              {...props}
             >
-              {content}
-            </TooltipPrimitive.Popup>
-          </TooltipPrimitive.Positioner>
-        </TooltipPrimitive.Portal>
-      )}
-    </TooltipPrimitive.Root>
+              <TooltipPrimitive.Popup
+                id={tipId}
+                role="tooltip"
+                render={
+                  <m.div
+                    className={cn(
+                      "rounded-lg bg-foreground px-2.5 py-1.5 text-xs font-medium text-background shadow-md",
+                      className,
+                    )}
+                    initial={{ opacity: 0, ...SLIDE[side] }}
+                    animate={{ opacity: open ? 1 : 0, x: 0, y: 0 }}
+                    transition={reduceMotion ? { duration: 0 } : open ? ENTER : EXIT}
+                    onAnimationComplete={() => {
+                      if (!open) setMounted(false);
+                    }}
+                  />
+                }
+              >
+                {content}
+              </TooltipPrimitive.Popup>
+            </TooltipPrimitive.Positioner>
+          </TooltipPrimitive.Portal>
+        )}
+      </TooltipPrimitive.Root>
+    </LazyMotion>
   );
 }
 

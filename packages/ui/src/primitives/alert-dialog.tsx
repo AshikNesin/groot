@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
-import { motion } from "motion/react";
+import { LazyMotion, domAnimation } from "motion/react";
+import * as m from "motion/react-m";
 
 import { cn } from "../lib/utils";
 import { useModalPresence } from "../motion";
@@ -93,34 +94,36 @@ function AlertDialogContent({
   const { mounted, transition, onExitComplete } = useModalPresence(open);
   if (!mounted) return null;
   return (
-    <AlertDialogPortal keepMounted>
-      <AlertDialogPrimitive.Backdrop
-        data-slot="alert-dialog-overlay"
-        render={
-          <motion.div
-            className={overlayClass}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: open ? 1 : 0 }}
-            transition={transition}
-          />
-        }
-      />
-      <AlertDialogPrimitive.Popup
-        data-slot="alert-dialog-content"
-        {...props}
-        render={
-          <motion.div
-            className={cn(panelClass, className)}
-            initial={panelInitial}
-            animate={panelAnimate(open)}
-            transition={transition}
-            onAnimationComplete={onExitComplete}
-          />
-        }
-      >
-        {children}
-      </AlertDialogPrimitive.Popup>
-    </AlertDialogPortal>
+    <LazyMotion features={domAnimation}>
+      <AlertDialogPortal keepMounted>
+        <AlertDialogPrimitive.Backdrop
+          data-slot="alert-dialog-overlay"
+          render={
+            <m.div
+              className={overlayClass}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: open ? 1 : 0 }}
+              transition={transition}
+            />
+          }
+        />
+        <AlertDialogPrimitive.Popup
+          data-slot="alert-dialog-content"
+          {...props}
+          render={
+            <m.div
+              className={cn(panelClass, className)}
+              initial={panelInitial}
+              animate={panelAnimate(open)}
+              transition={transition}
+              onAnimationComplete={onExitComplete}
+            />
+          }
+        >
+          {children}
+        </AlertDialogPrimitive.Popup>
+      </AlertDialogPortal>
+    </LazyMotion>
   );
 }
 

@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { motion } from "motion/react";
+import { LazyMotion, domAnimation } from "motion/react";
+import * as m from "motion/react-m";
 
 import { cn } from "./lib/utils";
 import { useModalPresence } from "./motion";
@@ -152,42 +153,49 @@ function DialogContent({
   if (!mounted) return null;
 
   return (
-    <DialogPortal keepMounted>
-      <DialogPrimitive.Backdrop
-        data-slot="dialog-overlay"
-        render={
-          <motion.div
-            className={overlayClass}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: open ? 1 : 0 }}
-            transition={transition}
-          />
-        }
-      />
-      <DialogPrimitive.Popup
-        data-slot="dialog-content"
-        {...props}
-        render={
-          <motion.div
-            className={cn(dialogPanelClass, panelPlacement(position), dialogSizes[size], className)}
-            {...panelMotion(open, position)}
-            transition={transition}
-            onAnimationComplete={onExitComplete}
-          />
-        }
-      >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Popup>
-    </DialogPortal>
+    <LazyMotion features={domAnimation}>
+      <DialogPortal keepMounted>
+        <DialogPrimitive.Backdrop
+          data-slot="dialog-overlay"
+          render={
+            <m.div
+              className={overlayClass}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: open ? 1 : 0 }}
+              transition={transition}
+            />
+          }
+        />
+        <DialogPrimitive.Popup
+          data-slot="dialog-content"
+          {...props}
+          render={
+            <m.div
+              className={cn(
+                dialogPanelClass,
+                panelPlacement(position),
+                dialogSizes[size],
+                className,
+              )}
+              {...panelMotion(open, position)}
+              transition={transition}
+              onAnimationComplete={onExitComplete}
+            />
+          }
+        >
+          {children}
+          {showCloseButton && (
+            <DialogPrimitive.Close
+              data-slot="dialog-close"
+              render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
+            >
+              <XIcon />
+              <span className="sr-only">Close</span>
+            </DialogPrimitive.Close>
+          )}
+        </DialogPrimitive.Popup>
+      </DialogPortal>
+    </LazyMotion>
   );
 }
 

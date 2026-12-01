@@ -21,7 +21,8 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { animate, motion, useReducedMotion } from "motion/react";
+import { LazyMotion, animate, domAnimation, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { cn } from "./lib/utils";
 import { spring } from "../vendor/fluid/lib/springs";
 import { useIcons, type IconComponent } from "../vendor/fluid/lib/icon-context";
@@ -525,27 +526,29 @@ const CommandMenu = forwardRef<HTMLDivElement, CommandMenuProps>(
     }, []);
 
     const root = (
-      <CommandMenuContext.Provider value={ctx}>
-        <CommandMenuFillContext.Provider value={fill}>
-          <div
-            ref={ref}
-            data-slot="command-menu"
-            className={cn("relative w-full max-h-[inherit] overflow-hidden", className)}
-            {...props}
-          >
-            <motion.div
-              className="max-h-[inherit] overflow-hidden"
-              initial={false}
-              animate={height === null ? {} : { height }}
-              transition={reduceMotion ? { duration: 0 } : spring.moderate}
+      <LazyMotion features={domAnimation}>
+        <CommandMenuContext.Provider value={ctx}>
+          <CommandMenuFillContext.Provider value={fill}>
+            <div
+              ref={ref}
+              data-slot="command-menu"
+              className={cn("relative w-full max-h-[inherit] overflow-hidden", className)}
+              {...props}
             >
-              <div ref={columnRef} className="flex max-h-[inherit] min-h-0 flex-col">
-                {children}
-              </div>
-            </motion.div>
-          </div>
-        </CommandMenuFillContext.Provider>
-      </CommandMenuContext.Provider>
+              <m.div
+                className="max-h-[inherit] overflow-hidden"
+                initial={false}
+                animate={height === null ? {} : { height }}
+                transition={reduceMotion ? { duration: 0 } : spring.moderate}
+              >
+                <div ref={columnRef} className="flex max-h-[inherit] min-h-0 flex-col">
+                  {children}
+                </div>
+              </m.div>
+            </div>
+          </CommandMenuFillContext.Provider>
+        </CommandMenuContext.Provider>
+      </LazyMotion>
     );
 
     return size ? <SizeProvider size={size}>{root}</SizeProvider> : root;
@@ -1039,6 +1042,28 @@ export interface CommandMenuItemProps extends Omit<HTMLAttributes<HTMLDivElement
   onSelect?: () => void;
 }
 
+/** Row data from the root, with any prop set on the item winning. */
+function resolveCommandMenuItem(
+  data: CommandMenuItemData | undefined,
+  value: string,
+  label: string | undefined,
+  description: string | undefined,
+  icon: IconComponent | undefined,
+  shortcut: string | undefined,
+  disabled: boolean | undefined,
+  onSelect: (() => void) | undefined,
+): CommandMenuItemData {
+  return {
+    ...(data ?? { value, label: value }),
+    ...(label !== undefined && { label }),
+    ...(description !== undefined && { description }),
+    ...(icon !== undefined && { icon }),
+    ...(shortcut !== undefined && { shortcut }),
+    ...(disabled !== undefined && { disabled }),
+    ...(onSelect !== undefined && { onSelect }),
+  };
+}
+
 // Memoized: the list re-renders as the fill travels, and a row whose props
 // did not change (the default row has only `value`) must not follow it.
 const CommandMenuItem = memo(
@@ -1071,16 +1096,16 @@ const CommandMenuItem = memo(
         () => false,
       );
 
-      const data = itemsByValue.get(value);
-      const item: CommandMenuItemData = {
-        ...(data ?? { value, label: value }),
-        ...(label !== undefined && { label }),
-        ...(description !== undefined && { description }),
-        ...(icon !== undefined && { icon }),
-        ...(shortcut !== undefined && { shortcut }),
-        ...(disabled !== undefined && { disabled }),
-        ...(onSelect !== undefined && { onSelect }),
-      };
+      const item = resolveCommandMenuItem(
+        itemsByValue.get(value),
+        value,
+        label,
+        description,
+        icon,
+        shortcut,
+        disabled,
+        onSelect,
+      );
       const Icon = item.icon;
 
       useRegisterFluidHoverItem(registerItem, index, internalRef);

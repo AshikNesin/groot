@@ -56,6 +56,9 @@ interface CodeMirrorEditorProps {
   onLinkClick?: (href: string) => void;
 }
 
+/** One empty list for the omitted-`linkRanges` default, so the extensions memo keeps a stable dependency. */
+const EMPTY_LINK_RANGES: CodeMirrorLinkRange[] = [];
+
 export function CodeMirrorEditor({
   value,
   onChange,
@@ -63,7 +66,7 @@ export function CodeMirrorEditor({
   editable = true,
   lineWrapping = false,
   basicSetup,
-  linkRanges = [],
+  linkRanges = EMPTY_LINK_RANGES,
   onLinkClick,
 }: CodeMirrorEditorProps) {
   const [load, setLoad] = useState(() => editorLoad);
