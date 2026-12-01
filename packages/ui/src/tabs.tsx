@@ -1,7 +1,8 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LazyMotion, domAnimation, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 
 import { cn } from "./lib/utils";
 import { spring } from "./motion";
@@ -124,70 +125,72 @@ function TabsList({
   const move = reduceMotion ? { duration: 0 } : spring.moderate;
 
   return (
-    <TabsPrimitive.List
-      ref={listRef}
-      activateOnFocus
-      data-slot="tabs-list"
-      data-variant={variant}
-      className={cn(tabsListVariants({ variant }), "relative isolate", className)}
-      onPointerMove={(e) => {
-        onPointerMove?.(e);
-        if (e.pointerType !== "mouse" || !listRef.current) return;
-        const trigger = (e.target as HTMLElement).closest<HTMLElement>(
-          '[data-slot="tabs-trigger"]',
-        );
-        const next =
-          trigger && !trigger.hasAttribute("data-active") && !trigger.hasAttribute("disabled")
-            ? rectWithin(trigger, listRef.current)
-            : null;
-        setHover((prev) => (sameRect(prev, next) ? prev : next));
-      }}
-      onPointerLeave={(e) => {
-        onPointerLeave?.(e);
-        setHover(null);
-      }}
-      {...props}
-    >
-      {active && (
-        <motion.span
-          aria-hidden
-          data-slot="tabs-indicator"
-          className={cn(
-            "pointer-events-none absolute -z-10",
-            line
-              ? "bg-foreground"
-              : "rounded-lg bg-background shadow-sm dark:border dark:border-input dark:bg-input/30",
-          )}
-          initial={false}
-          animate={
-            line
-              ? {
-                  left: active.left,
-                  width: active.width,
-                  top: active.top + active.height + 1,
-                  height: 2,
-                }
-              : active
-          }
-          transition={move}
-        />
-      )}
-      <AnimatePresence>
-        {hover && !line && (
-          <motion.span
+    <LazyMotion features={domAnimation}>
+      <TabsPrimitive.List
+        ref={listRef}
+        activateOnFocus
+        data-slot="tabs-list"
+        data-variant={variant}
+        className={cn(tabsListVariants({ variant }), "relative isolate", className)}
+        onPointerMove={(e) => {
+          onPointerMove?.(e);
+          if (e.pointerType !== "mouse" || !listRef.current) return;
+          const trigger = (e.target as HTMLElement).closest<HTMLElement>(
+            '[data-slot="tabs-trigger"]',
+          );
+          const next =
+            trigger && !trigger.hasAttribute("data-active") && !trigger.hasAttribute("disabled")
+              ? rectWithin(trigger, listRef.current)
+              : null;
+          setHover((prev) => (sameRect(prev, next) ? prev : next));
+        }}
+        onPointerLeave={(e) => {
+          onPointerLeave?.(e);
+          setHover(null);
+        }}
+        {...props}
+      >
+        {active && (
+          <m.span
             aria-hidden
-            className="pointer-events-none absolute -z-10 rounded-lg bg-foreground/5"
-            initial={{ ...hover, opacity: 0 }}
-            animate={{ ...hover, opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.08 } }}
-            transition={
-              reduceMotion ? { duration: 0 } : { ...spring.moderate, opacity: { duration: 0.08 } }
+            data-slot="tabs-indicator"
+            className={cn(
+              "pointer-events-none absolute -z-10",
+              line
+                ? "bg-foreground"
+                : "rounded-lg bg-background shadow-sm dark:border dark:border-input dark:bg-input/30",
+            )}
+            initial={false}
+            animate={
+              line
+                ? {
+                    left: active.left,
+                    width: active.width,
+                    top: active.top + active.height + 1,
+                    height: 2,
+                  }
+                : active
             }
+            transition={move}
           />
         )}
-      </AnimatePresence>
-      {children}
-    </TabsPrimitive.List>
+        <AnimatePresence>
+          {hover && !line && (
+            <m.span
+              aria-hidden
+              className="pointer-events-none absolute -z-10 rounded-lg bg-foreground/5"
+              initial={{ ...hover, opacity: 0 }}
+              animate={{ ...hover, opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              transition={
+                reduceMotion ? { duration: 0 } : { ...spring.moderate, opacity: { duration: 0.08 } }
+              }
+            />
+          )}
+        </AnimatePresence>
+        {children}
+      </TabsPrimitive.List>
+    </LazyMotion>
   );
 }
 

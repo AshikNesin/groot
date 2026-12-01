@@ -1,5 +1,12 @@
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
+import {
+  AnimatePresence,
+  LazyMotion,
+  domAnimation,
+  useReducedMotion,
+  type Transition,
+} from "motion/react";
+import * as m from "motion/react-m";
 
 import { cn } from "./lib/utils";
 
@@ -133,21 +140,23 @@ export function FluidHighlight({
   }, [selector]);
 
   return (
-    <span ref={ref} aria-hidden className="contents">
-      <AnimatePresence>
-        {rect && (
-          <motion.span
-            data-slot="fluid-highlight"
-            className={cn("pointer-events-none absolute -z-10 rounded-lg bg-accent", className)}
-            initial={{ ...rect, opacity: 0 }}
-            animate={{ ...rect, opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.06 } }}
-            transition={
-              reduceMotion ? { duration: 0 } : { ...spring.moderate, opacity: { duration: 0.08 } }
-            }
-          />
-        )}
-      </AnimatePresence>
-    </span>
+    <LazyMotion features={domAnimation}>
+      <span ref={ref} aria-hidden className="contents">
+        <AnimatePresence>
+          {rect && (
+            <m.span
+              data-slot="fluid-highlight"
+              className={cn("pointer-events-none absolute -z-10 rounded-lg bg-accent", className)}
+              initial={{ ...rect, opacity: 0 }}
+              animate={{ ...rect, opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.06 } }}
+              transition={
+                reduceMotion ? { duration: 0 } : { ...spring.moderate, opacity: { duration: 0.08 } }
+              }
+            />
+          )}
+        </AnimatePresence>
+      </span>
+    </LazyMotion>
   );
 }

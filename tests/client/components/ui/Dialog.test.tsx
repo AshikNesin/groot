@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Dialog, DialogContent, DialogTrigger } from "@groot/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@groot/ui/dialog";
 import { Button } from "@groot/ui/button";
 
 function Example({ dismissOnOutsideClick }: { dismissOnOutsideClick?: boolean }) {
@@ -9,7 +9,7 @@ function Example({ dismissOnOutsideClick }: { dismissOnOutsideClick?: boolean })
     <Dialog>
       <DialogTrigger render={<Button />}>Open</DialogTrigger>
       <DialogContent dismissOnOutsideClick={dismissOnOutsideClick}>
-        <h2>Dialog body</h2>
+        <DialogTitle>Dialog body</DialogTitle>
       </DialogContent>
     </Dialog>
   );

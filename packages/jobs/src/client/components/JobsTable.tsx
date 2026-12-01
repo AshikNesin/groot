@@ -116,80 +116,18 @@ export function JobsTable({
     >
       <div className="space-y-3">
         <Card className="gap-0 overflow-hidden p-0">
-          {error && jobs.length === 0 ? (
-            <ErrorState
-              title="Couldn't load jobs"
-              description={error}
-              action={
-                onErrorRetry && (
-                  <Button variant="outline" size="sm" onClick={onErrorRetry}>
-                    <RefreshCw className="size-3.5" />
-                    Retry
-                  </Button>
-                )
-              }
-            />
-          ) : loading && jobs.length === 0 ? (
-            <JobsTableSkeleton />
-          ) : jobs.length === 0 ? (
-            <EmptyState
-              icon={FileText}
-              title="No jobs found"
-              description={
-                state !== "all"
-                  ? `No ${stateLabel(state).toLowerCase()} jobs`
-                  : "The queue is empty"
-              }
-            />
-          ) : (
-            <div role="table" aria-label="Jobs">
-              <div role="rowgroup" className="border-b border-border/60">
-                <div role="row" className={cn("grid items-center gap-4 px-4 py-2.5", ROW_GRID)}>
-                  <div
-                    role="columnheader"
-                    className={cn(tableColumnHeaderClass, "flex items-center gap-3 md:col-span-5")}
-                  >
-                    <Checkbox
-                      checked={allSelected}
-                      onCheckedChange={toggleAll}
-                      aria-label="Select all"
-                      className="size-3.5"
-                    />
-                    <span>Job</span>
-                  </div>
-                  <div role="columnheader" className={cn(tableColumnHeaderClass, "md:col-span-2")}>
-                    Status
-                  </div>
-                  <div
-                    role="columnheader"
-                    className={cn(tableColumnHeaderClass, "hidden md:col-span-2 md:block")}
-                  >
-                    Created
-                  </div>
-                  <div
-                    role="columnheader"
-                    className={cn(tableColumnHeaderClass, "hidden md:col-span-2 md:block")}
-                  >
-                    Started
-                  </div>
-                  <div role="columnheader" className="md:col-span-1">
-                    <span className="sr-only">Actions</span>
-                  </div>
-                </div>
-              </div>
-              <div role="rowgroup" className="divide-y divide-border/40">
-                {jobs.map((job) => (
-                  <JobRow
-                    key={job.id}
-                    job={job}
-                    selected={selected.has(job.id)}
-                    onToggle={() => toggle(job.id)}
-                    onAction={(action) => void run(action, job)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+          <JobsTableBody
+            jobs={jobs}
+            loading={loading}
+            error={error}
+            onErrorRetry={onErrorRetry}
+            state={state}
+            allSelected={allSelected}
+            onToggleAll={toggleAll}
+            selected={selected}
+            onToggleJob={toggle}
+            onAction={(action, job) => void run(action, job)}
+          />
         </Card>
 
         {total > JOBS_PAGE_SIZE && (
@@ -219,6 +157,108 @@ export function JobsTable({
         )}
       </div>
     </Section>
+  );
+}
+
+function JobsTableBody({
+  jobs,
+  loading,
+  error,
+  onErrorRetry,
+  state,
+  allSelected,
+  onToggleAll,
+  selected,
+  onToggleJob,
+  onAction,
+}: {
+  jobs: Job[];
+  loading: boolean;
+  error?: string | null;
+  onErrorRetry?: () => void;
+  state: string;
+  allSelected: boolean;
+  onToggleAll: () => void;
+  selected: ReadonlySet<string>;
+  onToggleJob: (jobId: string) => void;
+  onAction: (action: JobAction, job: Job) => void;
+}) {
+  if (error && jobs.length === 0) {
+    return (
+      <ErrorState
+        title="Couldn't load jobs"
+        description={error}
+        action={
+          onErrorRetry && (
+            <Button variant="outline" size="sm" onClick={onErrorRetry}>
+              <RefreshCw className="size-3.5" />
+              Retry
+            </Button>
+          )
+        }
+      />
+    );
+  }
+  if (loading && jobs.length === 0) return <JobsTableSkeleton />;
+  if (jobs.length === 0) {
+    return (
+      <EmptyState
+        icon={FileText}
+        title="No jobs found"
+        description={
+          state !== "all" ? `No ${stateLabel(state).toLowerCase()} jobs` : "The queue is empty"
+        }
+      />
+    );
+  }
+  return (
+    <div role="table" aria-label="Jobs">
+      <div role="rowgroup" className="border-b border-border/60">
+        <div role="row" className={cn("grid items-center gap-4 px-4 py-2.5", ROW_GRID)}>
+          <div
+            role="columnheader"
+            className={cn(tableColumnHeaderClass, "flex items-center gap-3 md:col-span-5")}
+          >
+            <Checkbox
+              checked={allSelected}
+              onCheckedChange={onToggleAll}
+              aria-label="Select all"
+              className="size-3.5"
+            />
+            <span>Job</span>
+          </div>
+          <div role="columnheader" className={cn(tableColumnHeaderClass, "md:col-span-2")}>
+            Status
+          </div>
+          <div
+            role="columnheader"
+            className={cn(tableColumnHeaderClass, "hidden md:col-span-2 md:block")}
+          >
+            Created
+          </div>
+          <div
+            role="columnheader"
+            className={cn(tableColumnHeaderClass, "hidden md:col-span-2 md:block")}
+          >
+            Started
+          </div>
+          <div role="columnheader" className="md:col-span-1">
+            <span className="sr-only">Actions</span>
+          </div>
+        </div>
+      </div>
+      <div role="rowgroup" className="divide-y divide-border/40">
+        {jobs.map((job) => (
+          <JobRow
+            key={job.id}
+            job={job}
+            selected={selected.has(job.id)}
+            onToggle={() => onToggleJob(job.id)}
+            onAction={(action) => onAction(action, job)}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
