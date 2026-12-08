@@ -1,5 +1,15 @@
 # @groot/web
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [[`1dfb13a`](https://github.com/AshikNesin/groot/commit/1dfb13aa5f8d6d8af7e5178754e7b1969a652c65), [`63e6b2c`](https://github.com/AshikNesin/groot/commit/63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3), [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39), [`609680b`](https://github.com/AshikNesin/groot/commit/609680b7c83a59ba6005a03814a8aee961592f51), [`e043e05`](https://github.com/AshikNesin/groot/commit/e043e051dc111145eec037d4277422c963a07680), [`ef0bba7`](https://github.com/AshikNesin/groot/commit/ef0bba79796684a570f919f6ee6dca5b0762685b), [`4484f60`](https://github.com/AshikNesin/groot/commit/4484f60845e773665bdf9ee7a2c86b5ecdc5d005)]:
+  - @groot/core@2.5.0
+  - @groot/jobs@3.2.0
+  - @groot/shell@3.3.0
+  - @groot/ui@2.0.1
+
 ## 0.3.2
 
 ### Patch Changes
