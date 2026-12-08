@@ -1,5 +1,21 @@
 # @groot/ui
 
+## 2.0.1
+
+### Patch Changes
+
+- [#187](https://github.com/AshikNesin/groot/pull/187) [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix: clear React Doctor findings that have a local fix
+  
+  The jobs table splits its empty, error, and loading states out of the list component. The shell account menu is its own component, and the code editor keeps one empty link-range list so its extension memo is stable. A command-menu row resolves its data outside the row component. Dialog, alert dialog, tabs, tooltip, the fluid highlight, and the command menu render Motion through `m` inside `LazyMotion`. Dialog tests name the dialog with `DialogTitle`.
+
+- [#184](https://github.com/AshikNesin/groot/pull/184) [`4484f60`](https://github.com/AshikNesin/groot/commit/4484f60845e773665bdf9ee7a2c86b5ecdc5d005) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(ui): React Doctor findings in Switch and SearchSelect
+  
+  `Switch` stretches its thumb on hover and press with `scaleX`/`scaleY` from its
+  top-left corner instead of animating `width` and `height`, so the browser does
+  not re-lay it out every frame, and renders it with `m` inside `LazyMotion`.
+  `SearchSelect` moves its grouping, its create row, and its option and action
+  rows into a hook and small components. Props and markup are unchanged.
+
 ## 2.0.0
 
 ### Major Changes

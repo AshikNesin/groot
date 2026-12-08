@@ -1,5 +1,37 @@
 # @groot/jobs
 
+## 3.2.0
+
+### Minor Changes
+
+- [#188](https://github.com/AshikNesin/groot/pull/188) [`1dfb13a`](https://github.com/AshikNesin/groot/commit/1dfb13aa5f8d6d8af7e5178754e7b1969a652c65) Thanks [@AshikNesin](https://github.com/AshikNesin)! - chore(deps): upgrade Hono 4.13 to 5.0
+  
+  `hono` moves from `^4.13.17` to `^5.0.0` in the root, `@groot/web`,
+  `@groot/core` and `@groot/jobs`. `@hono/node-server` stays at 2.1.6; its peer
+  range already accepts Hono 5.
+  
+  Hono 5 hit one call site. `c.req.json()` now returns `Promise<unknown>`, so the
+  OAuth form reader in `@groot/core/mcp/mcp.routes` (`readForm`) reads the parsed
+  body as `unknown` and skips bodies that are not objects. String fields come
+  through as before. No other breaking change from the v5 migration guide
+  applies: the repo is ESM with `moduleResolution: "bundler"`, uses no runtime
+  adapters, signed cookies or Hono JSX, and its `*` routes behave the same.
+  
+  Child projects: Hono 5 needs Node 22.12 or later (groot already requires
+  Node 24). A child whose own code passes `c.req.json()` or `c.req.query()`
+  around may see new type errors where the value is now `unknown` or may be
+  `undefined`.
+
+### Patch Changes
+
+- [#187](https://github.com/AshikNesin/groot/pull/187) [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix: clear React Doctor findings that have a local fix
+  
+  The jobs table splits its empty, error, and loading states out of the list component. The shell account menu is its own component, and the code editor keeps one empty link-range list so its extension memo is stable. A command-menu row resolves its data outside the row component. Dialog, alert dialog, tabs, tooltip, the fluid highlight, and the command menu render Motion through `m` inside `LazyMotion`. Dialog tests name the dialog with `DialogTitle`.
+- Updated dependencies [[`1dfb13a`](https://github.com/AshikNesin/groot/commit/1dfb13aa5f8d6d8af7e5178754e7b1969a652c65), [`63e6b2c`](https://github.com/AshikNesin/groot/commit/63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3), [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39), [`609680b`](https://github.com/AshikNesin/groot/commit/609680b7c83a59ba6005a03814a8aee961592f51), [`e043e05`](https://github.com/AshikNesin/groot/commit/e043e051dc111145eec037d4277422c963a07680), [`ef0bba7`](https://github.com/AshikNesin/groot/commit/ef0bba79796684a570f919f6ee6dca5b0762685b), [`4484f60`](https://github.com/AshikNesin/groot/commit/4484f60845e773665bdf9ee7a2c86b5ecdc5d005)]:
+  - @groot/core@2.5.0
+  - @groot/shell@3.3.0
+  - @groot/ui@2.0.1
+
 ## 3.1.1
 
 ### Patch Changes

@@ -1,5 +1,73 @@
 # @groot/shell
 
+## 3.3.0
+
+### Minor Changes
+
+- [#181](https://github.com/AshikNesin/groot/pull/181) [`63e6b2c`](https://github.com/AshikNesin/groot/commit/63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(core, shell): a remote MCP server out of the box, with OAuth 2.1 and API keys
+  
+  Every app now serves the Model Context Protocol at `/mcp` over Streamable HTTP
+  (the 2026-07-28 revision: no sessions, `server/discover`), with 2025-era
+  clients served statelessly unless `config.mcp.legacyClients` is off. There is
+  no HTTP+SSE transport. `createMcpRoutes({ server })` in
+  `@groot/core/mcp/mcp.routes` mounts it; the app registers tools in
+  `apps/web/src/server/mcp/server.ts` (todo tools and `whoami` ship as examples).
+  
+  Clients sign in through a built-in OAuth 2.1 authorization server (PKCE S256,
+  Client ID Metadata Documents, dynamic client registration, RFC 8707
+  resources, RFC 9207 `iss`, rotating refresh tokens, revocation, RFC 9728 and
+  RFC 8414 discovery) with a consent page at `/connect`, or with an API key
+  (`Authorization: Bearer groot_sk_…`). Settings gains an MCP section: the
+  endpoint URL, API keys, and connected apps. New tables `api_keys`,
+  `oauth_clients` and `oauth_grants` come with migration `0008`. Workers route
+  `/mcp`, `/oauth/*` and `/.well-known/*` to the Worker (`run_worker_first`).
+
+- [#183](https://github.com/AshikNesin/groot/pull/183) [`e043e05`](https://github.com/AshikNesin/groot/commit/e043e051dc111145eec037d4277422c963a07680) Thanks [@AshikNesin](https://github.com/AshikNesin)! - feat(core, shell): download a storage folder as a streamed ZIP
+  
+  `GET /api/v1/storage/folders/download?folderPath=docs/` returns the folder
+  (sub-folders and empty folders included) as a ZIP, or the whole bucket when
+  `folderPath` is omitted. The archive is streamed: each file is opened when the
+  archive reaches it and copied through chunk by chunk, so memory holds one
+  chunk, not the folder, on Node and Workers alike. Entries are stored, not
+  deflated (no CPU cost), so `Content-Length` is exact and browsers show
+  progress. Classic ZIP limits apply: 65,535 entries and 4 GiB (`413` past them).
+  
+  `StorageAdapter` gains an optional `stream(key)`, implemented by all three
+  adapters; `openStream(adapter, key)` falls back to `get` for an adapter
+  without it, so custom adapters keep working unchanged. Folder rows in the
+  storage page gain a "Download" action that lets the browser stream the ZIP
+  straight to disk. `buildUrl` is now exported from `@groot/shell/lib/api`.
+
+### Patch Changes
+
+- [#187](https://github.com/AshikNesin/groot/pull/187) [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix: clear React Doctor findings that have a local fix
+  
+  The jobs table splits its empty, error, and loading states out of the list component. The shell account menu is its own component, and the code editor keeps one empty link-range list so its extension memo is stable. A command-menu row resolves its data outside the row component. Dialog, alert dialog, tabs, tooltip, the fluid highlight, and the command menu render Motion through `m` inside `LazyMotion`. Dialog tests name the dialog with `DialogTitle`.
+
+- [#186](https://github.com/AshikNesin/groot/pull/186) [`609680b`](https://github.com/AshikNesin/groot/commit/609680b7c83a59ba6005a03814a8aee961592f51) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(shell): save the folder ZIP from a blob
+  
+  After checking the response, the storage page still handed the folder ZIP
+  URL to the browser to download, and in some browsers that did nothing.
+  `downloadFolder()` now reads the archive from the one request it makes and
+  saves it through a blob URL, as `downloadFile()` does, with a "Downloaded"
+  toast; errors still reject. `storageApi.folderZip()` is new. Blob URLs are
+  revoked after a delay instead of at once. Removes `apiClient.getResponse()`,
+  added in the previous patch and now unused.
+
+- [#185](https://github.com/AshikNesin/groot/pull/185) [`ef0bba7`](https://github.com/AshikNesin/groot/commit/ef0bba79796684a570f919f6ee6dca5b0762685b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - fix(shell): folder ZIP download reports server errors
+  
+  The storage page handed the folder ZIP URL straight to the browser through a
+  link, so an error response (404, a 429 from the storage rate limiter, a 500)
+  was saved as `download.json` with no message on the page. `downloadFolder()`
+  now requests the ZIP first: on an error it rejects with the `ApiError`, shown
+  as a "Download failed" toast, and saves nothing; on success it cancels that
+  read and hands the URL to the browser, which still streams the archive to
+  disk. `downloadFolder()` now returns a promise. `apiClient.getResponse()` is
+  new: a GET whose body the caller reads or cancels.
+- Updated dependencies [[`1dfb13a`](https://github.com/AshikNesin/groot/commit/1dfb13aa5f8d6d8af7e5178754e7b1969a652c65), [`63e6b2c`](https://github.com/AshikNesin/groot/commit/63e6b2ca5bf6b38abe3996e84e52cfa9817e48d3), [`73cbd66`](https://github.com/AshikNesin/groot/commit/73cbd6615058edb5877aa02a13cf0a902c8e5d39), [`e043e05`](https://github.com/AshikNesin/groot/commit/e043e051dc111145eec037d4277422c963a07680), [`4484f60`](https://github.com/AshikNesin/groot/commit/4484f60845e773665bdf9ee7a2c86b5ecdc5d005)]:
+  - @groot/core@2.5.0
+  - @groot/ui@2.0.1
+
 ## 3.2.1
 
 ### Patch Changes
