@@ -11,7 +11,7 @@ generation, no queue broker, no YAML config, no env loader.
 <p>
   <img src="https://img.shields.io/badge/TypeScript-6-blue?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Node-24-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node" />
-  <img src="https://img.shields.io/badge/Hono-4-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono" />
+  <img src="https://img.shields.io/badge/Hono-5-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/Drizzle-ORM-C5F74F?style=flat-square&logo=drizzle&logoColor=black" alt="Drizzle" />
   <img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
@@ -46,7 +46,7 @@ The app runs at `http://localhost:3000`. For a named HTTPS URL
 
 | Layer   | Technology                                                                                   |
 | ------- | -------------------------------------------------------------------------------------------- |
-| Server  | Hono 4, TypeScript, Drizzle ORM on SQLite (better-sqlite3 on Node, D1 on Workers), Zod, jose |
+| Server  | Hono 5, TypeScript, Drizzle ORM on SQLite (better-sqlite3 on Node, D1 on Workers), Zod, jose |
 | Client  | React 19, Vite+, React Router 7, React Query, Zustand, Tailwind v4                           |
 | Auth    | JWT (httpOnly cookie or bearer) + passkeys (WebAuthn); PBKDF2-SHA256 passwords               |
 | Jobs    | The `jobs` table is the queue: Node poller or Workers cron trigger, dashboard UI             |

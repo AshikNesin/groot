@@ -71,11 +71,12 @@ function oauthError(c: AppContext, failure: OAuthFailure) {
 /** The form fields of an OAuth POST: urlencoded per RFC 6749, JSON tolerated. */
 async function readForm(c: AppContext): Promise<Record<string, string | undefined>> {
   const type = c.req.header("content-type") ?? "";
-  const raw: Record<string, unknown> = type.includes("application/json")
+  const raw: unknown = type.includes("application/json")
     ? await c.req.json().catch(() => ({}))
     : await c.req.parseBody().catch(() => ({}));
   const form: Record<string, string | undefined> = {};
-  for (const [key, value] of Object.entries(raw ?? {})) {
+  if (raw === null || typeof raw !== "object") return form;
+  for (const [key, value] of Object.entries(raw)) {
     if (typeof value === "string") form[key] = value;
   }
   return form;

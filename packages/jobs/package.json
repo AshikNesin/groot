@@ -52,7 +52,7 @@
     "console-feed": "^3.8.0",
     "croner": "^11.0.0",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.17",
+    "hono": "^5.0.0",
     "lucide-react": "^1.61.0",
     "nuqs": "^2.10.2",
     "react": "^19.3.1",
