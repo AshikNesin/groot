@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS_SECTIONS: SettingsSection[] = [
     icon: UserRound,
     description: "Your profile and sign-in identity.",
     keywords: ["profile", "user", "me"],
-    items: [{ label: "Name" }, { label: "Email" }, { label: "User ID" }],
+    items: [{ label: "Name" }, { label: "Email" }],
     element: <AccountSettings />,
   },
   {
