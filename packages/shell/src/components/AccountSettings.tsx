@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@groot/ui/card";
 import { DataField, DataFields } from "@groot/ui/display";
-import { Text, monoClass } from "@groot/ui/typography";
+import { Text } from "@groot/ui/typography";
 import { useAuthStore } from "@groot/shell/store/auth";
 
 /** The signed-in user's profile, read-only. */
@@ -27,15 +27,12 @@ export function AccountSettings() {
         </div>
       </CardContent>
       <CardContent className="border-t pt-4">
-        <DataFields columns={3}>
+        <DataFields columns={2}>
           <DataField label="Name">
             {name || <span className="text-muted-foreground">Not set</span>}
           </DataField>
           <DataField label="Email" valueClassName="truncate">
             {user.email}
-          </DataField>
-          <DataField label="User ID" valueClassName={monoClass}>
-            {user.id}
           </DataField>
         </DataFields>
       </CardContent>
