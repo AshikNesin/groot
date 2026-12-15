@@ -15,6 +15,11 @@
  * under 4 GiB in all. `zipSize()` throws a `ZipLimitError` past either.
  */
 
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+
+dayjs.extend(utc);
+
 /** One archive member. A name ending in `/` is a directory, with no body. */
 export interface ZipEntry {
   name: string;
@@ -64,11 +69,12 @@ export function crc32(bytes: Uint8Array, crc = 0): number {
 
 /** MS-DOS date and time (2-second resolution, 1980 to 2107), from UTC fields. */
 function dosDateTime(date: Date | null): { time: number; date: number } {
-  const d = date && date.getUTCFullYear() >= 1980 ? date : new Date(Date.UTC(1980, 0, 1));
-  const year = Math.min(d.getUTCFullYear(), 2107);
+  const parsed = date ? dayjs.utc(date) : null;
+  const d = parsed && parsed.year() >= 1980 ? parsed : dayjs.utc("1980-01-01T00:00:00Z");
+  const year = Math.min(d.year(), 2107);
   return {
-    time: (d.getUTCHours() << 11) | (d.getUTCMinutes() << 5) | (d.getUTCSeconds() >> 1),
-    date: ((year - 1980) << 9) | ((d.getUTCMonth() + 1) << 5) | d.getUTCDate(),
+    time: (d.hour() << 11) | (d.minute() << 5) | (d.second() >> 1),
+    date: ((year - 1980) << 9) | ((d.month() + 1) << 5) | d.date(),
   };
 }
 

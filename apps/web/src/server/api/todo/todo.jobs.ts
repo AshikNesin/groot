@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { and, count, eq, lt } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { registerJobHandler, type JobContext } from "@groot/jobs/server";
@@ -16,7 +17,7 @@ const DEFAULT_DAYS_TO_KEEP = 30;
 /** Delete todos completed more than `daysToKeep` days ago (default 30). */
 async function todoCleanupHandler(job: JobContext<TodoCleanupJobData>) {
   const daysToKeep = job.data?.daysToKeep ?? DEFAULT_DAYS_TO_KEEP;
-  const cutoff = new Date(Date.now() - daysToKeep * 24 * 60 * 60 * 1000);
+  const cutoff = dayjs().subtract(daysToKeep, "day").toDate();
 
   const deleted = await db
     .delete(todos)

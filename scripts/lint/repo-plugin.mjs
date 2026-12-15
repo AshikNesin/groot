@@ -65,6 +65,70 @@ const SESSION_INVALID_NAMES = new Set(["sessionInvalid", "SESSION_INVALID"]);
 const SESSION_INVALID_MESSAGE =
   "R9: only the session guard (packages/core/src/session/index.ts) throws sessionInvalid() or sets the SESSION_INVALID code, because the client signs the owner out on it. For a wrong password, passkey or other credential failure, throw a plain Boom.unauthorized.";
 
+const DATE_MUTATORS = new Set([
+  "setFullYear",
+  "setYear",
+  "setMonth",
+  "setDate",
+  "setHours",
+  "setMinutes",
+  "setSeconds",
+  "setMilliseconds",
+  "setTime",
+  "setUTCFullYear",
+  "setUTCMonth",
+  "setUTCDate",
+  "setUTCHours",
+  "setUTCMinutes",
+  "setUTCSeconds",
+  "setUTCMilliseconds",
+]);
+
+const DATE_PART_GETTERS = new Set([
+  "getFullYear",
+  "getYear",
+  "getMonth",
+  "getDate",
+  "getDay",
+  "getHours",
+  "getMinutes",
+  "getSeconds",
+  "getMilliseconds",
+  "getTimezoneOffset",
+  "getUTCFullYear",
+  "getUTCMonth",
+  "getUTCDate",
+  "getUTCDay",
+  "getUTCHours",
+  "getUTCMinutes",
+  "getUTCSeconds",
+  "getUTCMilliseconds",
+]);
+
+const isDateGlobal = (node) => {
+  const target = unparenthesized(node);
+  return (
+    (target.type === "Identifier" && target.name === "Date") ||
+    (target.type === "MemberExpression" &&
+      !target.computed &&
+      target.object.type === "Identifier" &&
+      target.object.name === "globalThis" &&
+      target.property.name === "Date")
+  );
+};
+
+const memberName = (node) =>
+  node.computed
+    ? node.property.type === "Literal" && typeof node.property.value === "string"
+      ? node.property.value
+      : null
+    : node.property.type === "Identifier"
+      ? node.property.name
+      : null;
+
+const MANUAL_DATE_OPS_MESSAGE =
+  "R11: use `dayjs` for date/time manipulation, arithmetic, and part extraction instead of manual Date mutators, part getters, Date.UTC(), or `new Date(...)` arithmetic. Simple timestamps (`Date.now()`, `new Date()`, `.toISOString()`) are allowed.";
+
 const staticString = (node, lookup) => {
   switch (node.type) {
     case "Literal":
@@ -269,6 +333,42 @@ export default {
                 node: el,
                 message: `R5c: Breadcrumbs renders each crumb in its own <li> and places the separators, so <${jsxName(el)}> inside it nests an <li> in an <li>. Pass the link or button itself: <Breadcrumbs page="Current"><Link to="/parent">Parent</Link></Breadcrumbs>.`,
               });
+            }
+          },
+        };
+      },
+    },
+    "no-manual-date-ops": {
+      create(context) {
+        const report = (node) => context.report({ node, message: MANUAL_DATE_OPS_MESSAGE });
+        return {
+          CallExpression(node) {
+            const callee = unparenthesized(node.callee);
+            if (callee.type !== "MemberExpression") return;
+            const name = memberName(callee);
+            if (!name) return;
+            if (DATE_MUTATORS.has(name) || DATE_PART_GETTERS.has(name)) {
+              report(node);
+              return;
+            }
+            if (name === "UTC" && isDateGlobal(callee.object)) {
+              report(node);
+            }
+          },
+          NewExpression(node) {
+            if (!isDateGlobal(node.callee)) return;
+            if (node.arguments.length >= 2) {
+              report(node);
+              return;
+            }
+            if (node.arguments.length === 1) {
+              const arg = unparenthesized(node.arguments[0]);
+              if (
+                arg.type === "BinaryExpression" &&
+                (arg.operator === "+" || arg.operator === "-")
+              ) {
+                report(node);
+              }
             }
           },
         };

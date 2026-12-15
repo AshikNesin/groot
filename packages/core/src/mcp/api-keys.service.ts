@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
 import { db, apiKeys, users, type ApiKeyRow } from "../database";
 import { Boom } from "../errors";
@@ -5,7 +6,6 @@ import { hashToken, randomToken, TOKEN_PREFIX } from "./tokens";
 import type { ApiKey, CreatedApiKey } from "./mcp.schema";
 import type { AuthUser } from "../types";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** `lastUsedAt` is refreshed at most this often, so a busy key is not one write per call. */
 const TOUCH_INTERVAL_MS = 60 * 1000;
 /** Characters of the key kept for display: the prefix and four more. */
@@ -49,7 +49,7 @@ export async function createApiKey({
       name,
       prefix: secret.slice(0, DISPLAY_LENGTH),
       keyHash: await hashToken(secret),
-      expiresAt: expiresInDays ? new Date(Date.now() + expiresInDays * DAY_MS) : null,
+      expiresAt: expiresInDays ? dayjs().add(expiresInDays, "day").toDate() : null,
     })
     .returning();
   return { apiKey: toApiKey(row!), secret };
@@ -78,16 +78,19 @@ export async function verifyApiKey(
     .where(eq(apiKeys.keyHash, await hashToken(secret)))
     .limit(1);
   if (!row) return undefined;
-  const now = Date.now();
-  if (row.key.expiresAt && row.key.expiresAt.getTime() <= now) return undefined;
+  const now = dayjs();
+  if (row.key.expiresAt && row.key.expiresAt.getTime() <= now.valueOf()) return undefined;
 
   await db
     .update(apiKeys)
-    .set({ lastUsedAt: new Date(now) })
+    .set({ lastUsedAt: now.toDate() })
     .where(
       and(
         eq(apiKeys.id, row.key.id),
-        or(isNull(apiKeys.lastUsedAt), lt(apiKeys.lastUsedAt, new Date(now - TOUCH_INTERVAL_MS))),
+        or(
+          isNull(apiKeys.lastUsedAt),
+          lt(apiKeys.lastUsedAt, now.subtract(TOUCH_INTERVAL_MS, "millisecond").toDate()),
+        ),
       ),
     );
   return {

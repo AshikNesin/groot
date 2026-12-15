@@ -231,6 +231,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     ],
     enabled: true,
   },
+  {
+    id: "R11",
+    kind: "plugin",
+    scope: "**",
+    rule: "repo/no-manual-date-ops",
+    except: [
+      "scripts/**",
+      "tests/**",
+      ".agents/**",
+      ".claude/**",
+      ".groot/**",
+      "**/*.config.ts",
+      "**/*.config.*.ts",
+    ],
+    enabled: true,
+  },
 ];
 
 /** The AGENTS.md rule ids the enabled rules enforce. */
