@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { eq, lt, lte, gt, and, or, isNull, isNotNull, sql } from "drizzle-orm";
 import { db, kv as kvTable } from "../database";
 
@@ -66,7 +67,7 @@ export function createKvStore(namespace = ""): KvStore {
     },
 
     async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
-      const expiresAt = ttlMs ? new Date(Date.now() + ttlMs) : null;
+      const expiresAt = ttlMs ? dayjs().add(ttlMs, "millisecond").toDate() : null;
       const encoded = JSON.stringify(value);
       await db
         .insert(kvTable)
@@ -75,7 +76,7 @@ export function createKvStore(namespace = ""): KvStore {
     },
 
     async add<T>(key: string, value: T, ttlMs?: number): Promise<boolean> {
-      const expiresAt = ttlMs ? new Date(Date.now() + ttlMs) : null;
+      const expiresAt = ttlMs ? dayjs().add(ttlMs, "millisecond").toDate() : null;
       const encoded = JSON.stringify(value);
       const written = await db
         .insert(kvTable)
@@ -115,10 +116,11 @@ export function createKvStore(namespace = ""): KvStore {
     },
 
     async claim(key: string, intervalMs: number): Promise<boolean> {
-      const nowMs = Date.now();
+      const now = dayjs();
+      const nowMs = now.valueOf();
       const value = JSON.stringify(nowMs);
       // The row expires when the claim does, so the sweep removes stale keys.
-      const expiresAt = new Date(nowMs + intervalMs);
+      const expiresAt = now.add(intervalMs, "millisecond").toDate();
       const claimed = await db
         .insert(kvTable)
         .values({ key: full(key), value, expiresAt })

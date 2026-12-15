@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { and, asc, desc, eq, inArray, isNull, lte, type SQL } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { Boom, reportError } from "@groot/core/errors";
@@ -133,7 +134,7 @@ export function afterFailedAttempt(
   if (job.retryCount < job.retryLimit) {
     const delayMs = Math.min(job.retryDelay * 1000 * 2 ** job.retryCount, MAX_RETRY_DELAY_MS);
     return {
-      ...toCreated(new Date(now.getTime() + delayMs)),
+      ...toCreated(dayjs(now).add(delayMs, "millisecond").toDate()),
       retryCount: job.retryCount + 1,
       error,
     };
@@ -220,7 +221,11 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
           priority: spec.priority ?? defaults.priority,
           retryLimit: spec.retryLimit ?? defaults.retryLimit,
           retryDelay: spec.retryDelaySeconds ?? defaults.retryDelaySeconds,
-          runAt: spec.runAt ?? new Date(Date.now() + (spec.delaySeconds ?? 0) * 1000),
+          runAt:
+            spec.runAt ??
+            dayjs()
+              .add(spec.delaySeconds ?? 0, "second")
+              .toDate(),
           singletonKey: spec.singletonKey ?? null,
         })
         .returning();

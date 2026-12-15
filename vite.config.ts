@@ -130,7 +130,7 @@ export default defineConfig({
   lint: {
     ignorePatterns: ["dist/**", "node_modules/**"],
     rules: { "no-unused-vars": "error" },
-    // R1-R9 of the AGENTS.md rule table; scripts/lint/boundaries.ts builds them.
+    // R1-R11 of the AGENTS.md rule table; scripts/lint/boundaries.ts builds them.
     overrides: boundaryOverrides("./scripts/lint/repo-plugin.mjs"),
   },
 

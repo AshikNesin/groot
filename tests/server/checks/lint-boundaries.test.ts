@@ -491,6 +491,52 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'import { db } from "@groot/core/database";\nexport const d = db;\n',
     rules: [],
   },
+  "apps/web/src/server/r11-setter-fail.ts": {
+    source:
+      "export const tomorrow = () => {\n  const d = new Date();\n  d.setDate(d.getDate() + 1);\n  return d;\n};\n",
+    rules: ["R11", "R11"],
+    mentions: "use `dayjs`",
+  },
+  "packages/core/src/r11-utc-setter-fail.ts": {
+    source:
+      "export const midnight = (d: Date) => {\n  d.setUTCHours(0, 0, 0, 0);\n  return d;\n};\n",
+    rules: ["R11"],
+  },
+  "packages/core/src/r11-computed-setter-fail.ts": {
+    source: 'export const shift = (d: Date) => d["setMinutes"](30);\n',
+    rules: ["R11"],
+  },
+  "packages/core/src/r11-getter-fail.ts": {
+    source: "export const yearOf = (d: Date) => d.getUTCFullYear();\n",
+    rules: ["R11"],
+  },
+  "packages/jobs/src/server/r11-date-arithmetic-fail.ts": {
+    source: "export const later = (ms: number) => new Date(Date.now() + ms);\n",
+    rules: ["R11"],
+    mentions: "use `dayjs`",
+  },
+  "packages/jobs/src/server/r11-gettime-arithmetic-fail.ts": {
+    source:
+      "export const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);\n",
+    rules: ["R11"],
+  },
+  "packages/core/src/r11-multi-arg-date-fail.ts": {
+    source: "export const epoch = new Date(2026, 0, 1);\n",
+    rules: ["R11"],
+  },
+  "packages/core/src/r11-date-utc-fail.ts": {
+    source: "export const epochMs = Date.UTC(2026, 0, 1);\n",
+    rules: ["R11"],
+  },
+  "packages/core/src/r11-pass.ts": {
+    source:
+      "export const now = () => new Date();\nexport const iso = () => new Date().toISOString();\nexport const fromTs = (ts: number) => new Date(ts);\nexport const elapsed = (start: number) => Date.now() - start;\nexport const compare = (a: Date, b: Date) => a.getTime() - b.getTime();\n",
+    rules: [],
+  },
+  "tests/server/r11-test-pass.ts": {
+    source: "export const d = new Date(Date.now() + 1000);\n",
+    rules: [],
+  },
 };
 
 type Diagnostic = { filename: string; message: string; help?: string };
@@ -524,7 +570,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 describe("boundary lint rules", () => {
   it.each(Object.entries(FIXTURES))("%s", (file, { rules, mentions }) => {
     const texts = findings.get(file) ?? [];
-    const fired = texts.map((t) => /\b(R\d[a-z]?): /.exec(t)?.[1]).toSorted();
+    const fired = texts.map((t) => /\b(R\d+[a-z]?): /.exec(t)?.[1]).toSorted();
     expect(fired, texts.join("\n")).toEqual(rules);
     if (mentions) expect(texts.join("\n")).toContain(mentions);
   });

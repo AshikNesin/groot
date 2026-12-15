@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { Cron } from "croner";
 import { db } from "@groot/core/database";
@@ -229,7 +230,7 @@ export class JobRunner {
    * the same retry policy, log line and report as a handler failure.
    */
   async #recoverStuckJobs(now: Date): Promise<void> {
-    const cutoff = new Date(now.getTime() - config.jobs.activeTimeoutSeconds * 1000);
+    const cutoff = dayjs(now).subtract(config.jobs.activeTimeoutSeconds, "second").toDate();
     const stuck = await db
       .select()
       .from(jobs)
@@ -318,7 +319,7 @@ export function nextCronRun(cron: string, from: Date, timezone?: string | null):
  * statement uses an index, so the cost follows what is deleted, not table size.
  */
 export async function housekeeping(now: Date = new Date()): Promise<void> {
-  const cutoff = new Date(now.getTime() - config.jobs.keepCompletedDays * 24 * 60 * 60 * 1000);
+  const cutoff = dayjs(now).subtract(config.jobs.keepCompletedDays, "day").toDate();
   await deleteJobsWhere(
     and(inArray(jobs.state, ["completed", "cancelled"]), lt(jobs.completedAt, cutoff)),
   );

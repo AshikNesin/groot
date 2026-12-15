@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
 import { config } from "../config";
 import { db, oauthGrants, users } from "../database";
@@ -248,7 +249,7 @@ export interface TokenResponse {
 }
 
 async function mintTokens() {
-  const now = Date.now();
+  const now = dayjs();
   const accessToken = randomToken(TOKEN_PREFIX.accessToken);
   const refreshToken = randomToken(TOKEN_PREFIX.refreshToken);
   return {
@@ -256,9 +257,9 @@ async function mintTokens() {
     refreshToken,
     columns: {
       accessTokenHash: await hashToken(accessToken),
-      accessTokenExpiresAt: new Date(now + config.mcp.accessTokenTtlSeconds * 1000),
+      accessTokenExpiresAt: now.add(config.mcp.accessTokenTtlSeconds, "second").toDate(),
       refreshTokenHash: await hashToken(refreshToken),
-      refreshTokenExpiresAt: new Date(now + config.mcp.refreshTokenTtlSeconds * 1000),
+      refreshTokenExpiresAt: now.add(config.mcp.refreshTokenTtlSeconds, "second").toDate(),
     },
   };
 }
@@ -402,17 +403,17 @@ export async function verifyAccessToken(token: string): Promise<VerifiedAccessTo
     .where(eq(oauthGrants.accessTokenHash, await hashToken(token)))
     .limit(1);
   if (!row) return undefined;
-  const now = Date.now();
-  if (row.grant.accessTokenExpiresAt.getTime() <= now) return undefined;
+  const now = dayjs();
+  if (row.grant.accessTokenExpiresAt.getTime() <= now.valueOf()) return undefined;
   await db
     .update(oauthGrants)
-    .set({ lastUsedAt: new Date(now) })
+    .set({ lastUsedAt: now.toDate() })
     .where(
       and(
         eq(oauthGrants.id, row.grant.id),
         or(
           isNull(oauthGrants.lastUsedAt),
-          lt(oauthGrants.lastUsedAt, new Date(now - TOUCH_INTERVAL_MS)),
+          lt(oauthGrants.lastUsedAt, now.subtract(TOUCH_INTERVAL_MS, "millisecond").toDate()),
         ),
       ),
     );
