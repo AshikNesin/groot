@@ -113,3 +113,7 @@ dry run) · `pnpm groot:sync` (apply boilerplate updates) · `pnpm groot:check`
 [groot sync](./docs/guides/sync.md) ·
 [Setup](./docs/setup-guide.md), [`.env.example`](./.env.example),
 [`packages/core/src/env.ts`](./packages/core/src/env.ts)
+
+## Scope
+
+If you find a bug unrelated to the changes you're making, mention it briefly and open a new issue to track it. Don't stop to fix it.
