@@ -141,8 +141,14 @@ export function defaultCommandMenuFilter(item: CommandMenuItemData, query: strin
   return words.every((word) => haystack.includes(word));
 }
 
+/** The section that leads while typing: rows whose label starts with the
+ *  query, so typing a name and pressing Enter opens that name. */
+const BEST_MATCHES_LABEL = "Best matches";
+
 /** Groups the visible rows into sections, suggestions first while the query
- *  is empty. Exported for the unit test. */
+ *  is empty. With a query, rows whose label starts with it lead under
+ *  "Best matches", in their groups' order, when other rows match less well.
+ *  Exported for the unit test. */
 export function sectionRows(
   visible: readonly CommandMenuItemData[],
   suggestions: readonly string[] | undefined,
@@ -171,8 +177,23 @@ export function sectionRows(
       if (item) push(suggestionsLabel, "suggestions", item);
     }
   }
+  const typed = query.trim().toLowerCase();
+  const leads = new Set(
+    typed === ""
+      ? []
+      : visible
+          .filter((item) => item.label.toLowerCase().startsWith(typed))
+          .map((item) => item.value),
+  );
+  if (leads.size > 0 && leads.size < visible.length) {
+    for (const item of visible) {
+      if (leads.has(item.value)) push(BEST_MATCHES_LABEL, "best-matches", item);
+    }
+  } else {
+    leads.clear();
+  }
   for (const item of visible) {
-    if (suggested.has(item.value)) continue;
+    if (suggested.has(item.value) || leads.has(item.value)) continue;
     push(item.group ?? null, item.group ? `group:${item.group}` : "ungrouped", item);
   }
   for (const section of sections) {

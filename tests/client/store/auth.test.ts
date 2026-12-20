@@ -40,6 +40,26 @@ afterEach(() => {
 });
 
 describe("session", () => {
+  it("shares one /auth/me request between checks made at the same time", async () => {
+    let calls = 0;
+    serve({
+      "/auth/me": () => {
+        calls += 1;
+        return ok(USER);
+      },
+    });
+    await Promise.all([
+      useAuthStore.getState().checkAuth(),
+      useAuthStore.getState().checkAuth(),
+      useAuthStore.getState().checkAuth(),
+    ]);
+    expect(calls).toBe(1);
+    expect(useAuthStore.getState()).toMatchObject({ user: USER, hasCheckedAuth: true });
+
+    await useAuthStore.getState().checkAuth();
+    expect(calls).toBe(2);
+  });
+
   it("signs in with a password and starts a new generation", async () => {
     serve({ "/auth/login": ok({ token: "t", user: USER }) });
     const generation = useAuthStore.getState().generation;

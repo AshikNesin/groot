@@ -75,6 +75,8 @@ export interface StorageBrowser {
   /** The open folder's listing, folders first. */
   files: StorageFile[];
   isLoading: boolean;
+  /** Why the listing failed to load, while there is no earlier listing to show. */
+  loadError: string | null;
   /** The open folder: `""` for the root, else a path ending with `/`. */
   path: string;
   crumbs: StorageCrumb[];
@@ -345,6 +347,12 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   return {
     files,
     isLoading: listing.isLoading,
+    loadError:
+      listing.isError && !listing.data
+        ? listing.error instanceof Error
+          ? listing.error.message
+          : "The files could not be listed."
+        : null,
     path,
     crumbs,
     selection,

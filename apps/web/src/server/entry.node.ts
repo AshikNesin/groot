@@ -8,6 +8,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { env } from "@groot/core/env";
 import { config } from "@groot/core/config";
 import { logger } from "@groot/core/logger";
+import { startLogExportFromEnv } from "@groot/core/logger/otlp";
 import { markShuttingDown } from "@groot/core/app";
 import { memoryRateLimitStore } from "@groot/core/rate-limit/store";
 import { peerClientAddress } from "@groot/core/utils/client-ip";
@@ -59,6 +60,9 @@ if (config.sentry.dsn) {
   });
   captureException = (error, extra) => Sentry.captureException(error, { extra });
 }
+// OpenTelemetry log export, on when OTEL_EXPORTER_OTLP_(LOGS_)ENDPOINT is set.
+const logExport = startLogExportFromEnv();
+
 const port = config.app.port;
 const clientRoot = path.resolve(process.cwd(), "apps/web");
 
@@ -102,6 +106,7 @@ async function main(): Promise<void> {
     if (isProduction) await new Promise((r) => setTimeout(r, 2000));
     await stopWorkers();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await logExport?.stop();
     process.exit(0);
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) {

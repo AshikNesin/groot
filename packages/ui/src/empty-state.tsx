@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "./lib/utils";
+import { Button } from "./button";
 
 /**
  * Canonical empty / error state — the single source of truth for "there is
@@ -58,12 +59,33 @@ export function EmptyState({
 
 type ErrorStateProps = Omit<EmptyStateProps, "variant" | "icon"> & {
   icon?: LucideIcon;
+  /** Renders a Retry button that calls this (unless `action` replaces it). */
+  onRetry?: () => unknown;
 };
 
 /**
  * {@link EmptyState} preset for failed loads: destructive tint plus a default
- * warning icon. Pass `action` to surface a retry control.
+ * warning icon. Pass `onRetry` for a Retry button, or `action` for your own.
  */
-export function ErrorState({ icon = AlertCircle, title, ...props }: ErrorStateProps) {
-  return <EmptyState icon={icon} title={title} variant="destructive" {...props} />;
+export function ErrorState({
+  icon = AlertCircle,
+  title,
+  onRetry,
+  action,
+  ...props
+}: ErrorStateProps) {
+  const retry = onRetry && (
+    <Button variant="outline" onClick={() => void onRetry()}>
+      Retry
+    </Button>
+  );
+  return (
+    <EmptyState
+      icon={icon}
+      title={title}
+      variant="destructive"
+      action={action ?? retry}
+      {...props}
+    />
+  );
 }

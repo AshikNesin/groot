@@ -54,6 +54,12 @@ describe("auth API", () => {
       json: { email: "nobody@example.com", password: "whatever-1" },
     });
     expect(unknown.status).toBe(401);
+    const short = await api(app, "/api/v1/auth/login", {
+      method: "POST",
+      json: { email, password: "abc" },
+    });
+    expect(short.status).toBe(401);
+    expect(short.body.error?.code).toBe("UNAUTHORIZED");
     expect((await api(app, "/api/v1/auth/me")).status).toBe(401);
     expect((await api(app, "/api/v1/auth/me", { token: "garbage" })).status).toBe(401);
     expect((await api(app, "/api/v1/todos")).status).toBe(401);

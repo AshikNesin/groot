@@ -9,13 +9,15 @@ import { cn } from "./lib/utils";
 import { useModalPresence } from "./motion";
 import { Button } from "./button";
 import { XIcon } from "lucide-react";
+import { useBackToClose } from "./use-back-to-close";
 
 /**
  * Modal dialog with Fluid Functionalism's motion
  * (https://www.fluidfunctionalism.com/docs/dialog): the overlay fades and the
  * panel springs in from 97% scale, then leaves on a quicker exit while it
  * stays mounted, so closing animates instead of vanishing. Base UI still owns
- * focus trapping, scroll lock, dismissal and the ARIA wiring.
+ * focus trapping, scroll lock, dismissal and the ARIA wiring. Browser Back
+ * closes an open dialog (`useBackToClose`) unless `closeOnBack` is false.
  */
 
 /** The dimmed backdrop behind a modal panel. */
@@ -60,9 +62,12 @@ function Dialog({
   open: controlledOpen,
   defaultOpen,
   onOpenChange,
+  closeOnBack = true,
   ...props
 }: Omit<React.ComponentProps<typeof DialogPrimitive.Root>, "onOpenChange"> & {
   onOpenChange?: (open: boolean) => void;
+  /** Browser Back closes the open dialog instead of leaving the page. @default true */
+  closeOnBack?: boolean;
 }) {
   // The Root is always controlled so the content can follow `open` through
   // its exit; an uncontrolled dialog keeps its state here, and the caller's
@@ -78,6 +83,11 @@ function Dialog({
     setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
+  const close = React.useCallback(() => {
+    setUncontrolledOpen(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
+  useBackToClose(open && closeOnBack, close);
   return (
     <DialogOpenContext.Provider value={open}>
       <DialogPointerDismissContext.Provider value={pointerDismiss}>
@@ -226,18 +236,29 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 
 function DialogFooter({
   className,
+  start,
   showCloseButton = false,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
+  /** Secondary actions pinned to the footer's left edge (stacked last on phones), e.g. Delete. */
+  start?: React.ReactNode;
   showCloseButton?: boolean;
 }) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+      className={cn(
+        "flex shrink-0 flex-col-reverse gap-2 max-sm:*:w-full sm:flex-row sm:items-center sm:justify-end",
+        className,
+      )}
       {...props}
     >
+      {start && (
+        <div className="flex flex-col gap-2 max-sm:*:w-full sm:mr-auto sm:flex-row sm:items-center">
+          {start}
+        </div>
+      )}
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>

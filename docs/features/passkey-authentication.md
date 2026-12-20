@@ -40,9 +40,10 @@ register any number of passkeys; the last one cannot be deleted.
 
 The relying party comes from `RP_NAME`, `RP_ID` and `ORIGIN` through
 `config.passkey`; defaults are in the [setup guide](../setup-guide.md).
-`RP_ID` is the bare domain (no scheme or port) and `ORIGIN` the full origin
-the browser shows (`https://your-domain`); production refuses to boot without
-both. Under `pnpm dev:portless` set `RP_ID=groot.localhost` and
+`ORIGIN` is the full origin the browser shows (`https://your-domain`) and
+production refuses to boot without it. `RP_ID`, the bare domain (no scheme or
+port), defaults to `ORIGIN`'s hostname; set it only to share passkeys with a
+parent domain. Under `pnpm dev:portless` set `RP_ID=groot.localhost` and
 `ORIGIN=https://groot.localhost` in `.env` (see
 [portless](../guides/portless-https.md)). On Cloudflare they are `vars` in
 `wrangler.jsonc`. WebAuthn needs HTTPS everywhere except `localhost`.

@@ -7,11 +7,14 @@ const emailField = z.email("Invalid email address");
 const passwordField = z.string().min(6, "Password must be at least 6 characters");
 
 /**
- * Login schema
+ * Login schema. The password only has to be present: the length rule is for
+ * new passwords, and applying it here would refuse a short wrong guess with a
+ * policy message instead of "invalid credentials", and lock out an account
+ * whose password predates the rule.
  */
 export const loginSchema = z.object({
   email: emailField,
-  password: passwordField,
+  password: z.string().min(1, "Enter your password"),
 });
 
 export type LoginDTO = z.infer<typeof loginSchema>;

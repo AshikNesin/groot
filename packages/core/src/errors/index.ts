@@ -176,7 +176,14 @@ export const Boom = {
   /** 429 Too Many Requests */
   tooManyRequests: createFactory(429),
 
-  /** 502 Bad Gateway */
+  /**
+   * 424 Failed Dependency: a service this app calls failed, and the message
+   * says why. Use it rather than 502/504, which Cloudflare's proxy replaces
+   * with its own error page, hiding the message.
+   */
+  upstreamFailed: createFactory(424),
+
+  /** 502 Bad Gateway. The error handler answers it as 424 (see `upstreamFailed`). */
   badGateway: createFactory(502),
 
   /** 503 Service Unavailable */

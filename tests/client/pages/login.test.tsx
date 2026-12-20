@@ -106,4 +106,23 @@ describe("Login sign-in", () => {
     pending.resolve(USER);
     expect(await screen.findByText("home")).toBeInTheDocument();
   });
+
+  it("sends a short password to the server instead of applying the sign-up length rule", async () => {
+    const login = vi.fn(async () => {
+      throw new Error("Invalid credentials");
+    });
+    useAuthStore.setState({ login });
+    const user = userEvent.setup();
+    renderLogin();
+
+    const email = await screen.findByLabelText("Email");
+    await user.clear(email);
+    await user.type(email, "demo@example.com");
+    await user.clear(screen.getByLabelText("Password"));
+    await user.type(screen.getByLabelText("Password"), "abc");
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+
+    await waitFor(() => expect(login).toHaveBeenCalledWith("demo@example.com", "abc"));
+    expect(screen.queryByText("Password must be at least 6 characters")).toBeNull();
+  });
 });
