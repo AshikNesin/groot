@@ -86,6 +86,17 @@ export const envSchema = z.object({
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
   CLOUDFLARE_GATEWAY_ID: z.string().optional(),
   DEFAULT_MODEL: z.string().optional(),
+  /**
+   * OpenTelemetry log export (Node only, `@groot/core/logger/otlp`): an
+   * endpoint turns it on. Only the standard `OTEL_*` names are read; the
+   * exporter itself also reads `OTEL_EXPORTER_OTLP_(LOGS_)HEADERS`,
+   * `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`.
+   */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: z.string().optional(),
+  OTEL_EXPORTER_OTLP_PROTOCOL: z.string().optional(),
+  OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: z.string().optional(),
+  OTEL_LOGS_EXPORTER: z.string().optional(),
   /** Pushover push notifications (`@groot/core/notification`); both unset turns them off. */
   PUSHOVER_USER_KEY: z.string().optional(),
   PUSHOVER_API_TOKEN: z.string().optional(),

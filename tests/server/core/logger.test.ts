@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   addBreadcrumb,
+  addLogForwarder,
   configureLogger,
   createLogger,
   getBreadcrumbs,
@@ -39,6 +40,25 @@ describe("logger", () => {
     expect(records.map((r) => r.msg)).toEqual(["kept", "boom"]);
     expect(records[0]).toMatchObject({ level: "warn", code: 1 });
     expect((records[1]!.err as { message: string }).message).toBe("boom");
+  });
+
+  it("forwarders get the scrubbed records the console gets, until removed, and cannot break a log line", () => {
+    const records = capture();
+    configureLogger({ level: "info" });
+    setScrubber((text) => text.replaceAll("hunter2", "[secret]"));
+    const forwarded: LogRecord[] = [];
+    const removeBroken = addLogForwarder(() => {
+      throw new Error("collector exploded");
+    });
+    const remove = addLogForwarder((record) => forwarded.push(record));
+    logger.debug("below the level");
+    logger.info({ user: "u1" }, "password hunter2");
+    remove();
+    removeBroken();
+    logger.info("after removal");
+    expect(forwarded).toHaveLength(1);
+    expect(forwarded[0]).toMatchObject({ level: "info", user: "u1", msg: "password [secret]" });
+    expect(records.map((r) => r.msg)).toEqual(["password [secret]", "after removal"]);
   });
 
   it("child loggers carry bindings", () => {

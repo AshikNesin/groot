@@ -3,12 +3,14 @@
  * `logger.child(bindings)`, level filtering. JSON lines in production (what
  * Workers Logs and most log shippers expect), a readable single line in dev.
  *
- * Two seams let apps and packages plug in without forking:
+ * Three seams let apps and packages plug in without forking:
  * - a child logger can carry a **record sink** (`child(bindings, { sink })`),
  *   which receives every emitted record on top of the global output — the
  *   jobs package persists its trail that way;
  * - a process-wide **scrubber** (`setScrubber`) runs every field and message
- *   through the app's secret redaction before anything is written.
+ *   through the app's secret redaction before anything is written;
+ * - process-wide **forwarders** (`addLogForwarder`) receive every record the
+ *   console gets, to ship it elsewhere (OTLP export in `./otlp`).
  */
 
 import { getRequestContext, runWithRequestContext, waitUntil } from "../context";
@@ -86,6 +88,23 @@ export function configureLogger(next: Partial<LoggerSettings>): void {
 
 export function getLoggerSettings(): Readonly<LoggerSettings> {
   return settings;
+}
+
+/**
+ * Forwarders receive the records the console gets (at or above the level),
+ * after scrubbing: the seam for shipping logs elsewhere, such as an OTLP
+ * collector (`./otlp`) or an error tracker. A forwarder that throws is
+ * skipped, so it can never break the caller's log line.
+ */
+const forwarders = new Set<RecordSink>();
+
+/** Add a forwarder; the returned function removes it. */
+export function addLogForwarder(forward: RecordSink): () => void {
+  const entry: RecordSink = (record) => forward(record);
+  forwarders.add(entry);
+  return () => {
+    forwarders.delete(entry);
+  };
 }
 
 export function isLevelEnabled(level: LogLevel): boolean {
@@ -166,6 +185,13 @@ function emit(
   };
   if (sink) sink(record);
   if (toConsole) {
+    for (const forward of forwarders) {
+      try {
+        forward(record);
+      } catch {
+        // A broken forwarder must not take the log line down with it.
+      }
+    }
     settings.write(level, settings.pretty ? formatPretty(record) : JSON.stringify(record), record);
   }
 }

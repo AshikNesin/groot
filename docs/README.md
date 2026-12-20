@@ -27,6 +27,7 @@ How to work on and ship the app.
 | [`guides/deploy.md`](./guides/deploy.md)                           | Node deploy with Railpack (Coolify/Railway), volume, env vars  |
 | [`guides/deploy-cloudflare.md`](./guides/deploy-cloudflare.md)     | Workers + D1 + R2 + cron on the free plan, step by step        |
 | [`guides/sentry-source-maps.md`](./guides/sentry-source-maps.md)   | Source map uploads for readable Sentry traces                  |
+| [`guides/log-export.md`](./guides/log-export.md)                   | Ship logs to an OpenTelemetry collector over OTLP/HTTP         |
 | [`guides/sync.md`](./guides/sync.md)                               | Keeping child projects in sync with the boilerplate            |
 
 ## Features

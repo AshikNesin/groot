@@ -47,6 +47,10 @@ overrides:
   "@codemirror/search": "6.7.2"
   "@codemirror/state": "6.7.6"
   "@codemirror/view": "6.43.15"
+  # drizzle-orm and vitest take @opentelemetry/api as an optional peer, so a
+  # second copy beside @groot/core's (log export) splits drizzle in two and
+  # its table types stop matching. One copy, bumped with packages/core's pin.
+  "@opentelemetry/api": "1.10.0"
   vite@*: "catalog:"
   vitest@*: "catalog:"
 
