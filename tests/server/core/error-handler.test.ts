@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vite-plus/test";
-import { Boom, ErrorCode } from "@groot/core/errors";
+import { Boom, ErrorCode, HttpError } from "@groot/core/errors";
 import { createLogger, type LogRecord } from "@groot/core/logger";
 import { errorHandler } from "@groot/core/middlewares/error-handler.middleware";
 import type { AppEnv } from "@groot/core/types";
@@ -51,5 +51,25 @@ describe("errorHandler logging", () => {
     expect(status).toBe(500);
     expect(records[0]).toMatchObject({ level: "error", msg: "System error: kaboom" });
     expect((records[0]!.error as Record<string, unknown>).stack).toContain("kaboom");
+  });
+});
+
+describe("errorHandler status", () => {
+  async function answered(error: Error) {
+    const res = await appThrowing(error, []).request("/boom");
+    return { status: res.status, body: (await res.json()) as { error: { message: string } } };
+  }
+
+  it("answers an upstream failure 424 with its reason, which Cloudflare passes through", async () => {
+    const { status, body } = await answered(Boom.upstreamFailed("The mail provider is down."));
+    expect(status).toBe(424);
+    expect(body.error.message).toBe("The mail provider is down.");
+  });
+
+  it("never answers 502 or 504, which Cloudflare replaces with its own Bad gateway page", async () => {
+    const badGateway = await answered(Boom.badGateway("Payments API refused"));
+    expect(badGateway.status).toBe(424);
+    expect(badGateway.body.error.message).toBe("Payments API refused");
+    expect((await answered(new HttpError(504, "Search took too long"))).status).toBe(424);
   });
 });

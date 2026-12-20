@@ -28,17 +28,25 @@ describe("env", () => {
 
   it("refuses development fallbacks in production", () => {
     expect(() => parseEnv({ NODE_ENV: "production" })).toThrow(
-      /JWT_SECRET_KEY, ADMIN_AUTH_KEY, ORIGIN, RP_ID/,
+      /JWT_SECRET_KEY, ADMIN_AUTH_KEY, ORIGIN$/m,
     );
     const env = parseEnv({
       NODE_ENV: "production",
       JWT_SECRET_KEY: "x".repeat(40),
       ADMIN_AUTH_KEY: "a-strong-admin-key-with-enough-entropy",
       ORIGIN: "https://app.example.com",
-      RP_ID: "app.example.com",
     });
     expect(env.ORIGIN).toBe("https://app.example.com");
+    expect(env.RP_ID).toBe("app.example.com");
     expect(env.DATABASE_URL).toBe("file:/data/prod.db");
+  });
+
+  it("takes RP_ID from ORIGIN's hostname, unless it is set", () => {
+    expect(parseEnv({}).RP_ID).toBe("localhost");
+    expect(parseEnv({ ORIGIN: "https://app.example.com:8443" }).RP_ID).toBe("app.example.com");
+    expect(parseEnv({ ORIGIN: "https://app.example.com", RP_ID: "example.com" }).RP_ID).toBe(
+      "example.com",
+    );
   });
 
   it("refuses a short ADMIN_AUTH_KEY in production, as it does a short JWT_SECRET_KEY", () => {
@@ -81,7 +89,7 @@ describe("env", () => {
       ].map(([, key, value]) => [key!, value!]),
     );
     expect(Object.keys(ci)).toEqual(
-      expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "RP_ID", "ORIGIN"]),
+      expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "ORIGIN"]),
     );
 
     const shipped: Array<[string, Record<string, string>]> = [

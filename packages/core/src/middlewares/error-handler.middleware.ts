@@ -8,6 +8,12 @@ import { isSessionInvalid } from "../session";
 import { fail } from "../utils/api-response.utils";
 import type { AppEnv } from "../types";
 
+/**
+ * Statuses Cloudflare's proxy swaps for its own "Bad gateway" page, losing the
+ * message. They are answered as 424 Failed Dependency, which it passes through.
+ */
+const CLOUDFLARE_REPLACES: ReadonlySet<number> = new Set([502, 504]);
+
 export const errorHandler: ErrorHandler<AppEnv> = (error, c) => {
   const log = c.get("logger") ?? logger;
   const context = getRequestContext();
@@ -45,7 +51,8 @@ export const errorHandler: ErrorHandler<AppEnv> = (error, c) => {
 
   if (http) {
     const { statusCode, message, code, data } = http.output;
-    return fail(c, { code, message, details: data }, statusCode as ContentfulStatusCode);
+    const status = CLOUDFLARE_REPLACES.has(statusCode) ? 424 : statusCode;
+    return fail(c, { code, message, details: data }, status as ContentfulStatusCode);
   }
 
   const isDevelopment = env.isDevelopment;

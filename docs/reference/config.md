@@ -54,7 +54,7 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 | `jobs.runInline`                | `true` — a job queued due runs a tick right away                                           |                                          |
 | `logging.level`                 | `debug` dev / `info` prod / `silent` test                                                  | `LOG_LEVEL`                              |
 | `passkey.rpName`                | `"Groot"`                                                                                  | `RP_NAME`                                |
-| `passkey.rpId`                  | `"localhost"`                                                                              | `RP_ID`                                  |
+| `passkey.rpId`                  | `ORIGIN`'s hostname                                                                        | `RP_ID`                                  |
 | `passkey.origin`                | `"http://localhost:3000"`                                                                  | `ORIGIN`                                 |
 | `rateLimits.auth`               | 20 requests / 15 min per IP                                                                |                                          |
 | `rateLimits.storage`            | 100 requests / 15 min per IP                                                               |                                          |

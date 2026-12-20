@@ -47,8 +47,8 @@ Set these on the host; defaults and the full list are in the
 
 - **Required**: `JWT_SECRET_KEY` (≥ 32 random characters), `ADMIN_AUTH_KEY`
   (≥ 32 random characters; the `X-Admin-Auth-Key` header for user management),
-  `RP_ID` and `ORIGIN`
-  (`app.example.com`, `https://app.example.com`; passkeys depend on them).
+  and `ORIGIN` (`https://app.example.com`; passkeys depend on it, and `RP_ID`
+  defaults to its hostname).
 - **Not needed**: `NODE_ENV` (`pnpm start` sets it), `DATABASE_URL` and
   `UPLOADS_DIR` (they default to the `/data` volume). Do not set `PORT`; the
   platform injects it.

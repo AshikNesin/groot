@@ -42,9 +42,10 @@ export const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   JWT_SECRET_KEY: z.string().min(32, "must be at least 32 characters").optional(),
   ADMIN_AUTH_KEY: z.string().min(1).optional(),
-  /** Passkey relying party. Must match the public domain in production. */
+  /** Passkey relying party. */
   RP_NAME: z.string().default("Groot"),
-  RP_ID: z.string().default("localhost"),
+  /** The passkey domain. Default: `ORIGIN`'s hostname; set it to share passkeys with a parent domain. */
+  RP_ID: z.string().optional(),
   ORIGIN: z.url().default("http://localhost:3000"),
   /** Comma-separated list. Empty allows the requesting origin. */
   CORS_ALLOWED_ORIGINS: z.string().default(""),
@@ -104,8 +105,12 @@ export const envSchema = z.object({
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
-export type Env = Omit<ParsedEnv, "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY"> & {
+export type Env = Omit<
+  ParsedEnv,
+  "DATABASE_URL" | "JWT_SECRET_KEY" | "ADMIN_AUTH_KEY" | "RP_ID"
+> & {
   DATABASE_URL: string;
+  RP_ID: string;
   JWT_SECRET_KEY: string;
   ADMIN_AUTH_KEY: string;
   /**
@@ -151,12 +156,12 @@ export function parseEnv(source: EnvSource): Env {
     DATABASE_URL: parsed.DATABASE_URL ?? defaultDatabaseUrl(parsed.NODE_ENV),
     JWT_SECRET_KEY: secret("JWT_SECRET_KEY"),
     ADMIN_AUTH_KEY: secret("ADMIN_AUTH_KEY"),
+    RP_ID: parsed.RP_ID ?? new URL(parsed.ORIGIN).hostname,
     isDevelopment: cleaned.NODE_ENV === "development",
   };
 
   if (isProduction) {
     if (!cleaned.ORIGIN) missing.push("ORIGIN");
-    if (!cleaned.RP_ID) missing.push("RP_ID");
     if (missing.length > 0) {
       throw new Error(
         `Missing required environment variables in production: ${missing.join(", ")}`,

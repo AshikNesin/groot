@@ -115,7 +115,7 @@ Every `pnpm` script is listed in
 
 - [ ] `NODE_ENV=production`
 - [ ] `JWT_SECRET_KEY` (≥ 32 chars) and `ADMIN_AUTH_KEY` set to random values — in production the server will not start without them
-- [ ] `RP_ID` and `ORIGIN` set to your public domain (also required in production; passkeys use them)
+- [ ] `ORIGIN` set to your public origin (required in production; passkeys use it, and `RP_ID` defaults to its hostname)
 - [ ] Node: a persistent volume at `/data` (the production default is `file:/data/prod.db`) or `DATABASE_URL` pointing at one, and one replica — or deploy to [Cloudflare Workers](./guides/deploy-cloudflare.md)
 - [ ] `CORS_ALLOWED_ORIGINS` set if the API is called from another origin
 - [ ] `SENTRY_DSN` (optional)
