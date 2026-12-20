@@ -223,6 +223,8 @@ catches `--no-verify` commits.
 | Rule                      | Catches                                                | Exempt                                                   |
 | ------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
 | `raw-palette-color`       | `text-gray-500`, `bg-red-100`, …                       | `packages/shell/src/index.css`                           |
+| `ring-alpha`              | `ring-ring/50`: a focus ring under 3:1 contrast        | —                                                        |
+| `loading-three-dots`      | `Loading...` instead of `Loading…`                     | —                                                        |
 | `hand-rolled-card`        | a line with `rounded-*`, `border` and `bg-card`        | `card.tsx`                                               |
 | `raw-table-element`       | `<table>`, `<thead>`, `<tbody>`                        | `table.tsx`                                              |
 | `redundant-icon-margin`   | `mr-*`/`ml-*` on an icon inside a gap-spaced component | —                                                        |

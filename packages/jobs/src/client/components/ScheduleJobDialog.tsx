@@ -4,6 +4,7 @@ import {
   DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -91,38 +92,40 @@ function ScheduleJobForm({ schedule, onDone }: { schedule?: JobSchedule; onDone:
   );
 
   return (
-    <DialogBody className="space-y-5">
-      <Field label="Job type" htmlFor="scheduled-job-name">
-        <JobTypeSelect
-          id="scheduled-job-name"
-          value={name}
-          onChange={setName}
-          disabled={Boolean(schedule)}
-        />
-      </Field>
-      <Field
-        label="Cron expression"
-        htmlFor="scheduled-job-cron"
-        hint={`Example: "*/5 * * * *" runs every 5 minutes`}
-      >
-        <Input
-          id="scheduled-job-cron"
-          value={cron}
-          onChange={(e) => setCron(e.target.value)}
-          placeholder="*/5 * * * *"
-        />
-      </Field>
-      <Field label="Job data (JSON)" htmlFor="scheduled-job-data">
-        <JobDataEditor value={data} onChange={setData} />
-      </Field>
-      <div className="flex justify-end gap-2 pt-1">
+    <>
+      <DialogBody className="space-y-5">
+        <Field label="Job type" htmlFor="scheduled-job-name">
+          <JobTypeSelect
+            id="scheduled-job-name"
+            value={name}
+            onChange={setName}
+            disabled={Boolean(schedule)}
+          />
+        </Field>
+        <Field
+          label="Cron expression"
+          htmlFor="scheduled-job-cron"
+          hint={`Example: "*/5 * * * *" runs every 5 minutes`}
+        >
+          <Input
+            id="scheduled-job-cron"
+            value={cron}
+            onChange={(e) => setCron(e.target.value)}
+            placeholder="*/5 * * * *"
+          />
+        </Field>
+        <Field label="Job data (JSON)" htmlFor="scheduled-job-data">
+          <JobDataEditor value={data} onChange={setData} />
+        </Field>
+      </DialogBody>
+      <DialogFooter>
         <Button variant="outline" onClick={onDone}>
           Cancel
         </Button>
         <Button onClick={() => void save.run()} disabled={save.isPending}>
           {schedule ? "Save Changes" : "Schedule Job"}
         </Button>
-      </div>
-    </DialogBody>
+      </DialogFooter>
+    </>
   );
 }

@@ -94,6 +94,9 @@ let generationChangedAt = 0;
  * the session guard's 401 means. The server keeps the session in an HttpOnly
  * cookie, so this holds only the user.
  */
+/** The `/auth/me` check in flight, shared by callers of the same generation. */
+let checking: { generation: number; done: Promise<void> } | undefined;
+
 export const useAuthStore = create<AuthState>((set, get) => {
   /**
    * The one transition: every sign-in and sign-out lands here, so `user`,
@@ -155,17 +158,27 @@ export const useAuthStore = create<AuthState>((set, get) => {
       change(null);
     },
 
-    checkAuth: async () => {
+    checkAuth: () => {
       const startedAt = get().generation;
-      let user: SessionUser | null = null;
-      try {
-        user = await apiClient.get<SessionUser>("/auth/me");
-      } catch {
-        // No session cookie, or an expired one.
-      }
-      // A sign-in or sign-out while the check ran is newer than its answer.
-      if (get().generation !== startedAt) return;
-      change(user);
+      // Callers that check while a check of the same generation is in flight
+      // (the route guard and a page mounting together) share its request.
+      if (checking?.generation === startedAt) return checking.done;
+      const done = (async () => {
+        let user: SessionUser | null = null;
+        try {
+          user = await apiClient.get<SessionUser>("/auth/me");
+        } catch {
+          // No session cookie, or an expired one.
+        }
+        // A sign-in or sign-out while the check ran is newer than its answer.
+        if (get().generation !== startedAt) return;
+        change(user);
+      })();
+      checking = { generation: startedAt, done };
+      void done.finally(() => {
+        if (checking?.done === done) checking = undefined;
+      });
+      return done;
     },
 
     clearAuth: () => change(null),

@@ -43,6 +43,7 @@
     "./toggle-group": "./src/toggle-group.tsx",
     "./tooltip": "./src/tooltip.tsx",
     "./typography": "./src/typography.tsx",
+    "./use-back-to-close": "./src/use-back-to-close.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./primitives": "./src/primitives/index.ts",
     "./primitives/alert-dialog": "./src/primitives/alert-dialog.tsx",

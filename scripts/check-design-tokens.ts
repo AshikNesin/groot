@@ -90,6 +90,20 @@ const RULES: Rule[] = [
     allow: [`${ROOT}packages/shell/src/index.css`],
   },
   {
+    name: "ring-alpha",
+    pattern: "\\bring-ring/\\d+",
+    message:
+      "Focus ring at partial opacity (ring-ring/NN), which falls under 3:1 contrast.\n" +
+      "   Use the solid token: focus-visible:ring-2 focus-visible:ring-ring.",
+  },
+  {
+    name: "loading-three-dots",
+    pattern: "Loading\\.\\.\\.",
+    message:
+      '"Loading..." with three dots.\n' +
+      '   Write "Loading…" (one ellipsis character), the one spelling every loading state uses.',
+  },
+  {
     name: "hand-rolled-card",
     // A *rounded* surface painting both a border and the card background is a
     // Card by any other name. Order-independent via lookaheads. `rounded-` is

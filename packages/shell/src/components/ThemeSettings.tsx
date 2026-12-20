@@ -29,7 +29,7 @@ export function ThemeSettings() {
                 onClick={() => setTheme(value)}
                 aria-pressed={selected}
                 className={cn(
-                  "inline-flex h-full items-center gap-1.5 rounded-lg px-2.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                  "inline-flex h-full items-center gap-1.5 rounded-lg px-2.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   selected
                     ? "bg-background text-foreground shadow-sm dark:bg-input/30"
                     : "text-muted-foreground hover:text-foreground",

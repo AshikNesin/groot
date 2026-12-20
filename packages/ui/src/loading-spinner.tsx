@@ -24,7 +24,7 @@ export function LoadingSpinner({ className, size = "md" }: LoadingSpinnerProps) 
       )}
       aria-label="Loading"
     >
-      <span className="sr-only">Loading...</span>
+      <span className="sr-only">Loading…</span>
     </output>
   );
 }
@@ -35,7 +35,7 @@ export function LoadingSpinner({ className, size = "md" }: LoadingSpinnerProps) 
  * for content of a known size (e.g. `h-96` inside a card).
  */
 export function LoadingState({
-  text = "Loading...",
+  text = "Loading…",
   size = "lg",
   className,
 }: {

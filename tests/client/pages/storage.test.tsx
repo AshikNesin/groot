@@ -61,6 +61,7 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   const path = url.pathname.replace(/^\/api\/v1/, "");
   requests.push(`${method} ${path}`);
   if (method === "GET" && path === "/storage/files") {
+    if (listError) return listError;
     return json(listing(url.searchParams.get("folder") ?? ""));
   }
   if (method === "DELETE" && path === "/storage/files") {
@@ -103,6 +104,7 @@ const errorResponse = (status: number, code: string, message: string) =>
 
 /** When set, the folder ZIP route answers with this instead. */
 let folderError: Response | null = null;
+let listError: Response | null = null;
 
 function renderStorage(search = "") {
   const client = createShellQueryClient({ queries: { retry: false } });
@@ -165,6 +167,7 @@ function captureBlobs(): Blob[] {
 
 beforeEach(() => {
   folderError = null;
+  listError = null;
   objects = new Map([
     ["a/one.txt", "1"],
     ["a/two.txt", "22"],
@@ -182,6 +185,20 @@ afterEach(() => {
 });
 
 describe("Storage browser", () => {
+  it("says the files failed to load instead of showing an empty folder, and retries", async () => {
+    listError = errorResponse(500, "INTERNAL", "Storage is down");
+    const user = userEvent.setup();
+    renderStorage();
+
+    expect(await screen.findByText("Couldn't load files")).toBeInTheDocument();
+    expect(screen.getByText("Storage is down")).toBeInTheDocument();
+    expect(screen.queryByText("No files found")).not.toBeInTheDocument();
+
+    listError = null;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("root.txt", { selector: "td *" });
+  });
+
   it("shows the folder trail only inside a folder", async () => {
     const user = userEvent.setup();
     renderStorage();

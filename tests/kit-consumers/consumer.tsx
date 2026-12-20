@@ -58,6 +58,7 @@ import { Table, TableBody } from "@groot/ui/table";
 import { Tabs, TabsList } from "@groot/ui/tabs";
 import { Textarea } from "@groot/ui/textarea";
 import { Text } from "@groot/ui/typography";
+import { useBackToClose } from "@groot/ui/use-back-to-close";
 import { FluidHighlight, spring, useModalPresence } from "@groot/ui/motion";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@groot/ui/collapsible";
 import { ContextMenu, ContextMenuContent, ContextMenuItem } from "@groot/ui/context-menu";
@@ -193,7 +194,7 @@ const checks = {
   restoredKit: [Alert, Pagination, Select, Tooltip, addBreadcrumb, logPerformance, copyFile],
   uiBarrel: [ButtonFromBarrel, ToasterFromBarrel, Form, Field],
   uiMotion: [FluidHighlight, spring.slow, useModalPresence],
-  uiHotkeys: [formatShortcut, isEditable, useHotkey],
+  uiHotkeys: [formatShortcut, isEditable, useHotkey, useBackToClose],
   uiKit: [
     Badge,
     UiBreadcrumb,
