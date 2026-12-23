@@ -1,28 +1,52 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
-import { AI, definePrompt, type Message, type PiAITool, type ThinkingLevel } from "@groot/ai";
 import {
+  AI,
+  definePrompt,
+  gatewayAccount,
+  providerAccount,
+  type AccountClientConfig,
+  type Message,
+  type PiAITool,
+  type ThinkingLevel,
+} from "@groot/ai";
+import {
+  createFauxAI,
   fauxAssistantMessage,
   fauxText,
   fauxThinking,
   fauxToolCall,
-  registerFauxProvider,
-  type FauxProviderRegistration,
 } from "@groot/ai/testing";
+import {
+  anthropicText,
+  anthropicToolCall,
+  openAiText,
+  openAiToolCall,
+  recordingFetch,
+} from "./fixtures";
+
+const ROOT = "https://aigw.example.com";
+const gateway = gatewayAccount({ TINY_AIGW_BASE_URL: ROOT, TINY_AIGW_API_KEY: "tgw_test" });
+const cloudflare = gatewayAccount({
+  CLOUDFLARE_API_KEY: "cf_test",
+  CLOUDFLARE_ACCOUNT_ID: "acc",
+  CLOUDFLARE_GATEWAY_ID: "gate",
+});
 
 // Network-free tests: every case fails fast before any provider call.
 describe("AIClient", () => {
-  it("throws at construction for unknown catalog models", () => {
-    expect(() => new AI({ provider: "openai", model: "nope-9000" })).toThrow(/Unknown model/);
+  const ai = new AI({ account: gateway, model: "a" });
+
+  it("refuses an account that cannot serve the model, naming both", () => {
+    const account = providerAccount({ kind: "cloudflare-ai-gateway", name: "Edge" });
+    expect(() => new AI({ account, model: "gpt-5" })).toThrow(/"Edge".*cannot serve "gpt-5"/);
   });
 
   it("withModel returns a client bound to the new model id", () => {
-    const ai = new AI({ provider: "gw", model: "a", baseUrl: "https://example.com/v1" });
     expect(ai.withModel("b").model.id).toBe("b");
   });
 
   it("generateObject rejects non-object schemas before calling the provider", async () => {
-    const ai = new AI({ provider: "gw", model: "a", baseUrl: "https://example.com/v1" });
     await expect(ai.generateObject({ prompt: "x", schema: z.string() })).rejects.toThrow(
       /ZodObject/,
     );
@@ -35,9 +59,169 @@ describe("AIClient", () => {
       outputSchema: z.object({ answer: z.string() }),
       getMessages: (input) => [{ role: "user", content: input.q }],
     });
-    const ai = new AI({ provider: "gw", model: "a", baseUrl: "https://example.com/v1" });
     // @ts-expect-error intentionally invalid input
     await expect(ai.execute(prompt, { q: 42 })).rejects.toThrow();
+  });
+});
+
+describe("gatewayAccount", () => {
+  it("picks tiny-ai-gateway when its URL is set, with or without a key", () => {
+    const both = { TINY_AIGW_BASE_URL: ROOT, CLOUDFLARE_API_KEY: "x" };
+    expect(gatewayAccount(both)).toMatchObject({
+      kind: "tiny-ai-gateway",
+      baseUrl: ROOT,
+      hasCredential: false,
+    });
+    expect(gateway.hasCredential).toBe(true);
+  });
+
+  it("names the variables when no gateway is complete", () => {
+    expect(() => gatewayAccount({ CLOUDFLARE_API_KEY: "secret-value" })).toThrow(
+      /TINY_AIGW_BASE_URL.*CLOUDFLARE_ACCOUNT_ID/,
+    );
+  });
+
+  it("asks for the key on each request and keeps it out of the account", async () => {
+    const env = { TINY_AIGW_BASE_URL: ROOT, TINY_AIGW_API_KEY: "first" };
+    const account = gatewayAccount(env);
+    const { sent, fetch } = recordingFetch(() => openAiText("ok"));
+    vi.stubGlobal("fetch", fetch);
+    const ai = new AI({ account, model: "openai/gpt-5" });
+    await ai.complete("hi");
+    env.TINY_AIGW_API_KEY = "second";
+    await ai.complete("hi");
+    vi.unstubAllGlobals();
+
+    expect(sent.map((r) => r.headers.get("authorization"))).toEqual([
+      "Bearer first",
+      "Bearer second",
+    ]);
+    expect(JSON.stringify(account)).not.toMatch(/first|second/);
+  });
+});
+
+/** What goes over the wire, and what comes back, on each API. */
+describe("AIClient over HTTP", () => {
+  const person = z.object({ name: z.string(), age: z.number() });
+  const jane = { name: "Jane", age: 28 };
+  const pdf = { type: "file" as const, mimeType: "application/pdf", data: "c3ludGhldGlj" };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  function clientOn(
+    config: Pick<AccountClientConfig, "account" | "model"> & Partial<AccountClientConfig>,
+    ...answers: (() => Response)[]
+  ) {
+    const { sent, fetch } = recordingFetch(...answers);
+    vi.stubGlobal("fetch", fetch);
+    return { ai: new AI(config), sent };
+  }
+
+  it.each([
+    ["tiny-ai-gateway", gateway, `${ROOT}/v1/messages`],
+    [
+      "Cloudflare",
+      cloudflare,
+      "https://gateway.ai.cloudflare.com/v1/acc/gate/anthropic/v1/messages",
+    ],
+  ])("extracts from a PDF on Claude through %s", async (_name, account, url) => {
+    const { ai, sent } = clientOn(
+      { account, model: "anthropic/claude-haiku-5-5", appName: "my-app" },
+      () => anthropicToolCall("read_card", jane),
+    );
+    const result = await ai.generateObject({
+      messages: [{ role: "user", content: [{ type: "text", text: "Read it." }, pdf] }],
+      schema: person,
+      schemaName: "read card",
+    });
+
+    expect(result).toEqual(jane);
+    expect(sent[0]!.url.split("?")[0]).toBe(url);
+    const { body } = sent[0]!;
+    expect(body.messages[0].content[1]).toMatchObject({
+      type: "document",
+      source: { type: "base64", media_type: "application/pdf", data: pdf.data },
+    });
+    expect(body.tools[0].name).toBe("read_card");
+    expect(body.tool_choice).toEqual({ type: "tool", name: "read_card" });
+    expect(body.thinking).toEqual({ type: "disabled" });
+  });
+
+  it.each([
+    ["always thinks", "anthropic/claude-sonnet-5-5"],
+    ["is not in the catalog", "anthropic/claude-unheard-of"],
+  ])("lets Claude choose the tool on a model that %s", async (_why, model) => {
+    const { ai, sent } = clientOn({ account: gateway, model }, () =>
+      anthropicToolCall("extract_data", jane),
+    );
+    expect(await ai.generateObject({ prompt: "x", schema: person })).toEqual(jane);
+    expect(sent[0]!.body.tool_choice?.type ?? "auto").toBe("auto");
+    expect(sent[0]!.body.thinking?.type).not.toBe("disabled");
+    expect(JSON.stringify(sent[0]!.body.system)).toContain('\\"extract_data\\" tool');
+  });
+
+  it("does not force the tool while the model reasons", async () => {
+    const { ai, sent } = clientOn({ account: gateway, model: "claude-haiku-5-5" }, () =>
+      anthropicToolCall("extract_data", jane),
+    );
+    await ai.generateObject({ prompt: "x", schema: person, reasoning: "high" });
+    expect(sent[0]!.body.tool_choice?.type ?? "auto").toBe("auto");
+    expect(sent[0]!.body.thinking.type).toBe("adaptive");
+  });
+
+  it("forces the tool on chat completions, except on models that refuse it", async () => {
+    const { ai, sent } = clientOn({ account: gateway, model: "openai/gpt-5" }, () =>
+      openAiToolCall("extract_data", jane),
+    );
+    await ai.generateObject({ prompt: "x", schema: person });
+    await ai.withModel("deepseek/deepseek-v4-pro").generateObject({ prompt: "x", schema: person });
+    expect(sent[0]!.body.tool_choice).toEqual({
+      type: "function",
+      function: { name: "extract_data" },
+    });
+    expect(sent[1]!.body.tool_choice ?? "auto").toBe("auto");
+  });
+
+  it("reads JSON the model wrote as text", async () => {
+    const { ai } = clientOn({ account: gateway, model: "claude-haiku-5-5" }, () =>
+      anthropicText(`Here it is:\n\`\`\`json\n${JSON.stringify(jane)}\n\`\`\``),
+    );
+    expect(await ai.generateObject({ prompt: "x", schema: person })).toEqual(jane);
+  });
+
+  it("refuses a file the model cannot read before sending anything", async () => {
+    const { ai, sent } = clientOn({ account: gateway, model: "z-ai/glm-5.2" }, () =>
+      openAiText("ok"),
+    );
+    const ask = (model: string, file: { mimeType: string; data: string }) =>
+      ai.withModel(model).complete({ prompt: [{ type: "image", ...file }] });
+    const image = { mimeType: "image/png", data: "cG5n" };
+
+    await expect(ask("z-ai/glm-5.2", image)).rejects.toThrow(/does not accept image/);
+    await expect(ask("z-ai/glm-5.2", pdf)).rejects.toThrow(/does not accept a native document/);
+    await expect(ask("my-route", pdf)).rejects.toThrow(/does not accept a native document/);
+    await expect(ask("claude-haiku-5-5", { mimeType: "text/csv", data: "YSxi" })).rejects.toThrow(
+      /PDF documents only/,
+    );
+    const read = async () => {
+      for await (const _ of ai.stream({ prompt: [{ type: "image", ...image }] }));
+    };
+    await expect(read()).rejects.toThrow(/does not accept image/);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("takes the app's word for a model the catalog does not know", async () => {
+    const { ai, sent } = clientOn(
+      {
+        account: gateway,
+        model: { upstreamId: "my-route", compat: { api: "anthropic-messages" } },
+      },
+      () => anthropicText("ok"),
+    );
+    await ai.complete({ prompt: [{ type: "image", mimeType: pdf.mimeType, data: pdf.data }] });
+    expect(sent[0]!.url).toContain(`${ROOT}/v1/messages`);
+    expect(sent[0]!.body.model).toBe("my-route");
+    expect(sent[0]!.body.messages[0].content[0].type).toBe("document");
   });
 });
 
@@ -47,7 +231,7 @@ describe("AIClient", () => {
  * effort rules in packages/ai/src/capabilities.ts.
  */
 describe("AIClient against a faux provider", () => {
-  let faux: FauxProviderRegistration;
+  let faux: ReturnType<typeof createFauxAI>;
   /**
    * What the client sent, per call. Providers get a transcript: the system
    * prompt and tools ride on a leading system message.
@@ -80,11 +264,11 @@ describe("AIClient against a faux provider", () => {
     );
   }
 
-  const client = (id = "faux-1") => new AI({ provider: "faux", model: faux.getModel(id)! });
+  const client = (id = "faux-1") => faux.ai.withModel(id);
 
   beforeEach(() => {
     sent = [];
-    faux = registerFauxProvider({
+    faux = createFauxAI({
       models: [
         { id: "faux-1", reasoning: true },
         { id: "cline-pass/kimi-k3", reasoning: true },
@@ -94,11 +278,7 @@ describe("AIClient against a faux provider", () => {
     });
   });
 
-  afterEach(() => {
-    faux.unregister();
-  });
-
-  it("accepts an already-resolved model and keeps it for withModel", () => {
+  it("takes a ready registry and model, and finds the others on it", () => {
     const ai = client();
     expect(ai.model).toBe(faux.getModel("faux-1"));
     expect(ai.withModel("cline-pass/glm-5.2").model).toMatchObject({
@@ -106,6 +286,7 @@ describe("AIClient against a faux provider", () => {
       api: faux.api,
       provider: "faux",
     });
+    expect(() => ai.withModel("absent")).toThrow(/Unknown model "absent"/);
   });
 
   describe("complete", () => {
@@ -168,6 +349,40 @@ describe("AIClient against a faux provider", () => {
       await expect(client().generateObject({ prompt: "x", schema: person })).rejects.toThrow(
         /did not return a tool call/,
       );
+    });
+
+    it("takes the asked-for tool over another the model called first", async () => {
+      respond(
+        fauxAssistantMessage([
+          fauxToolCall("other", { name: "Wrong", age: 0 }),
+          fauxToolCall("extract_data", { name: "Right", age: 1 }),
+        ]),
+      );
+      expect(await client().generateObject({ prompt: "x", schema: person })).toEqual({
+        name: "Right",
+        age: 1,
+      });
+    });
+
+    it.each([
+      ["bare", '{"name":"Jane","age":28}'],
+      ["wrapped in prose", 'Sure: {"name":"Jane","age":28} as asked.'],
+      ["with braces and fences in a string", '{"name":"```\\n}{\\n```","age":28}'],
+    ])("accepts %s JSON text in place of a tool call", async (_how, text) => {
+      respond(fauxAssistantMessage(text));
+      expect(await client().generateObject({ prompt: "x", schema: person })).toMatchObject({
+        age: 28,
+      });
+    });
+
+    it("validates JSON text like a tool call, and says when it was cut off", async () => {
+      respond(
+        fauxAssistantMessage('{"name":"Jane"}'),
+        fauxAssistantMessage('{"name":"Ja', { stopReason: "length" }),
+      );
+      const ask = () => client().generateObject({ prompt: "x", schema: person });
+      await expect(ask()).rejects.toThrow(/text output failed schema validation/);
+      await expect(ask()).rejects.toThrow(/cut off at maxTokens/);
     });
 
     it("throws when the tool call's arguments fail the schema", async () => {
@@ -284,9 +499,10 @@ describe("AIClient against a faux provider", () => {
     });
 
     it("leaves the level to pi-ai for a model whose levels it knows", async () => {
+      const { models } = faux.ai.raw();
       const model = { ...faux.getModel("faux-1")!, thinkingLevelMap: { xhigh: "xhigh" } };
       respond(fauxAssistantMessage("ok"));
-      await new AI({ provider: "faux", model }).complete({ prompt: "x", reasoning: "xhigh" });
+      await new AI({ models, model }).complete({ prompt: "x", reasoning: "xhigh" });
       expect(sent[0].reasoning).toBe("xhigh");
     });
   });
@@ -295,10 +511,16 @@ describe("AIClient against a faux provider", () => {
 /**
  * `embed()` goes through the OpenAI SDK, so these stand at the network: they
  * record every request the SDK makes and answer it, then assert where the
- * config's key was sent.
+ * account's key was sent.
  */
 describe("AIClient.embed", () => {
-  let requests: Array<{ url: string; authorization: string | null; cfAuth: string | null }>;
+  let requests: Array<{
+    url: string;
+    model: string;
+    authorization: string | null;
+    cfAuth: string | null;
+    appName: string | null;
+  }>;
 
   beforeEach(() => {
     requests = [];
@@ -306,12 +528,14 @@ describe("AIClient.embed", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const headers = new Headers(init?.headers);
+        const body = JSON.parse(String(init?.body)) as { model: string; input: string[] };
         requests.push({
           url: String(input),
+          model: body.model,
           authorization: headers.get("authorization"),
           cfAuth: headers.get("cf-aig-authorization"),
+          appName: headers.get("x-app-name"),
         });
-        const body = JSON.parse(String(init?.body)) as { input: string[] };
         return new Response(
           JSON.stringify({
             object: "list",
@@ -331,55 +555,68 @@ describe("AIClient.embed", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sends the key to the configured baseUrl, not to OpenAI", async () => {
-    // The documented gateway setup: the key belongs to the gateway.
-    const ai = new AI({
-      provider: "cloudflare-ai-gateway",
-      model: "openai/gpt-4o-mini",
-      apiKey: "gateway-secret",
-      baseUrl: "https://gateway.example.com/v1",
+  it("sends the key to the account's endpoint, not to OpenAI", async () => {
+    const account = providerAccount({
+      kind: "openai-chat",
+      baseUrl: "https://llm.example.com/v1",
+      apiKey: () => "gateway-secret",
     });
-
-    const vectors = await ai.embed(["a", "b"]);
+    const vectors = await new AI({ account, model: "m" }).embed(["a", "b"]);
 
     expect(vectors).toEqual([
       [0.1, 0.2],
       [0.1, 0.2],
     ]);
-    expect(requests).toHaveLength(1);
-    expect(requests[0]!.url).toMatch(/^https:\/\/gateway\.example\.com\/v1\/embeddings/);
-    expect(requests[0]!.authorization).toBe("Bearer gateway-secret");
+    expect(requests).toEqual([
+      {
+        url: "https://llm.example.com/v1/embeddings",
+        model: "text-embedding-3-small",
+        authorization: "Bearer gateway-secret",
+        cfAuth: null,
+        appName: null,
+      },
+    ]);
   });
 
-  it("sends a gateway credential in config headers, never a stand-in key", async () => {
-    // A gateway that authenticates with its own header: the SDK is given no
-    // real key, so whatever it adds as `Authorization` must not be a secret.
+  it.each(["anthropic/claude-haiku-5-5", "openai/gpt-5"])(
+    "asks tiny-ai-gateway beside %s, naming the app and sending no stand-in key",
+    async (model) => {
+      const account = gatewayAccount({ TINY_AIGW_BASE_URL: `${ROOT}/v1` });
+      await new AI({ account, model, appName: "my-app" }).embed("a");
+      expect(requests).toEqual([
+        {
+          url: `${ROOT}/v1/embeddings`,
+          model: "openai/text-embedding-3-small",
+          authorization: null,
+          cfAuth: null,
+          appName: "my-app",
+        },
+      ]);
+    },
+  );
+
+  it("asks OpenAI through Cloudflare on the gateway's token alone", async () => {
     const ai = new AI({
-      provider: "gateway",
-      model: "m",
-      baseUrl: "https://gateway.example.com/v1",
-      headers: { "cf-aig-authorization": "Bearer gateway-secret" },
+      account: cloudflare,
+      model: "anthropic/claude-haiku-5-5",
+      embeddingModel: "openai/text-embedding-3-large",
     });
-
     await ai.embed("a");
-
-    expect(requests[0]!.url).toMatch(/^https:\/\/gateway\.example\.com\/v1\/embeddings/);
-    expect(requests[0]!.cfAuth).toBe("Bearer gateway-secret");
-    // The stand-in satisfies the SDK's constructor check and nothing else.
-    expect(requests[0]!.authorization).not.toContain("gateway-secret");
+    expect(requests).toEqual([
+      {
+        url: "https://gateway.ai.cloudflare.com/v1/acc/gate/openai/embeddings",
+        model: "text-embedding-3-large",
+        authorization: null,
+        cfAuth: "Bearer cf_test",
+        appName: null,
+      },
+    ]);
   });
 
-  it("lets config headers supply Authorization to a custom endpoint", async () => {
-    const ai = new AI({
-      provider: "gateway",
-      model: "m",
-      baseUrl: "https://gateway.example.com/v1",
-      headers: { Authorization: "Bearer from-headers" },
-    });
-
-    await ai.embed("a");
-
-    expect(requests[0]!.url).toMatch(/^https:\/\/gateway\.example\.com\/v1\/embeddings/);
-    expect(requests[0]!.authorization).toBe("Bearer from-headers");
+  it("refuses an account without an embeddings endpoint, sending nothing", async () => {
+    const account = providerAccount({ kind: "anthropic", apiKey: () => "sk-test" });
+    const ai = new AI({ account, model: "claude-haiku-5-5" });
+    await expect(ai.embed("a")).rejects.toThrow(/OpenAI-compatible endpoint/);
+    expect(requests).toEqual([]);
   });
 });

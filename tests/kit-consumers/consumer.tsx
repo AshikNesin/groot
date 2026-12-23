@@ -164,18 +164,23 @@ import { kv } from "@groot/core/kv";
 import { getContentType, sanitizeFileName } from "@groot/core/storage/storage.utils";
 import type { FileInfo } from "@groot/core/storage/storage.service";
 
-// @groot/ai: the barrel and every explicit subpath.
+// @groot/ai: the barrel and its explicit subpaths.
 import {
   AI,
   AIClient,
+  buildProviders,
+  createModelCatalog,
+  createModels,
   definePrompt,
+  gatewayAccount,
   getModelCapabilities,
   maxReasoningEffort,
-  resolveModel,
   toPiContext,
   zodToSchema,
+  type ModelConfig,
   type PromptDefinition,
   type PromptMessage,
+  type RoleSpecs,
 } from "@groot/ai";
 import { AIClient as AIClientFromModule, type CompleteParams } from "@groot/ai/client";
 import {
@@ -183,11 +188,11 @@ import {
   type ModelCapabilities,
 } from "@groot/ai/capabilities";
 import { toPiContext as toPiContextFromModule } from "@groot/ai/messages";
-import { resolveModel as resolveModelFromModule } from "@groot/ai/model";
 import { definePrompt as definePromptFromModule } from "@groot/ai/prompt";
 import { zodToSchema as zodToSchemaFromModule } from "@groot/ai/schema";
-import { registerFauxProvider, type FauxResponseStep } from "@groot/ai/testing";
-import type { AIConfig, AnyModel, Schema } from "@groot/ai/types";
+import { detectEndpoint, discoverModels, PROVIDER_TEMPLATES } from "@groot/ai/discovery";
+import { createFauxAI, type FauxResponseStep } from "@groot/ai/testing";
+import type { ModelProvider, Schema } from "@groot/ai/types";
 
 // typeof checks: the imported values carry the shapes downstream code relies on.
 const checks = {
@@ -335,13 +340,18 @@ const checks = {
     getModelCapabilities,
     capabilitiesFromModule,
     maxReasoningEffort,
-    resolveModel,
-    resolveModelFromModule,
+    buildProviders,
+    createModelCatalog,
+    createModels,
+    gatewayAccount,
+    detectEndpoint,
+    discoverModels,
+    PROVIDER_TEMPLATES,
     toPiContext,
     toPiContextFromModule,
     zodToSchema,
     zodToSchemaFromModule,
-    registerFauxProvider,
+    createFauxAI,
   ],
 };
 export { checks };
@@ -433,8 +443,9 @@ const commandGroups: CommandGroupEntry[] = [
 // compiler and linter both treat each as used kit surface.
 export type JobHandlerPrompt = PromptDefinition<string, JobStats>;
 export type AiMessage = PromptMessage;
-export type AiConfigShape = AIConfig;
-export type AiModel = AnyModel;
+export type AiModelConfig = ModelConfig;
+export type AiRoles = RoleSpecs<"writer" | "reader">;
+export type AiProvider = ModelProvider;
 export type AiSchema = Schema;
 export type AiCapabilities = ModelCapabilities;
 export type AiComplete = CompleteParams;

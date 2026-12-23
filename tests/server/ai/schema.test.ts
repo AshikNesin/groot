@@ -59,4 +59,19 @@ describe("zodToSchema", () => {
   it("unwraps transforms to their input schema", () => {
     expect(zodToSchema(z.string().transform((s) => s.length))).toEqual({ type: "string" });
   });
+
+  it("describes types it has no builder for with Zod's own JSON Schema", () => {
+    const schema = zodToSchema(
+      z.object({
+        amount: z.union([z.string(), z.number()]),
+        tags: z.record(z.string(), z.number()),
+      }),
+    );
+    expect(schema).toMatchObject({
+      properties: {
+        amount: { type: ["string", "number"] },
+        tags: { type: "object", additionalProperties: { type: "number" } },
+      },
+    });
+  });
 });

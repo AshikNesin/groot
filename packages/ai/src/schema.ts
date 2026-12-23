@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-schema";
 import { Optional } from "@earendil-works/pi-schema";
 import type { Schema } from "@earendil-works/pi-schema";
-import type { z } from "zod";
+import { z } from "zod";
 
 /**
  * Convert a Zod schema to a pi-schema (JSON Schema) for pi-ai tool
@@ -111,7 +111,17 @@ export function zodToSchema(schema: z.ZodTypeAny): Schema | Optional {
       return required(zodToSchema(def.schema ?? def.in));
 
     default:
-      return unknown();
+      return fromZodJsonSchema(schema);
+  }
+}
+
+/** Zod's own conversion, for the types this one has no builder for (unions, records, dates). */
+function fromZodJsonSchema(schema: z.ZodTypeAny): Schema {
+  try {
+    const { $schema: _, ...json } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
+    return json as Schema;
+  } catch {
+    return unknown();
   }
 }
 

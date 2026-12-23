@@ -42,22 +42,25 @@ const DEFAULT_RULES: CapabilityRule[] = [
   { test: /cline-pass|clinepass|kimi/i, capabilities: IMAGES_ONLY },
 ];
 
+/** What the first matching rule says of a model id, or undefined when none matches. */
+export function matchCapabilityRule(
+  modelId: string,
+  extraRules: CapabilityRule[] = [],
+): ModelCapabilities | undefined {
+  return [...extraRules, ...DEFAULT_RULES].find((rule) => rule.test.test(modelId))?.capabilities;
+}
+
 /**
  * Look up what attachment types a model accepts, based on its model id.
  *
- * Unknown models default to image-only — the shape every OpenAI-compatible
+ * Unknown models default to image-only, the shape every OpenAI-compatible
  * endpoint accepts. `extraRules` are checked before the defaults.
  */
 export function getModelCapabilities(
   modelId: string,
   extraRules: CapabilityRule[] = [],
 ): ModelCapabilities {
-  for (const rule of [...extraRules, ...DEFAULT_RULES]) {
-    if (rule.test.test(modelId)) {
-      return rule.capabilities;
-    }
-  }
-  return IMAGES_ONLY;
+  return matchCapabilityRule(modelId, extraRules) ?? IMAGES_ONLY;
 }
 
 /**

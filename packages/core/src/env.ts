@@ -78,11 +78,13 @@ export const envSchema = z.object({
   /** Must match the release source maps were uploaded under. The Node bundle bakes in its build's release as the default. */
   SENTRY_RELEASE: z.string().optional(),
   /**
-   * Cloudflare AI Gateway and the default model, for app code that builds an
-   * `@groot/ai` client (`new AI({ ..., apiKey: env.CLOUDFLARE_API_KEY })`).
-   * `@groot/ai` does not read these; given no `apiKey`, its provider SDKs
-   * fall back to their own variables (`OPENAI_API_KEY`, ...) in `process.env`.
+   * The AI gateway and default model, for app code that builds an `@groot/ai`
+   * client (`new AI({ account: gatewayAccount(env), model })`). tiny-ai-gateway
+   * is used when its URL is set, and its key is optional; Cloudflare AI Gateway
+   * needs all three of its values. `@groot/ai` reads no variable by itself.
    */
+  TINY_AIGW_BASE_URL: z.string().optional(),
+  TINY_AIGW_API_KEY: z.string().optional(),
   CLOUDFLARE_API_KEY: z.string().optional(),
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
   CLOUDFLARE_GATEWAY_ID: z.string().optional(),
