@@ -47,7 +47,7 @@ export const envSchema = z.object({
   /** The passkey domain. Default: `ORIGIN`'s hostname; set it to share passkeys with a parent domain. */
   RP_ID: z.string().optional(),
   ORIGIN: z.url().default("http://localhost:3000"),
-  /** Comma-separated list. Empty allows the requesting origin. */
+  /** Comma-separated list. Empty allows only the app's own `ORIGIN`. */
   CORS_ALLOWED_ORIGINS: z.string().default(""),
   /**
    * Comma-separated proxies whose `X-Forwarded-For` names the client: IPv4

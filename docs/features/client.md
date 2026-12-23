@@ -99,7 +99,7 @@ keeps the JWT in an HttpOnly `token` cookie, so the store holds only the user:
 | `selectAuthStatus(state)`                       | The session as one value: `unknown`, `signedOut`, or `signedIn` with its `user`                 |
 | `login(email, password)` / `loginWithPasskey()` | Sign in (`POST /auth/login`, or the WebAuthn ceremony); resolve with the user, or reject        |
 | `setup({ email, password, name? })`             | First-run setup (`POST /auth/setup`): create the first account and sign in; 403 once one exists |
-| `logout()`                                      | `POST /auth/logout`, then ends the local session; never rejects                                 |
+| `logout()`                                      | `POST /auth/logout`, then ends the local session; rejects on a network error or 5xx             |
 | `checkAuth()`                                   | Resolves the session from the cookie on app load (`GET /auth/me`)                               |
 | `generation`, `clearAuth()`                     | Bumped on every sign-in/out; end the local session without a server call                        |
 | `loginErrorDescription(error, fallback)`        | The sign-in failure wording: a 401 is "Invalid email or password.", the rest is `describeError` |

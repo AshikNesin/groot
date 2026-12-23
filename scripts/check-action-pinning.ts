@@ -15,10 +15,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const WORKFLOWS_DIR = ".github/workflows";
 /**
  * `uses: owner/action@<ref>`, where the ref runs to the end of the line or to
- * a `#` comment. Built from a string so the `/` in `owner/action` is not read
- * as the end of a regex literal.
+ * a `#` comment. The action may sit in a folder of its repository
+ * (`gradle/actions/setup-gradle`), as reusable workflows do. Built from a
+ * string so the `/` in `owner/action` is not read as the end of a regex literal.
  */
-const USES = new RegExp(String.raw`^\s*-?\s*uses:\s*([\w.-]+/[\w.-]+)@([^\s#]+)\s*(#.*)?$`);
+const USES = new RegExp(String.raw`^\s*-?\s*uses:\s*([\w.-]+(?:/[\w.-]+)+)@([^\s#]+)\s*(#.*)?$`);
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
 const FIX =
   "pin it to the full commit SHA the tag points at, with the version in a comment (`@<sha> # v5.1.0`).";
