@@ -2,8 +2,10 @@
  * Model capability detection for gateway-hosted models.
  *
  * Different providers behind a gateway accept different attachment types.
- * Gemini/Claude/GPT accept native document (PDF) parts; others (e.g. Kimi
- * behind ClinePass) accept images only, so PDFs must be rasterized first.
+ * Gemini and Claude accept native document (PDF) parts; others (e.g. Kimi
+ * behind ClinePass) accept images only, so PDFs must be rasterized first. GPT
+ * models are among those: OpenAI reads a PDF only as a `file` part, and pi-ai
+ * sends every attachment as an image, which OpenAI answers with a 400.
  *
  * Pure and dependency-free so it can be unit-tested without network calls.
  */
@@ -32,7 +34,7 @@ const DEFAULT_RULES: CapabilityRule[] = [
   { test: /claude|anthropic/i, capabilities: ALL_TRUE },
   // gpt-oss is text-only even under the openai/ prefix
   { test: /gpt-oss/i, capabilities: NONE },
-  { test: /gpt-4o|gpt-4\.1|gpt-5|openai\//i, capabilities: ALL_TRUE },
+  { test: /gpt-4o|gpt-4\.1|gpt-5|openai\//i, capabilities: IMAGES_ONLY },
   // Vision variants of the text-only families below (qwen*-vl, glm-*v): images, no documents
   { test: /qwen[\w.-]*-vl|glm-[\w.]*v\b/i, capabilities: IMAGES_ONLY },
   // Text-only open models (must precede the cline-pass catch-all below,

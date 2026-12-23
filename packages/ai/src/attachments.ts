@@ -16,6 +16,12 @@ function documentProblem(
   if (model.api === "openai-responses") {
     return "the Responses API takes it only as a file, which pi-ai cannot send; convert it to page images or text";
   }
+  // pi-ai sends it as an `image_url` part. Gemini reads that; for any other
+  // model the app has to vouch for it with a rule of its own.
+  const vouched = rules?.some((own) => own.test.test(model.id));
+  if (model.api === "openai-completions" && !vouched && !/gemini/i.test(model.id)) {
+    return "Chat Completions carries images only; convert it to page images or text, or call the model on its own API";
+  }
   if (model.api === "anthropic-messages" && mimeType !== "application/pdf") {
     return "Claude reads PDF documents only; send the text itself";
   }

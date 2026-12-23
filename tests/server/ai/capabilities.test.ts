@@ -2,13 +2,18 @@ import { describe, expect, it } from "vite-plus/test";
 import { clampReasoningEffort, getModelCapabilities, maxReasoningEffort } from "@groot/ai";
 
 describe("getModelCapabilities", () => {
-  it("treats gemini (incl. on vertex), claude and gpt models as document+image capable", () => {
+  it("treats gemini (incl. on vertex) and claude models as document+image capable", () => {
     for (const id of [
       "google-vertex-ai/google/gemini-3-flash-preview",
       "anthropic/claude-sonnet-4-6",
-      "openai/gpt-4o",
     ]) {
       expect(getModelCapabilities(id)).toEqual({ nativeDocuments: true, nativeImages: true });
+    }
+  });
+
+  it("reports images only for gpt models, which no route here can send a PDF", () => {
+    for (const id of ["openai/gpt-5", "gpt-4o", "openai/o4-mini"]) {
+      expect(getModelCapabilities(id)).toEqual({ nativeDocuments: false, nativeImages: true });
     }
   });
 
