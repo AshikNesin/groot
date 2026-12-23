@@ -6,15 +6,14 @@ import type {
   StreamOptions,
 } from "@earendil-works/pi-ai";
 
+import { isRecord } from "./util";
+
 /**
  * PDFs on Claude. pi-ai carries every attachment as an `image` block, and
  * Anthropic answers 400 to an image whose media type is `application/pdf`: it
  * wants a `document` block. These rewrite the request body just before it is
  * sent. Drop them once pi-ai has document content of its own.
  */
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function rewriteBlock(block: unknown): unknown {
   if (!isRecord(block)) return block;
