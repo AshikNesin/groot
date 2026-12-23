@@ -153,9 +153,9 @@ const summary = await ai.generateObject({
 
 `complete` and `stream` take pi-ai's own content blocks instead (`{ type: "image", data, mimeType }` with base64 `data`).
 
-A PDF reaches Claude as an Anthropic `document` block on every route. Outside Claude, pi-ai sends it the way it sends an image, which Gemini reads and an OpenAI-style endpoint may refuse.
+A PDF reaches Claude as an Anthropic `document` block on every route. Outside Claude, pi-ai sends it the way it sends an image, which Gemini reads and OpenAI answers with a 400, so a GPT model gets no PDF on any route.
 
-A file the model cannot read throws before anything is sent: an image for a model without image input, a document for a model without native documents, anything but a PDF for Claude, and any document on `openai-responses`, where pi-ai cannot send one. To decide first, for example whether to turn a PDF into page images, ask `getModelCapabilities(modelId)`. It matches the id against built-in rules, and an unknown id reports images only. `capabilityRules` in the client config are checked before the built-in ones.
+A file the model cannot read throws before anything is sent: an image for a model without image input, a document for a model without native documents, anything but a PDF for Claude, any document on `openai-responses`, where pi-ai cannot send one, and any document over Chat Completions except to Gemini. To decide first, for example whether to turn a PDF into page images, ask `getModelCapabilities(modelId)`. It matches the id against built-in rules, and an unknown id reports images only. `capabilityRules` in the client config are checked before the built-in ones, and also let a document through to a Chat Completions endpoint you know reads it as an image part.
 
 ## Reasoning, embeddings, escape hatch
 

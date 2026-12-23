@@ -25,6 +25,8 @@ for (const key of [
   "AWS_SESSION_TOKEN",
   "COPILOT_GITHUB_TOKEN",
   "GEMINI_API_KEY",
+  "TINY_AIGW_BASE_URL",
+  "TINY_AIGW_API_KEY",
 ]) {
   delete process.env[key];
 }

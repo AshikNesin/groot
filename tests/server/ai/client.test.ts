@@ -210,6 +210,43 @@ describe("AIClient over HTTP", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("refuses a PDF for a GPT model, and for Claude over chat completions, before sending", async () => {
+    const { ai, sent } = clientOn({ account: gateway, model: "openai/gpt-5" }, () =>
+      openAiToolCall("extract_data", jane),
+    );
+    const read = (client: AI) =>
+      client.generateObject({ messages: [{ role: "user", content: [pdf] }], schema: person });
+    await expect(read(ai)).rejects.toThrow(
+      'Model "openai/gpt-5" does not accept a native document (application/pdf): convert it to page images or text',
+    );
+
+    const openAiStyle = providerAccount({
+      kind: "openai-chat",
+      baseUrl: "https://llm.example.com/v1",
+    });
+    const claude = new AI({ account: openAiStyle, model: "anthropic/claude-haiku-5-5" });
+    await expect(read(claude)).rejects.toThrow(/Chat Completions carries images only/);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends a PDF over chat completions to Gemini, or where the app says it is read", async () => {
+    const rules = [
+      { test: /^doc-gpt$/, capabilities: { nativeDocuments: true, nativeImages: true } },
+    ];
+    const { ai, sent } = clientOn(
+      { account: gateway, model: "gemini/gemini-2.5-flash", capabilityRules: rules },
+      () => openAiText("ok"),
+    );
+    const prompt = [{ type: "image" as const, mimeType: pdf.mimeType, data: pdf.data }];
+    await ai.complete({ prompt });
+    await ai.withModel("doc-gpt").complete({ prompt });
+    const url = `data:application/pdf;base64,${pdf.data}`;
+    expect(sent.map((request) => request.body.messages[0].content[0].image_url.url)).toEqual([
+      url,
+      url,
+    ]);
+  });
+
   it("takes the app's word for a model the catalog does not know", async () => {
     const { ai, sent } = clientOn(
       {
