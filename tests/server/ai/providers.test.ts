@@ -49,7 +49,7 @@ async function send(
         },
       ],
     },
-    { fetch, maxRetries: 0 },
+    { fetch, maxRetries: 0, maxTokens: 64 },
   );
   return sent[0];
 }
@@ -72,6 +72,18 @@ describe("tiny-ai-gateway accounts", () => {
     const request = await send(tiny(), row({ id, providerId: "aigw" }), { key: "tgw_test" });
     expect(new URL(request!.url).pathname).toBe(path);
     expect(request!.body.model).toBe(id);
+  });
+
+  it.each([
+    ["openai/gpt-5.4-mini", "max_completion_tokens"],
+    ["reseller/gpt-5.4-mini", "max_completion_tokens"],
+    ["reseller/openai/o3", "max_completion_tokens"],
+    ["groq/openai/gpt-oss-20b", "max_tokens"],
+    ["my-route", "max_tokens"],
+  ])("limits the answer of %s with %s", async (id, field) => {
+    const request = await send(tiny(), row({ id, providerId: "aigw" }), { key: "tgw_test" });
+    const limits = Object.keys(request!.body).filter((name) => name.startsWith("max_"));
+    expect(limits).toEqual([field]);
   });
 
   it("calls an alias marked as Claude on the Messages API, without sending the mark", async () => {

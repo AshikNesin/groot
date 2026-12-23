@@ -390,7 +390,9 @@ function gatewayRouteProvider(
  * to every provider behind it, so pi-ai must not guess from its hostname.
  */
 function tinyAiGatewayCompat(modelId: string, reasoning: boolean) {
-  const openai = modelId.startsWith("openai/") || /^(?:gpt-|o\d)/.test(modelId);
+  // A gateway may list a GPT model under any provider's name. The open-weight
+  // gpt-oss models run on servers that take the older field.
+  const openai = /^(?:gpt-(?!oss)|o\d)/.test(lastSegment(modelId));
   return {
     supportsStore: false,
     supportsDeveloperRole: false,
