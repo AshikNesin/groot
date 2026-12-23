@@ -17,6 +17,9 @@
  *   fails rather than shipping untested surface.
  * - A named export of a public subpath on the merge base that is gone now is
  *   a removal, which AGENTS.md allows only in a major, after a deprecation.
+ *   Groot answers for that when it releases the kit. A child project gets the
+ *   kit by `pnpm groot:sync`, so its copy is not checked for removals: a sync
+ *   across a major would list every one groot already approved.
  */
 
 import { execFileSync } from "node:child_process";
@@ -27,6 +30,7 @@ import { parseArgs } from "node:util";
 // TypeScript 7 (the native compiler) ships no classic JS API; the TS 6 package
 // keeps it for AST scripts like this one.
 import ts from "@typescript/typescript6";
+import { isChildProject } from "./check-changesets.mjs";
 import { mergeBase } from "./lib/merge-base.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -322,14 +326,18 @@ function checkRemovedExports(base: string, approved: ApprovedRemoval[]): void {
   }
 }
 
-let insideGit = false;
-try {
-  insideGit = git("rev-parse", "--is-inside-work-tree").trim() === "true";
-} catch {
-  console.log("kit exports: not a git checkout, so removed exports are not checked");
+if (isChildProject(repoRoot)) {
+  console.log("kit exports: synced from the boilerplate, so removed exports are checked there");
+} else {
+  let insideGit = false;
+  try {
+    insideGit = git("rev-parse", "--is-inside-work-tree").trim() === "true";
+  } catch {
+    console.log("kit exports: not a git checkout, so removed exports are not checked");
+  }
+  const approved = readApprovedRemovals();
+  if (insideGit) checkRemovedExports(mergeBase(args.base!, repoRoot), approved);
 }
-const approved = readApprovedRemovals();
-if (insideGit) checkRemovedExports(mergeBase(args.base!, repoRoot), approved);
 
 if (failed) process.exit(1);
 console.log("kit exports and consumer fixture agree");

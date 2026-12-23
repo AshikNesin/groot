@@ -108,6 +108,17 @@ describe("kit exports guard", () => {
         expect(run.stderr).toContain('@groot/ui/breadcrumb: export "BreadcrumbEllipsis"');
         expect(run.stderr).toContain("deprecate it in a minor release");
 
+        // A child project gets the kit by sync, removals included.
+        const syncConfig = path.join(root, ".groot/boilerplate-sync.json");
+        fs.mkdirSync(path.dirname(syncConfig));
+        fs.writeFileSync(syncConfig, JSON.stringify({ boilerplate: { name: "groot" } }));
+        fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "child" }));
+        const inChild = runGuard(root, ["--base", "HEAD"]);
+        expect(inChild.stderr).toBe("");
+        expect(inChild.status).toBe(0);
+        fs.rmSync(path.dirname(syncConfig), { recursive: true });
+        fs.rmSync(path.join(root, "package.json"));
+
         const approve = (...entries: Record<string, string>[]) => {
           fs.writeFileSync(
             path.join(root, "scripts/kit-export-removals.json"),
