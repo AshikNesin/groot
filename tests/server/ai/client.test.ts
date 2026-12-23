@@ -422,6 +422,14 @@ describe("AIClient against a faux provider", () => {
       await expect(ask()).rejects.toThrow(/cut off at maxTokens/);
     });
 
+    it("keeps the parse error as the cause when the text is not JSON", async () => {
+      respond(fauxAssistantMessage("no JSON here"));
+      await expect(client().generateObject({ prompt: "x", schema: person })).rejects.toMatchObject({
+        message: expect.stringContaining("its text is not JSON"),
+        cause: expect.any(SyntaxError),
+      });
+    });
+
     it("throws when the tool call's arguments fail the schema", async () => {
       respond(fauxAssistantMessage(fauxToolCall("extract_data", { name: "Jane", age: "old" })));
       await expect(client().generateObject({ prompt: "x", schema: person })).rejects.toThrow(

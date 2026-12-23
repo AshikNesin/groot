@@ -1,9 +1,8 @@
 import type { SystemOneTransport } from "@earendil-works/pi-ai/api/system-one-shared";
 
-const LABEL = "Cloudflare AI Gateway (Workers AI)";
+import { isRecord } from "./util";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+const LABEL = "Cloudflare AI Gateway (Workers AI)";
 
 export const workersAiTransport: SystemOneTransport = {
   api: "cloudflare-workers-ai-system-one",

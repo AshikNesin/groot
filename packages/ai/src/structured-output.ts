@@ -100,6 +100,7 @@ export function readStructuredOutput<T>(
   } catch (error) {
     throw new Error(
       `AI did not return a tool call, and its text is not JSON: ${errorText(error)}${cutOff}`,
+      { cause: error },
     );
   }
   return validate(candidate, "AI text output");
