@@ -2,6 +2,7 @@ import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 import { db, users } from "@groot/core/database";
+import { peerClientAddress } from "@groot/core/utils/client-ip";
 import { needsRehash } from "@groot/core/utils/password.utils";
 import { adminHeaders, api, createTestApp, setAppConfig, signIn } from "../helpers";
 
@@ -182,5 +183,24 @@ describe("auth API", () => {
       ).status,
     ).toBe(200);
     setAppConfig();
+  });
+
+  it("limits sign-in attempts from a client that rotates addresses inside one IPv6 /64", async () => {
+    const limited = createTestApp({
+      clientAddress: peerClientAddress((c) => c.req.header("x-test-peer")),
+    });
+    // A user exists, so every attempt is a wrong password: a child whose first
+    // sign-in creates the owner (on an empty users table) answers 401 here too.
+    await signIn(app);
+    const statuses: number[] = [];
+    for (let i = 1; i <= 25; i++) {
+      const response = await api(limited, "/api/v1/auth/login", {
+        method: "POST",
+        headers: { "x-test-peer": `2001:db8:5:6::${i.toString(16)}` },
+        json: { email: "nobody@example.com", password: "wrong-password" },
+      });
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([...Array<number>(20).fill(401), ...Array<number>(5).fill(429)]);
   });
 });

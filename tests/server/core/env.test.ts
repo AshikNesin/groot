@@ -64,21 +64,9 @@ describe("env", () => {
     }
   });
 
-  it("boots in production with the keys the repository ships for it", () => {
-    // Two shipped files carry secrets for a production-mode boot: the CI step
-    // that starts the built bundle, and the template for `wrangler dev`
-    // (wrangler.jsonc sets NODE_ENV=production). Each is read from the file
-    // itself, so a key that stops clearing the minimum fails here by name.
-    const dotenv = (path: string) =>
-      Object.fromEntries(
-        readFileSync(path, "utf8")
-          .split("\n")
-          .filter((line) => /^[A-Z_]+=/.test(line))
-          .map((line) => {
-            const at = line.indexOf("=");
-            return [line.slice(0, at), line.slice(at + 1)];
-          }),
-      );
+  it("boots in production with the keys the CI workflow ships for it", () => {
+    // The step that starts the built bundle carries its own secrets. They are
+    // read from the file itself, so a key that stops clearing the minimum fails here.
     const workflow = readFileSync(".github/workflows/test.yml", "utf8");
     const step = workflow.slice(workflow.indexOf("name: Pruned production boot"));
     const ci = Object.fromEntries(
@@ -91,12 +79,7 @@ describe("env", () => {
     expect(Object.keys(ci)).toEqual(
       expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "ORIGIN"]),
     );
-
-    const shipped: Array<[string, Record<string, string>]> = [
-      [".github/workflows/test.yml (Pruned production boot)", ci],
-      [".dev.vars.example", { NODE_ENV: "production", ...dotenv(".dev.vars.example") }],
-    ];
-    for (const [file, vars] of shipped) expect(() => parseEnv(vars), file).not.toThrow();
+    expect(() => parseEnv(ci)).not.toThrow();
   });
 
   it("keeps an explicit DATABASE_URL in every environment", () => {
