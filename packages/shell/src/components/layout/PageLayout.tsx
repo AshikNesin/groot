@@ -57,7 +57,10 @@ export function PageLayout({
           </div>
           {description && <div className="mt-1 text-sm text-muted-foreground">{description}</div>}
         </div>
-        {actions && <div className="flex flex-shrink-0 items-center gap-2">{actions}</div>}
+        {actions && (
+          // Wraps and never exceeds the row, so many actions stay reachable on phones.
+          <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>
+        )}
       </div>
       <div className="mt-8 space-y-6">{children}</div>
     </PageContainer>
