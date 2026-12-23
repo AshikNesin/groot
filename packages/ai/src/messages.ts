@@ -1,4 +1,4 @@
-import type { Context, ImageContent, TextContent, UserMessage } from "@earendil-works/pi-ai/compat";
+import type { Context, ImageContent, TextContent, UserMessage } from "@earendil-works/pi-ai";
 
 /** Text part of a prompt message. */
 export type TextPart = { type: "text"; text: string };
@@ -11,9 +11,9 @@ export type ImagePart = {
 };
 
 /**
- * Document part (e.g. PDF). pi-ai models attachments as base64 blocks —
- * documents are sent as an `image` block with a document mimeType, which
- * document-capable models (Claude, Gemini, GPT) accept.
+ * Document part (e.g. PDF). pi-ai carries every attachment as an `image`
+ * block, here with a document mimeType; on its way to Claude the provider
+ * layer turns a PDF into a `document` block.
  */
 export type FilePart = {
   type: "file";

@@ -5,18 +5,22 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./account": "./src/account.ts",
     "./capabilities": "./src/capabilities.ts",
+    "./catalog": "./src/catalog.ts",
     "./client": "./src/client.ts",
+    "./config": "./src/config.ts",
+    "./discovery": "./src/discovery.ts",
     "./messages": "./src/messages.ts",
-    "./model": "./src/model.ts",
     "./prompt": "./src/prompt.ts",
+    "./providers": "./src/providers.ts",
     "./schema": "./src/schema.ts",
     "./testing": "./src/testing.ts",
     "./types": "./src/types.ts"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "^1.5.0",
-    "@earendil-works/pi-schema": "^1.5.0",
+    "@earendil-works/pi-ai": "1.6.0",
+    "@earendil-works/pi-schema": "1.6.0",
     "openai": "^7.43.0",
     "zod": "^4.6.7"
   },

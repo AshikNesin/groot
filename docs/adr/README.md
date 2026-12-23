@@ -22,3 +22,4 @@ that the code alone cannot show.
 | 0003 | [Revert Kumo adoption; reinstate own DLS](0003-revert-kumo-adoption.md)                          | accepted (amended by 0005)                     |
 | 0004 | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md) | accepted                                       |
 | 0005 | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)              | accepted                                       |
+| 0006 | [One AI provider layer in @groot/ai](0006-one-ai-provider-layer.md)                              | accepted                                       |
