@@ -31,6 +31,8 @@ interface SearchSelectAction {
 }
 
 export interface SearchSelectProps {
+  /** Id of the trigger, so a form label (`Field`'s `htmlFor`) can point at it. */
+  id?: string;
   value: string;
   onValueChange(value: string): void;
   options: SearchSelectOption[];
@@ -186,6 +188,7 @@ function ActionRows({
 }
 
 export function SearchSelect({
+  id,
   value,
   onValueChange,
   options,
@@ -228,6 +231,7 @@ export function SearchSelect({
       }}
     >
       <PopoverPrimitive.Trigger
+        id={id}
         type="button"
         disabled={disabled}
         aria-label={label}

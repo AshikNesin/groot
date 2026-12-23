@@ -5,6 +5,7 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { Field } from "@groot/ui/form";
 import { SearchSelect } from "@groot/ui/search-select";
 
 const options = [
@@ -53,5 +54,21 @@ describe("SearchSelect", () => {
     expect(screen.queryByText("Type a full path.")).not.toBeInTheDocument();
     await userEvent.click(screen.getByText("Use “/tmp/x”"));
     expect(onUse).toHaveBeenCalledWith("/tmp/x");
+  });
+
+  it("opens from a form label that points at its id", async () => {
+    render(
+      <Field label="Default model" htmlFor="model">
+        <SearchSelect
+          id="model"
+          label="Model"
+          value=""
+          onValueChange={() => {}}
+          options={options}
+        />
+      </Field>,
+    );
+    await userEvent.click(screen.getByText("Default model"));
+    expect(await screen.findByPlaceholderText("Search…")).toBeInTheDocument();
   });
 });

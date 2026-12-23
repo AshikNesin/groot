@@ -31,10 +31,8 @@ describe("first-run setup", () => {
     expect(me.body.data?.email).toBe(payload.email);
     // The first account is the admin: otherwise a fresh deploy would have no
     // one who can reach the admin-only pages such as the jobs dashboard.
+    // (Not asked of the jobs API here: a child project may not mount it.)
     expect(me.body.data?.isAdmin).toBe(true);
-    expect((await api(app, "/api/v1/jobs/stats", { token: created.body.data!.token })).status).toBe(
-      200,
-    );
 
     const after = await api<{ needsSetup: boolean }>(app, "/api/v1/auth/setup");
     expect(after.body.data).toEqual({ needsSetup: false });

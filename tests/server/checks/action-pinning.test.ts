@@ -27,6 +27,14 @@ describe("action pinning", () => {
     ]);
   });
 
+  it("fails a mutable ref of an action in a folder of its repository", () => {
+    const sub = "      - uses: gradle/actions/setup-gradle";
+    expect(actionPinningProblems({ "wf.yml": `${sub}@${SHA} # v4.4.3` })).toEqual([]);
+    expect(actionPinningProblems({ "wf.yml": `${sub}@v4` })).toEqual([
+      "wf.yml:1 uses gradle/actions/setup-gradle@v4: pin it to the full commit SHA the tag points at, with the version in a comment (`@<sha> # v5.1.0`).",
+    ]);
+  });
+
   it("fails a SHA that is too short to be a commit", () => {
     expect(
       actionPinningProblems({ "wf.yml": `uses: actions/checkout@${SHA.slice(0, 7)}` }),
