@@ -231,17 +231,39 @@ upstream classify with it. In summary:
   root config (`*.config.*`, `tsconfig*.json`, `components.json`,
   `railpack.json`, `.gitleaks.toml`), `.github/workflows/**`, `.vite-hooks/**`,
   `scripts/**`, `.groot/**` (the tool's code), `.agents/skills/**`, `docs/**`,
-  `.env.example`, and the tests that exercise synced source (declared in
-  `TEST_AREA_OWNERSHIP`, plus `tests/server/setup.ts`).
+  `.env.example`, the tests that exercise synced source (declared in
+  `TEST_AREA_OWNERSHIP`, plus the setup, fixtures and `tests/kit-consumers/**`
+  they need), and what else the synced gates read (`knip.json`,
+  `tests/e2e/tsconfig.json`).
 - **Always three-way merged**: `package.json`, `.gitignore`,
   `pnpm-workspace.yaml`.
 - **App-owned, never synced**: `apps/web/src/**`, `apps/web/drizzle/**`,
-  `apps/web/index.html`, `tests/server/app/**`, `tests/e2e/**`, `README.md`,
-  `pnpm-lock.yaml`, and anything in `additional_exclusions`.
+  `apps/web/index.html`, `tests/server/app/**`, `tests/e2e/**/*.ts`,
+  `README.md`, `pnpm-lock.yaml`, and anything in `additional_exclusions`.
 - **Immutable, cannot be overridden**: `.env` files, `wrangler.jsonc`,
   `apps/web/drizzle/**`, keys and `secrets/**`, and the sync state
   (`.groot/boilerplate-sync.json`, `.groot/sync-report.json`,
   `.groot/needs-review/**`).
+- **Anything else is drift**, listed but never written. `AGENTS.md` is one: a
+  child keeps its own.
+
+A child classifies with its own copy of `patterns.ts`, the one it last synced.
+A path added there arrives on the child's second sync, so never import from it
+in the same change. Put a file that a synced test needs now in a folder that
+already syncs.
+
+### Checking a change against a child project
+
+The "Child project" gate in `scripts/gates.mjs` runs
+`scripts/check-child-project.ts`. It builds a child in a temp folder, from the
+files groot synced at its last `X.0.0` release and a small app that shares
+nothing with the todo demo. It then syncs the working tree in with `groot:sync`
+and runs the child's static gates and every synced test. Rerun it alone and look
+inside the child with:
+
+```bash
+pnpm exec tsx scripts/check-child-project.ts --keep
+```
 
 ### Configuration
 
