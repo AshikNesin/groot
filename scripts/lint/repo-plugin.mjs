@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 const jsxName = (node) =>
   node.type === "JSXElement" && node.openingElement.name.type === "JSXIdentifier"
@@ -52,6 +52,15 @@ const renderedElements = (node) => {
 const unparenthesized = (node) =>
   node.type === "ParenthesizedExpression" ? unparenthesized(node.expression) : node;
 
+const CASTS = new Set([
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+]);
+const uncast = (node) => (CASTS.has(node.type) ? uncast(node.expression) : node);
+
 const RAW_ENV_MESSAGE =
   "R3: read the validated env, not process.env. Read `env` from @groot/core/env (or the app's own validated env module), and add the key to that schema if it is missing. Packages take the env as a parameter from the app.";
 
@@ -75,7 +84,8 @@ const APP_BUILDERS = new Set(["createApp", "createWebApp", "startWebApp"]);
 const MOUNT_METHODS = new Set(
   "route mount use on all get post put patch delete options".split(" "),
 );
-/** How the Node entry serves the client: after every route, for the paths that none of them has. */
+const WRITES = new Set(["VariableDeclarator", "AssignmentExpression"]);
+/** How an entry serves the client: after every route, for the paths that none of them has. */
 const CLIENT_FALLBACK = new Set(["*", "/*"]);
 const HAND_MOUNTED_MESSAGE =
   "R18: a route mounted on the app by hand gets no guard, so anyone may call it. Declare it with `defineFeature({ name, access, base, routes })` from @groot/core/feature, where `access` says who may, and list the feature in the app's `features` (docs/guides/development.md).";
@@ -373,36 +383,86 @@ export default {
     },
     "no-hand-mounted-route": {
       create(context) {
-        const apps = new Set();
-        const report = (node) => context.report({ node, message: HAND_MOUNTED_MESSAGE });
+        const servesClient = basename(context.filename).startsWith("entry.");
+        const reported = new Set();
+        const report = (node) => {
+          if (reported.has(node)) return;
+          reported.add(node);
+          context.report({ node, message: HAND_MOUNTED_MESSAGE });
+        };
+        const variableOf = (id) => {
+          for (let scope = context.sourceCode.getScope(id); scope; scope = scope.upper) {
+            if (scope.set.has(id.name)) return scope.set.get(id.name);
+          }
+          return null;
+        };
+        /** What this file sets a variable to, wherever it does so. */
+        const valuesOf = (id) =>
+          (variableOf(id)?.references ?? [])
+            .filter(({ identifier, writeExpr }) => writeExpr && WRITES.has(identifier.parent.type))
+            .map(({ writeExpr }) => writeExpr);
+        const isBuilder = (value, seen = new Set()) => {
+          const callee = uncast(value);
+          if (seen.has(callee)) return false;
+          seen.add(callee);
+          if (callee.type === "MemberExpression") return APP_BUILDERS.has(memberName(callee));
+          if (callee.type !== "Identifier") return false;
+          const imported = variableOf(callee)?.defs[0]?.node.imported;
+          return (
+            APP_BUILDERS.has(imported ? (imported.name ?? imported.value) : callee.name) ||
+            valuesOf(callee).some((each) => isBuilder(each, seen))
+          );
+        };
         /** What an app builder returned, a variable that holds it, or a chain on either. */
-        const isApp = (node) => {
-          if (node.type === "Identifier") return apps.has(node.name);
-          if (node.type !== "CallExpression") return false;
-          const { callee } = node;
-          return callee.type === "MemberExpression"
-            ? isApp(callee.object)
-            : callee.type === "Identifier" && APP_BUILDERS.has(callee.name);
+        const isApp = (value, seen = new Set()) => {
+          const node = uncast(value);
+          if (seen.has(node)) return false;
+          seen.add(node);
+          switch (node.type) {
+            case "Identifier":
+              return valuesOf(node).some((each) => isApp(each, seen));
+            case "ConditionalExpression":
+              return isApp(node.consequent, seen) || isApp(node.alternate, seen);
+            case "LogicalExpression":
+              return isApp(node.left, seen) || isApp(node.right, seen);
+            case "AssignmentExpression":
+              return isApp(node.right, seen);
+            case "CallExpression": {
+              const callee = uncast(node.callee);
+              return (
+                isBuilder(callee) ||
+                (callee.type === "MemberExpression" && isApp(callee.object, seen))
+              );
+            }
+            default:
+              return false;
+          }
+        };
+        /** The `routes` keys of an options object, through the variables and spreads of this file. */
+        const routesIn = (value, seen = new Set()) => {
+          const node = uncast(value);
+          if (seen.has(node)) return [];
+          seen.add(node);
+          if (node.type === "Identifier")
+            return valuesOf(node).flatMap((each) => routesIn(each, seen));
+          if (node.type !== "ObjectExpression") return [];
+          return node.properties.flatMap((property) => {
+            if (property.type === "SpreadElement") return routesIn(property.argument, seen);
+            const { key, computed } = property;
+            const name = !computed && key.type === "Identifier" ? key.name : key.value;
+            return name === "routes" ? [property] : [];
+          });
         };
         return {
-          VariableDeclarator(node) {
-            if (node.id.type === "Identifier" && node.init && isApp(node.init))
-              apps.add(node.id.name);
-          },
-          AssignmentExpression(node) {
-            if (node.left.type === "Identifier" && isApp(node.right)) apps.add(node.left.name);
-          },
-          CallExpression({ callee, arguments: [first] }) {
-            if (callee.type === "Identifier" && callee.name === "createApp") {
-              const options = first?.type === "ObjectExpression" ? first.properties : [];
-              const byHand = options.find((p) => p.type === "Property" && p.key.name === "routes");
-              if (byHand) report(byHand);
-            }
+          CallExpression(node) {
+            const callee = uncast(node.callee);
+            const [first] = node.arguments;
+            if (isBuilder(callee) && first) routesIn(first).forEach(report);
             if (
               callee.type === "MemberExpression" &&
               MOUNT_METHODS.has(memberName(callee)) &&
               isApp(callee.object) &&
-              !CLIENT_FALLBACK.has(first?.value)
+              !(servesClient && first && CLIENT_FALLBACK.has(staticString(first, () => null)))
             )
               report(callee.property);
           },
