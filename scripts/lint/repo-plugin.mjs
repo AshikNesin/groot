@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 const jsxName = (node) =>
   node.type === "JSXElement" && node.openingElement.name.type === "JSXIdentifier"
     ? node.openingElement.name.name
@@ -566,6 +568,39 @@ export default {
               }
             }
           },
+        };
+      },
+    },
+    /**
+     * `regex` names the modules the browser may bundle, both the file in hand
+     * and what it imports, so none of them reaches server code through another.
+     */
+    "web-neutral-imports": {
+      meta: { schema: [{ type: "object" }] },
+      create(context) {
+        const { regex, message } = context.options[0];
+        const neutral = new RegExp(regex);
+        const isNeutral = (source) =>
+          neutral.test(source.startsWith(".") ? resolve(context.filename, "..", source) : source);
+        const isValueFrom = (node) =>
+          node.source && node.importKind !== "type" && node.exportKind !== "type";
+        const definesContract = ({ source, specifiers = [] }) =>
+          specifiers.some(
+            ({ type, imported }) =>
+              imported?.name === "defineContract" ||
+              (type === "ImportNamespaceSpecifier" && /\/contract(\.[jt]s)?$/.test(source.value)),
+          );
+        let applies = neutral.test(context.filename);
+        const check = (node) => {
+          if (applies && !isNeutral(String(node.source.value))) context.report({ node, message });
+        };
+        return {
+          Program(program) {
+            const sources = program.body.filter(isValueFrom);
+            applies ||= sources.some(definesContract);
+            sources.forEach(check);
+          },
+          ImportExpression: check,
         };
       },
     },
