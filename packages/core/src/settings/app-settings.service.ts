@@ -11,6 +11,9 @@ import {
 
 const appSettingsKv = createNamespaceKv("APP_SETTING");
 
+/** What a row holds. The setting's key is the row's own. */
+const rowSchema = appSettingSchema.omit({ key: true });
+
 // Declared in the schema module (zod-only) so the client can import the wire
 // type without dragging the service's server graph along.
 export type { AppSetting, AppSettingMetadata } from "./app-settings.schema";
@@ -19,6 +22,10 @@ export async function get<T = unknown>({ key }: { key: string }): Promise<AppSet
   const setting = await appSettingsKv.get<AppSetting<T>>(key);
   if (!setting) {
     throw Boom.notFound(`App Setting '${key}' not found`);
+  }
+  // Spreading text or a list would answer with a setting that has no value.
+  if (typeof setting !== "object" || Array.isArray(setting)) {
+    throw new Error(`The row of App Setting '${key}' is not a setting`);
   }
   return { ...setting, key };
 }
@@ -30,9 +37,8 @@ export async function get<T = unknown>({ key }: { key: string }): Promise<AppSet
 export async function getAll(): Promise<AppSetting[]> {
   const entries = await appSettingsKv.list<AppSetting>();
   return entries.flatMap(({ key, value }) => {
-    const setting = { ...value, key };
-    const { error } = appSettingSchema.safeParse(setting);
-    if (!error) return [setting];
+    const { error } = rowSchema.safeParse(value);
+    if (!error) return [{ ...value, key }];
     logger.error({ key, problem: z.prettifyError(error) }, "Skipped a malformed app setting");
     return [];
   });

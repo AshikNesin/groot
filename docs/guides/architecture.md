@@ -64,14 +64,15 @@ answer the contract, and optionally job handlers and MCP tools. The client
 calls the same contract, so the two cannot drift apart
 ([ADR 0007](../adr/0007-one-contract-per-api-slice.md)).
 [Development workflow](./development.md#adding-a-feature-end-to-end) lists the
-steps; [Todos](../features/todos.md) is the reference module. The kit's auth,
-passkey and jobs routers are still plain Hono routers, which parse and answer
-with these helpers:
+steps; [Todos](../features/todos.md) is the reference module. The kit's auth
+and passkey routers are still plain Hono routers, which parse and answer with
+these helpers:
 
 | Helper (`@groot/core/utils/…`)                    | Does                                                                   |
 | ------------------------------------------------- | ---------------------------------------------------------------------- |
 | `parseBody(c, schema)` (async)                    | JSON body through Zod; bad JSON or validation → 400 with field details |
 | `parseQuery(c, schema)`, `parseParams(c, schema)` | Query string / route params through Zod                                |
+| `parseInput(input, schema)`                       | Any other input, such as `{ id: params.id }` in a contract's handler   |
 | `await parseForm(c, schema)`                      | Multipart / urlencoded body through Zod (repeated fields are arrays)   |
 | `parseId(value)`, `parseStringParam(value)`       | Positive integer id / required string param, else 400                  |
 | `requireUser(c)`                                  | The signed-in `AuthUser` (`userId`, `email`, `isAdmin`), else 401      |

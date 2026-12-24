@@ -302,17 +302,22 @@ application code.) An unknown state is a
 not allow a `400`, and a non-admin session a `403`. curl examples are in
 [API requests](../reference/api-requests.md#jobs-admin-session).
 
-The response types (`Job`, `JobSchedule`, `JobLog`, `JobStats`,
-`BulkRerunResult`) are published once in `@groot/jobs/server/wire-types`, with
-every timestamp as an ISO string; `@groot/jobs/client/types` re-exports them.
+`jobsContract` in `@groot/jobs/server/wire-types` declares these endpoints, with
+their request schemas and the response types (`Job`, `JobSchedule`, `JobLog`,
+`JobStats`, `BulkRerunResult`; every timestamp is an ISO string). `jobRoutes`
+answers it and `jobsApi` calls it ([the contract](./todos.md#the-contract)).
+A row is sent whatever its columns hold, so one queued before its job had a
+schema still lists, and a `retryLimit` of `Infinity` (retry forever) is `null`. A new column fails the typecheck until its schema
+there names it.
 
 ## Dashboard
 
 `@groot/jobs/client` exports the `Jobs` and `JobDetail` pages and `jobsApi`
-(typed wrappers over `apiClient`). `apps/web/src/client/App.tsx` mounts `Jobs`
-at `/jobs` and `JobDetail` at `/jobs/:jobId`. The hooks and components behind
-them are separate subpaths (`@groot/jobs/client/useJobActions`,
-`@groot/jobs/client/queries`, `@groot/jobs/client/components/…`).
+(plain arguments over `contractClient(jobsContract)`).
+`apps/web/src/client/App.tsx` mounts `Jobs` at `/jobs` and `JobDetail` at
+`/jobs/:jobId`. The hooks and components behind them are separate subpaths
+(`@groot/jobs/client/useJobActions`, `@groot/jobs/client/queries`,
+`@groot/jobs/client/components/…`).
 
 - The table's row menu and the detail page's buttons both render
   `allowedJobActions(job.state)` and run them through `useJobActions()`, which
