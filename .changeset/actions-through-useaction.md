@@ -11,4 +11,4 @@ A failed action always tells the person.
 - While the browser is offline, the hooks above fail at once and say so. They used to wait and send the write on reconnect.
 - New lint rule R12: `pnpm check` fails on an import of `useMutation` or `MutationObserver` from `@tanstack/react-query`.
 
-To upgrade a child project: move each raw `useMutation` to `useAction` from `@groot/shell/lib/feedback`. `AGENTS.md` does not sync, so add R12 to the enforcer column of its rule table, or the "Rule table" gate fails.
+To upgrade a child project: move each raw `useMutation` to `useAction` from `@groot/shell/lib/feedback`.
