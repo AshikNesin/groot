@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, users, type User } from "../database";
 import { config } from "../config";
 import { Boom } from "../errors";
@@ -59,12 +59,13 @@ export async function authenticate(data: LoginDTO): Promise<PublicUser> {
     throw Boom.unauthorized("Invalid email or password");
   }
   // Re-hash a PBKDF2 hash made with an older iteration count now that we hold
-  // the password. (verifyPassword accepts only pbkdf2-sha256 hashes.)
+  // the password. (verifyPassword accepts only pbkdf2-sha256 hashes.) Only the
+  // hash that was checked is replaced: a password changed meanwhile stays.
   if (needsRehash(user.password)) {
     await db
       .update(users)
       .set({ password: await hashPassword(data.password) })
-      .where(eq(users.id, user.id));
+      .where(and(eq(users.id, user.id), eq(users.password, user.password)));
   }
   return toPublicUser(user);
 }
@@ -86,10 +87,6 @@ export async function createUser(
   data: CreateUserDTO,
   options: { isAdmin?: boolean } = {},
 ): Promise<PublicUser> {
-  if (await findUserByEmail(data.email)) {
-    throw Boom.conflict("User with this email already exists");
-  }
-
   const [user] = await db
     .insert(users)
     .values({
@@ -98,8 +95,10 @@ export async function createUser(
       name: data.name,
       isAdmin: options.isAdmin ?? false,
     })
+    .onConflictDoNothing({ target: users.email })
     .returning(publicColumns);
-  return user!;
+  if (!user) throw Boom.conflict("User with this email already exists");
+  return user;
 }
 
 /** True once any account exists — first-run setup is closed from then on. */
@@ -109,21 +108,29 @@ export async function hasAnyUser(): Promise<boolean> {
 }
 
 /**
- * First-run setup: create the very first account. Refused once any account
- * exists. Two racing requests can both insert (no transactions in core), so
- * whoever is not the lowest id removes its own row and is refused — exactly
- * one setup wins. The route signs the account in with `startSession`.
+ * First-run setup: create the very first account, an admin. Refused once any
+ * account exists. The route signs the account in with `startSession`.
  */
 export async function setupFirstUser(data: CreateUserDTO): Promise<PublicUser> {
   const closed = () => Boom.forbidden("Setup is already complete. Sign in instead.");
+  // Spares a closed setup the password hash. The insert below is what decides.
   if (await hasAnyUser()) throw closed();
 
-  const user = await createUser(data, { isAdmin: true });
-  const [first] = await db.select({ id: users.id }).from(users).orderBy(users.id).limit(1);
-  if (first?.id !== user.id) {
-    await db.delete(users).where(eq(users.id, user.id));
-    throw closed();
-  }
+  const [user] = await db
+    .insert(users)
+    .values({
+      // One statement lets exactly one of any racing setups in. On an empty
+      // table this is NULL, so SQLite assigns the id. Otherwise it is an id
+      // already taken, so the insert conflicts and writes nothing.
+      id: sql`(SELECT min(${users.id}) FROM ${users})`,
+      email: data.email,
+      password: await hashPassword(data.password),
+      name: data.name,
+      isAdmin: true,
+    })
+    .onConflictDoNothing()
+    .returning(publicColumns);
+  if (!user) throw closed();
   return user;
 }
 

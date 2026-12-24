@@ -1,11 +1,25 @@
-import { describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { db, users } from "@groot/core/database";
 import { api, createTestApp } from "../helpers";
 
-// Each test file gets a fresh database, so this one starts with no users.
 const app = createTestApp();
 const payload = { email: "owner@example.com", password: "long-enough-pw", name: "Owner" };
 
+beforeEach(async () => {
+  await db.delete(users);
+});
+
 describe("first-run setup", () => {
+  it("creates one account when several setups race", async () => {
+    const results = await Promise.all(
+      [payload.email, payload.email, "intruder@example.com"].map((email) =>
+        api(app, "/api/v1/auth/setup", { method: "POST", json: { ...payload, email } }),
+      ),
+    );
+    expect(results.map((r) => r.status).toSorted()).toEqual([201, 403, 403]);
+    expect(await db.select().from(users)).toHaveLength(1);
+  });
+
   it("creates the first user, signs it in, then closes", async () => {
     const before = await api<{ needsSetup: boolean }>(app, "/api/v1/auth/setup");
     expect(before.body.data).toEqual({ needsSetup: true });
