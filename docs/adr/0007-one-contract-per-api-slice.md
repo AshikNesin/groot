@@ -45,9 +45,8 @@ a wrong body.
 
 ## Consequences
 
-- Auth, passkey, storage and jobs still call `apiClient` directly. Each moves in
-  its own change, and a lint rule then bans `apiClient.<verb>` outside
-  `contractClient`.
+- Auth, passkey and jobs still call `apiClient` directly. Each moves in its own
+  change, and a lint rule then bans `apiClient.<verb>` outside `contractClient`.
 - Each response needs a schema, not only an interface. Use `z.custom<T>()` and
   `z.looseObject()`, which drop nothing, only for JSON that a library defines,
   such as WebAuthn options.
