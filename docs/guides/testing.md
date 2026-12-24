@@ -94,7 +94,7 @@ specs in `tests/e2e` stay project-local. The "Child project" gate runs every
 synced test in a generated child project (`scripts/check-child-project.ts`).
 
 `pnpm typecheck` compiles every test with the code it tests: `tsconfig.json`
-includes `tests/server`, `apps/web/tsconfig.json` includes `tests/client` and
+includes `tests/server`, `scripts` and `.groot`, `apps/web/tsconfig.json` includes `tests/client` and
 `tests/client-app`, and `tests/e2e/tsconfig.json` covers the Playwright specs. A
 wrong import or a missing argument in a test fails there, before the suite runs.
 

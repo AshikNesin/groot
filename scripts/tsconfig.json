@@ -1,4 +1,6 @@
-// For editors and the type-aware lint rules. No typecheck runs on scripts/.
+// For editors and the type-aware lint rules. The root tsconfig.json typechecks
+// scripts/, but not seed.ts: it is the project's own, and old syncs brought
+// groot's into projects without its tables.
 {
   "extends": "../tsconfig.json",
   "include": ["./**/*"]
