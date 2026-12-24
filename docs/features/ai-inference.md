@@ -77,12 +77,19 @@ A gateway that [joined your tailnet](https://github.com/AshikNesin/tiny-ai-gatew
 ```typescript
 import { gatewayAccountOrTailnet } from "@groot/ai/node";
 
-const account = await gatewayAccountOrTailnet(env, { appName: config.app.name });
+const account = await gatewayAccountOrTailnet(env, {
+  appName: config.app.name,
+  get: async (url, headers) => {
+    const signal = AbortSignal.timeout(2_000);
+    const response = await fetch(url, { headers, redirect: "error", signal });
+    return { status: response.status, body: await response.text() };
+  },
+});
 ```
 
 Env wins: the search runs only when no `TINY_AIGW_BASE_URL` or `CLOUDFLARE_*` gateway variable is set. The app name is kept on the account, so every client built on it sends `X-App-Name`. `gatewayAccount(env, { appName })` does the same without a search.
 
-`findTailnetGateway({ appName })` is the search alone. It asks the Tailscale CLI for online machines named `tiny-ai-gateway` (or `tiny-ai-gateway-1`, …) and, where there is no CLI, as in a container, tries the MagicDNS name `tiny-ai-gateway`. It trusts only names of your own tailnet at Tailscale addresses, so another network's DNS cannot take the app's prompts. The result says whether the gateway is `keyless`; one that wants a key is reported but never used by itself.
+`findTailnetGateway({ appName, get })` is the search alone. It asks the Tailscale CLI for online machines named `tiny-ai-gateway` (or `tiny-ai-gateway-1`, …) and, where there is no CLI, as in a container, tries the MagicDNS name `tiny-ai-gateway`. It trusts only names of your own tailnet at Tailscale addresses, so another network's DNS cannot take the app's prompts. The result says whether the gateway is `keyless`; one that wants a key is reported but never used by itself.
 
 `@groot/ai/node` runs only on Node, so lint rule R2 keeps it out of code that also runs on Workers.
 

@@ -22,7 +22,6 @@ const TAILSCALE_BINARIES = [
 
 const CLI_TIMEOUT_MS = 1_500;
 const LOOKUP_TIMEOUT_MS = 2_000;
-const PROBE_TIMEOUT_MS = 2_000;
 
 export interface TailnetGateway {
   baseUrl: string;
@@ -33,7 +32,8 @@ export interface TailnetGateway {
 export interface FindTailnetGatewayOptions {
   /** Names the app on the gateway's usage page. */
   appName: string;
-  get?: DiscoveryGet;
+  /** The app's own HTTP GET, with a timeout of a few seconds: a probed host may never answer. */
+  get: DiscoveryGet;
   /** The output of `tailscale status --json`, or nothing without the CLI. */
   tailscaleStatus?: () => Promise<string | undefined>;
   resolveHost?: (host: string) => Promise<string[]>;
@@ -112,15 +112,6 @@ async function isOnTailnet(
   }
 }
 
-const getWithFetch: DiscoveryGet = async (url, headers) => {
-  const response = await fetch(url, {
-    headers,
-    redirect: "error",
-    signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-  });
-  return { status: response.status, body: await response.text() };
-};
-
 const healthSchema = z.object({ status: z.literal("ok") });
 
 async function probe(
@@ -148,11 +139,7 @@ async function probe(
 export async function findTailnetGateway(
   options: FindTailnetGatewayOptions,
 ): Promise<TailnetGateway | undefined> {
-  const {
-    get = getWithFetch,
-    tailscaleStatus = readTailscaleStatus,
-    resolveHost = resolveWithSystem,
-  } = options;
+  const { get, tailscaleStatus = readTailscaleStatus, resolveHost = resolveWithSystem } = options;
   const headers = appNameHeaders(options.appName);
   const peers = gatewayPeers(await tailscaleStatus());
   const hosts = peers.length > 0 ? peers : [GATEWAY_NAME];
