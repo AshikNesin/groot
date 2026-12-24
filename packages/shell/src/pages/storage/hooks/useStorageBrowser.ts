@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { parseAsString, useQueryState } from "nuqs";
-import { toast } from "sonner";
 import { Download, Edit3, Eye, Trash2, type LucideIcon } from "lucide-react";
 import { useAction } from "@groot/shell/lib/feedback";
 import {
@@ -8,6 +7,7 @@ import {
   downloadFolder,
   storageApi,
   storageKeys,
+  toastFailedUploads,
   useStorageFiles,
   viewFile,
   type StorageFile,
@@ -105,8 +105,6 @@ function folderOf(key: string): string {
   return key.slice(0, key.lastIndexOf("/") + 1);
 }
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 /**
  * The storage file browser: the open folder (`?path=`), its listing, the
  * selection, the open dialog, and every operation. Each operation runs
@@ -169,12 +167,7 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       errorTitle: "Upload failed",
       fallback: (list) => (list.length === 1 ? "Unable to upload file" : "Unable to upload files"),
       invalidate: INVALIDATE,
-      onSuccess: (result) => {
-        if (result.failedFiles.length === 0) return;
-        toast.error(`${plural(result.failedFiles.length, "file")} failed`, {
-          description: result.failedFiles.map((f) => `${f.filePath}: ${f.error}`).join("\n"),
-        });
-      },
+      onSuccess: toastFailedUploads,
     },
   );
 
@@ -230,8 +223,7 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     }),
     success: (_data, targets) => ({
       title: "Deleted",
-      description:
-        targets.length === 1 ? "File removed" : `${plural(targets.length, "file")} removed`,
+      description: targets.length === 1 ? "File removed" : `${targets.length} files removed`,
     }),
     errorTitle: "Delete failed",
     fallback: (targets) =>
