@@ -9,9 +9,10 @@ import storageRoutes from "@groot/core/storage/storage.routes";
 import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
 import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
 import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
+import { registerJobs } from "@groot/jobs/server";
 import { jobRoutes } from "@groot/jobs/server/routes";
 import todoRoutes from "./api/todo/todo.routes";
-import { registerTodoJobs } from "./api/todo/todo.jobs";
+import { todoCleanup, todoSummary } from "./api/todo/todo.jobs";
 import { createMcpServer } from "./mcp/server";
 import { appConfig } from "./config";
 
@@ -25,20 +26,14 @@ export type WebRuntime = Omit<BootstrapOptions, "config"> &
 
 /**
  * The one boot sequence for the Node and Workers entries, the scripts and the
- * test setup: bootstrap core with the app config, register job handlers, and
- * build the HTTP app.
+ * test setup: bootstrap core with the app config, register the jobs, and build
+ * the HTTP app.
  */
 export function startWebApp(runtime: WebRuntime) {
   const { clientAddress, rateLimitStore, ...adapters } = runtime;
   bootstrap({ ...adapters, config: appConfig });
-  registerJobHandlers();
+  registerJobs([todoCleanup, todoSummary]);
   return createWebApp({ clientAddress, rateLimitStore });
-}
-
-/** Register every feature's job handlers. Runs before `startWorkers()` / the first tick. */
-function registerJobHandlers(): void {
-  registerTodoJobs();
-  // add future feature job registrations here: registerPostJobs(), ...
 }
 
 /** The HTTP app shared by the Node and Workers entries. */
