@@ -673,9 +673,9 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const observer = new MutationObserver(() => {});\n",
     rules: [],
   },
-  "packages/shell/src/hooks/useToastMutation.ts": {
+  "packages/shell/src/pages/storage/hooks/useStorage.ts": {
     source:
-      'import { useMutation } from "@tanstack/react-query";\nexport const useToastMutation = useMutation;\n',
+      'import { useMutation } from "@tanstack/react-query";\nexport const useStorageMutation = useMutation;\n',
     rules: [],
   },
   "packages/jobs/src/client/r12-pass.ts": {

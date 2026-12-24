@@ -13,29 +13,16 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
 import { Button } from "@groot/ui/button";
 import { formatShortcut, useHotkey, useIsMac } from "@groot/ui/hotkeys";
 import { cn } from "@groot/ui/lib/utils";
 import { isNavActive, useShellConfig, type NavDestination } from "@groot/shell/lib/shell-config";
-import { isTheme, THEME_OPTIONS, useTheme } from "@groot/shell/lib/theme";
 import { useSignOut } from "@groot/shell/hooks/useSignOut";
-import {
-  MoreHorizontal,
-  LogOut,
-  PanelLeftClose,
-  PanelLeft,
-  Monitor,
-  SquareTerminal,
-} from "lucide-react";
+import { MoreHorizontal, LogOut, PanelLeftClose, PanelLeft, SquareTerminal } from "lucide-react";
 
 const SIDEBAR_COLLAPSED_KEY = "groot.sidebar.collapsed";
 
@@ -303,41 +290,4 @@ function NavShortcut({ shortcut, to }: { shortcut: string; to: string }) {
   const navigate = useNavigate();
   useHotkey(shortcut, () => void navigate(to));
   return null;
-}
-
-/**
- * A Theme submenu for a `DropdownMenu`.
- *
- * @deprecated Nothing renders it: Theme lives in Settings › Appearance and
- * the ⌘K Theme group. Removed in the next major.
- */
-export function ThemeMenu() {
-  const { theme, setTheme } = useTheme();
-
-  return (
-    <>
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger>
-          <Monitor className="size-4" />
-          <span>Theme</span>
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent>
-          <DropdownMenuRadioGroup
-            value={theme}
-            onValueChange={(value) => {
-              if (isTheme(value)) setTheme(value);
-            }}
-          >
-            {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-              <DropdownMenuRadioItem key={value} value={value}>
-                <Icon className="size-4" />
-                <span>{label}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
-      <DropdownMenuSeparator />
-    </>
-  );
 }

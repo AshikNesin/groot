@@ -57,8 +57,7 @@ import { ShellProvider, type ShellConfig } from "@groot/shell/lib/shell-config";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { type ApiResponse } from "@groot/shell/lib/api";
 import { useStorageFiles, type StorageFile } from "@groot/shell/pages/storage/hooks/useStorage";
-import { useAppSettings, type AppSetting } from "@groot/shell/hooks/useAppSettings";
-import { useAppSettingsData } from "@groot/shell/hooks/useAppSettingsData";
+import { useAppSettingsData, type AppSetting } from "@groot/shell/hooks/useAppSettingsData";
 import { useSettingDraft } from "@groot/shell/hooks/useSettingDraft";
 import { SHELL_QUERY_DEFAULTS } from "@groot/shell/lib/query-client";
 import { describeError, useAction, type ActionResult } from "@groot/shell/lib/feedback";
@@ -250,7 +249,6 @@ function KitConsumerPage({ children }: { children: ReactNode }) {
 export function KitConsumers() {
   const confirm = useConfirm();
   const storageFiles = useStorageFiles("tmp/");
-  const appSettings = useAppSettings();
   const hotkeyOptions: HotkeyOptions = { scope: "global", inFields: false };
   useHotkey("mod+shift+k", () => undefined, hotkeyOptions);
   const settingsData = useAppSettingsData();
@@ -262,7 +260,6 @@ export function KitConsumers() {
   });
   void confirm;
   void storageFiles;
-  void appSettings;
   void draft.isDirty;
   void createSetting.run;
   return <KitConsumerPage>consumer fixture compiled</KitConsumerPage>;

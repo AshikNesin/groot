@@ -179,10 +179,7 @@ Lint R12 bans importing `useMutation` and `MutationObserver` from
 | Anything else (`SyntaxError`, a programming `TypeError`)              | `fallback`                  |
 
 So an action refuses with words by throwing a plain `Error`, and anything it
-did not word itself falls back to the caller's sentence. `useToastMutation`
-(`@groot/shell/hooks/useToastMutation`) and the jobs `withJobToast` are
-deprecated in favour of `useAction`; both word errors with `describeError`,
-and both always toast a failure, an offline one included.
+did not word itself falls back to the caller's sentence.
 
 ## App settings
 
@@ -201,8 +198,6 @@ keeps data and editor apart:
   `discard()` and `parse()` (throws "Invalid JSON format"). A refetch updates
   a clean draft and leaves a dirty one alone; selecting another setting with
   unsaved edits asks first.
-- `useAppSettings()` is the old combined hook, deprecated and kept with its
-  shape on top of these two.
 
 ## UI system
 
