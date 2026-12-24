@@ -1,6 +1,6 @@
 # API request recipes
 
-Copy-ready `curl` snippets for every endpoint, with the status code each one
+Copy-ready `curl` snippets for the API, with the status code each one
 returns. Responses use the envelope `{ success: true, data }`; errors are
 `{ success: false, error: { code, message, details } }`.
 
@@ -9,8 +9,8 @@ BASE=http://localhost:3000        # https://groot.localhost under pnpm dev:portl
 ADMIN_KEY=dev-only-admin-key      # ADMIN_AUTH_KEY (the dev default)
 ```
 
-> Everything under `/api/v1` except password and passkey login needs a JWT. The
-> login response sets an httpOnly `token` cookie for browsers and returns the
+> Everything under `/api/v1` except password login, passkey login and first-run
+> setup needs a JWT. The login response sets an httpOnly `token` cookie for browsers and returns the
 > token for scripts: pass it as `Authorization: Bearer $TOKEN`. Two surfaces
 > need more: the jobs API answers only an admin's session, and user management
 > uses the admin key instead (`X-Admin-Auth-Key`).

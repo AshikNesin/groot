@@ -7,15 +7,15 @@ entry is `apps/web/src/server/entry.worker.ts`.
 
 ## What maps to what
 
-| Concern  | Node                                 | Workers                                                                                                            |
-| -------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Database | `better-sqlite3` file                | D1 binding `DB` (`drizzle(env.DB)`)                                                                                |
-| Uploads  | `./local/uploads`                    | R2 binding `STORAGE` (`r2Storage(env.STORAGE)`)                                                                    |
-| Client   | `dist/client` served by Hono         | Static Assets from `dist/client`, SPA fallback; `/api/*`, `/health`, `/ready`, `/__scheduled` hit the Worker first |
-| Jobs     | poller every 5 s                     | cron `* * * * *` → `scheduled` → `runTick()`; `addJob()` also runs a tick through `ctx.waitUntil`                  |
-| Env      | `.env` / platform vars               | `vars` in `wrangler.jsonc` + `wrangler secret put`                                                                 |
-| Errors   | `@sentry/node`, from `config.sentry` | `@sentry/cloudflare` (`withSentry`), from `config.sentry`                                                          |
-| Logs     | stdout                               | Workers Logs (`observability.enabled`)                                                                             |
+| Concern  | Node                                 | Workers                                                                                                                 |
+| -------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Database | `better-sqlite3` file                | D1 binding `DB` (`drizzle(env.DB)`)                                                                                     |
+| Uploads  | `./local/uploads`                    | R2 binding `STORAGE` (`r2Storage(env.STORAGE)`)                                                                         |
+| Client   | `dist/client` served by Hono         | Static Assets from `dist/client`, SPA fallback; the paths in `run_worker_first` (`wrangler.jsonc`) hit the Worker first |
+| Jobs     | poller every 5 s                     | cron `* * * * *` → `scheduled` → `runTick()`; `addJob()` also runs a tick through `ctx.waitUntil`                       |
+| Env      | `.env` / platform vars               | `vars` in `wrangler.jsonc` + `wrangler secret put`                                                                      |
+| Errors   | `@sentry/node`, from `config.sentry` | `@sentry/cloudflare` (`withSentry`), from `config.sentry`                                                               |
+| Logs     | stdout                               | Workers Logs (`observability.enabled`)                                                                                  |
 
 ## Step by step
 
@@ -73,7 +73,7 @@ cron handler locally, run `pnpm exec wrangler dev --test-scheduled` and request
 
 | Resource      | Free plan (check Cloudflare's pricing page for current numbers) | What it means here                                                                                                                                    |
 | ------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Requests      | 100,000 / day; static assets do not count                       | Only `/api/*`, `/health`, `/ready` and cron fires are billed                                                                                          |
+| Requests      | 100,000 / day; static assets do not count                       | Only the `run_worker_first` paths in `wrangler.jsonc` and cron fires are billed                                                                       |
 | CPU time      | 10 ms per request and per cron run                              | Passwords use PBKDF2 at 100,000 iterations (bcrypt would blow the budget); keep handlers and job batches small; waiting on D1/R2/fetch does not count |
 | D1            | 5 GB, 5 M rows read / day, 100 k rows written / day             | App data, jobs, schedules, logs and the kv table all live here; the per-minute tick reads a few rows                                                  |
 | R2            | 10 GB, 1 M class A + 10 M class B operations / month            | Uploads; downloads stream through the API (bindings have no signed URLs)                                                                              |

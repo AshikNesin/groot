@@ -13,7 +13,8 @@ Routes are defined in `apps/web/src/client/App.tsx` (React Router 7):
 | `/setup`                | `Setup`              | `@groot/shell/pages/auth/Setup`        | Public    |
 | `/` → `/todos` (index)  | `Todos`              | `apps/web/src/client/pages/todo/Todos` | Protected |
 | `/storage`              | `Storage`            | `@groot/shell/pages/storage/Storage`   | Protected |
-| `/jobs`, `/jobs/:jobId` | `Jobs` / `JobDetail` | `@groot/jobs/client`                   | Protected |
+| `/jobs`, `/jobs/:jobId` | `Jobs` / `JobDetail` | `@groot/jobs/client`                   | Admin     |
+| `/connect`              | `Consent`            | `@groot/shell/pages/oauth/Consent`     | Protected |
 | `/settings/*`           | `Settings`           | `@groot/shell/pages/settings/Settings` | Protected |
 
 `/setup` is first-run setup: while no user exists, `Login` redirects there and
@@ -22,7 +23,7 @@ exists it redirects to `/login`. `useSetupStatus()`
 (`@groot/shell/hooks/useSetupStatus`) reads `GET /auth/setup` for both.
 
 `/settings` is a full-page screen (no app sidebar) with one sub-route per
-section: `/settings/account`, `appearance`, `security` and `configuration`.
+section: `/settings/account`, `appearance`, `security`, `mcp` and `configuration`.
 The bare path and unknown sections redirect to the first section. Its left
 sidebar has a search (`/` to focus) that matches section names, their
 keywords and individual settings. Pass `sections` (`SettingsSection[]`,
@@ -44,11 +45,11 @@ routes.
 `<ShellProvider config={…}>` (`@groot/shell/lib/shell-config`) describes the
 shell once:
 
-| Field   | Drives                                                                                                                                                                                                                                                                                                          |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`                                                                                                                                                                                                      |
-| `nav`   | `{ label, icon?, to, primary?, fullPage?, shortcut? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands. `fullPage` pages bring their own chrome; `shortcut` (e.g. `"mod+,"`) is a global hotkey (not while a dialog such as ⌘K is open) shown in the account menu and ⌘K |
-| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                                                                                                                                                                                                                  |
+| Field   | Drives                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand` | `{ label, icon?, to? }`: the sidebar, mobile bar and login logo; defaults to Groot, `LayoutDashboard`, `/`                                                                                                                                                                                                                                                                                                |
+| `nav`   | `{ label, icon?, to, primary?, adminOnly?, fullPage?, shortcut? }[]`: `primary` entries are sidebar rows, the rest account-menu rows; all are ⌘K commands. Only admins see an `adminOnly` entry; its API must refuse other accounts too. `fullPage` pages bring their own chrome; `shortcut` (e.g. `"mod+,"`) is a global hotkey (not while a dialog such as ⌘K is open) shown in the account menu and ⌘K |
+| `login` | `{ tagline?, description?, features? }`: the login brand panel                                                                                                                                                                                                                                                                                                                                            |
 
 The account menu follows Amp's layout. It opens upward with **Log out** first
 (one action: end the session, toast, go to `/login`), then a **Command
@@ -156,15 +157,8 @@ result and vars) and `onSuccess?`. `run` resolves `{ ok: true, data }`, or
 `{ ok: false, reason }` with `reason` `"cancelled"`, `"busy"` or `"failed"`
 (with the `error`). It needs `GrootUIProvider` and a `QueryClientProvider`.
 
-```tsx
-const remove = useAction((id: number) => todosApi.remove(id), {
-  success: { title: "Deleted", description: "Todo removed" },
-  errorTitle: "Error",
-  fallback: "Unable to delete todo",
-  invalidate: [TODOS_KEY],
-});
-<Button onClick={() => void remove.run(todo.id)} disabled={remove.isPending} />;
-```
+[`Todos.tsx`](../../apps/web/src/client/pages/todo/Todos.tsx) runs a create, an
+update and a delete this way, each with its toast, fallback and `invalidate`.
 
 `describeError(error, fallback)` picks the first that applies:
 

@@ -23,7 +23,7 @@ await kv.list("feature:"); // → [{ key, value }]
 await kv.clear("feature:"); // → number of rows deleted
 
 const cache = createNamespaceKv("cache"); // keys stored as "cache:<key>", returned without the prefix
-await cache.set("users", [...], 60_000);
+await cache.set("users", [1, 2, 3], 60_000);
 ```
 
 | Method                    | Behaviour                                                                                                            |
@@ -62,18 +62,9 @@ until read; they are never returned either way.
 
 ## Schema
 
-```ts
-// packages/core/src/database/schema.ts
-export const kv = sqliteTable(
-  "kv",
-  {
-    key: text("key").primaryKey(),
-    value: text("value").notNull(), // JSON
-    expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
-  },
-  (table) => [index("kv_expires_at_idx").on(table.expiresAt)],
-);
-```
+The `kv` table is in
+[`packages/core/src/database/schema.ts`](../../packages/core/src/database/schema.ts):
+a text key, the value as JSON text, and an indexed `expiresAt`.
 
 ## When to use it
 

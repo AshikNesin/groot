@@ -6,11 +6,11 @@ way.
 
 ## Where the schema lives
 
-| File                                   | Tables                                                                                                   |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `packages/core/src/database/schema.ts` | `users`, `passkeys`, `kv` (+ the shared `timestamps` columns)                                            |
-| `packages/jobs/src/server/schema.ts`   | `jobs`, `job_schedules`, `job_logs`                                                                      |
-| `apps/web/src/server/db/schema.ts`     | App tables (`todos`); re-exports the two above and is the single drizzle-kit entry (`drizzle.config.ts`) |
+| File                                   | Tables                                                                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/database/schema.ts` | `users`, `passkeys`, `kv`, `api_keys`, `oauth_clients`, `oauth_grants` (+ the shared `timestamps` columns) |
+| `packages/jobs/src/server/schema.ts`   | `jobs`, `job_schedules`, `job_logs`                                                                        |
+| `apps/web/src/server/db/schema.ts`     | App tables (`todos`); re-exports the two above and is the single drizzle-kit entry (`drizzle.config.ts`)   |
 
 Generated output: `apps/web/drizzle/NNNN_<name>.sql`, `meta/` (snapshot +
 journal) and `index.ts`, the list of SQL files the Worker bundles (rewritten by

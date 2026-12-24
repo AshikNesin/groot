@@ -32,7 +32,7 @@ apps/web/src/server/               # App-owned (not synced)
 ├── db/schema.ts                   # app tables; drizzle-kit entry (re-exports core + jobs tables)
 ├── db/node.ts                     # openDatabase(url): SQLite with migrations applied (Node entry, scripts, tests)
 ├── mcp/server.ts                  # createMcpServer(caller): the app's MCP tools
-└── api/<feature>/                 # feature.routes.ts, .service.ts, .schema.ts, .jobs.ts
+└── api/<feature>/                 # feature.routes.ts, .service.ts, .schema.ts, .jobs.ts, .mcp.ts
 ```
 
 ## Request flow
@@ -58,8 +58,8 @@ runs `requireSession` first. An unknown route gets the same envelope with a
 A feature is one folder, `apps/web/src/server/api/<feature>/`: a Zod schema,
 a service that calls Drizzle directly (there is no model layer), a plain Hono
 router whose handlers parse, call the service and return the envelope, and
-optionally job handlers. [Development workflow](./development.md#adding-a-feature-end-to-end)
-builds one end to end; [Todos](../features/todos.md) is the reference module.
+optionally job handlers and MCP tools. [Development workflow](./development.md#adding-a-feature-end-to-end)
+lists the steps; [Todos](../features/todos.md) is the reference module.
 Handlers use these helpers:
 
 | Helper (`@groot/core/utils/…`)                    | Does                                                                   |
@@ -68,7 +68,7 @@ Handlers use these helpers:
 | `parseQuery(c, schema)`, `parseParams(c, schema)` | Query string / route params through Zod                                |
 | `await parseForm(c, schema)`                      | Multipart / urlencoded body through Zod (repeated fields are arrays)   |
 | `parseId(value)`, `parseStringParam(value)`       | Positive integer id / required string param, else 400                  |
-| `requireUser(c)`                                  | The JWT user (`{ userId, email }`), else 401                           |
+| `requireUser(c)`                                  | The signed-in `AuthUser` (`userId`, `email`, `isAdmin`), else 401      |
 | `clientIp(c)`                                     | The client's address from the runtime's resolver, or `unknown`         |
 | `ok(c, data, status = 200)`                       | `{ success: true, data }`                                              |
 | `noContent(c)`                                    | 204                                                                    |
@@ -106,17 +106,17 @@ both entries, `scripts/seed.ts` and the test setup go through
 config, registers the job handlers and builds the app. A runtime supplies only
 its env source and adapters:
 
-|                | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                                                         |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| env            | `process.env` (+ `.env` via `process.loadEnvFile` when present)                                                                                       | Worker vars + secrets bindings                                                                            |
-| db             | `openDatabase(DATABASE_URL)` (`db/node.ts`), migrates on boot                                                                                         | `drizzle(env.DB)` (D1); `migrateD1()` on the first request of an isolate                                  |
-| storage        | `localStorage(uploadsRoot(env))`: `UPLOADS_DIR`, else `uploads/` next to the SQLite file in production (`/data/uploads`), `./local/uploads` otherwise | `r2Storage(env.STORAGE)` when the bucket is bound                                                         |
-| client address | `peerClientAddress(getConnInfo)`: the socket peer, or the hop a `TRUSTED_PROXIES` proxy vouches for                                                   | `cloudflareClientAddress`: `cf-connecting-ip`                                                             |
-| rate limits    | `memoryRateLimitStore()`                                                                                                                              | `cloudflareRateLimitStore(env)`: the `*_RATE_LIMITER` bindings, else per-isolate memory                   |
-| errors         | `@sentry/node` when `config.sentry.dsn` is set                                                                                                        | `@sentry/cloudflare` `withSentry`, same config                                                            |
-| client         | Vite middleware (dev) / `dist/client` + SPA fallback (prod); `isServerRoute()` keeps the app's own paths                                              | Static Assets; `run_worker_first` for `/api/*`, `/health`, `/ready`, `/mcp`, `/oauth/*`, `/.well-known/*` |
-| jobs           | `startWorkers()` poller when `config.jobs.enabled`                                                                                                    | `scheduled` handler → `runTick()`                                                                         |
-| shutdown       | `SIGTERM` / `SIGINT` → `/health` 503 → stop workers → close                                                                                           | n/a                                                                                                       |
+|                | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| env            | `process.env` (+ `.env` via `process.loadEnvFile` when present)                                                                                       | Worker vars + secrets bindings                                                          |
+| db             | `openDatabase(DATABASE_URL)` (`db/node.ts`), migrates on boot                                                                                         | `drizzle(env.DB)` (D1); `migrateD1()` on the first request of an isolate                |
+| storage        | `localStorage(uploadsRoot(env))`: `UPLOADS_DIR`, else `uploads/` next to the SQLite file in production (`/data/uploads`), `./local/uploads` otherwise | `r2Storage(env.STORAGE)` when the bucket is bound                                       |
+| client address | `peerClientAddress(getConnInfo)`: the socket peer, or the hop a `TRUSTED_PROXIES` proxy vouches for                                                   | `cloudflareClientAddress`: `cf-connecting-ip`                                           |
+| rate limits    | `memoryRateLimitStore()`                                                                                                                              | `cloudflareRateLimitStore(env)`: the `*_RATE_LIMITER` bindings, else per-isolate memory |
+| errors         | `@sentry/node` when `config.sentry.dsn` is set                                                                                                        | `@sentry/cloudflare` `withSentry`, same config                                          |
+| client         | Vite middleware (dev) / `dist/client` + SPA fallback (prod); `isServerRoute()` keeps the app's own paths                                              | Static Assets; `run_worker_first` in `wrangler.jsonc` lists the same paths              |
+| jobs           | `startWorkers()` poller when `config.jobs.enabled`                                                                                                    | `scheduled` handler → `runTick()`                                                       |
+| shutdown       | `SIGTERM` / `SIGINT` → `/health` 503 → stop workers → close                                                                                           | n/a                                                                                     |
 
 Core stays runtime-neutral: Web APIs only (`crypto.subtle`, `fetch`,
 `TextEncoder`), with `node:` imports confined to `database/node.ts`,
@@ -261,7 +261,7 @@ throws `ApiError`), `@groot/ui` primitives. See [Client](../features/client.md).
 | Principle                 | What it means                                                           |
 | ------------------------- | ----------------------------------------------------------------------- |
 | One app, two entries      | Runtime-specific code lives only in `entry.node.ts` / `entry.worker.ts` |
-| Feature isolation         | A feature is one folder: schema, service, routes, jobs                  |
+| Feature isolation         | A feature is one folder: schema, service, routes, jobs, tools           |
 | Parse at the edge         | Zod on every body, query and param; services receive typed data         |
 | One envelope              | `ok()` / `noContent()` / thrown `Boom` — never hand-built JSON          |
 | The database is the queue | Jobs, schedules, logs, kv are tables, not services                      |

@@ -19,29 +19,9 @@ object store; "creating" a folder writes a `<folder>/.keep` marker.
 
 ## The contract (`packages/core/src/storage/adapter.ts`)
 
-```ts
-interface StorageAdapter {
-  readonly name: string;
-  put(
-    key: string,
-    body: Uint8Array | ArrayBuffer | Blob | string,
-    options?: { contentType?: string },
-  ): Promise<StoredObject>;
-  get(key: string): Promise<{ object: StoredObject; bytes: Uint8Array } | null>;
-  head(key: string): Promise<StoredObject | null>;
-  delete(keys: string[]): Promise<void>;
-  list(options?: {
-    prefix?: string;
-    delimiter?: string;
-    cursor?: string;
-    limit?: number;
-  }): Promise<ListResult>;
-  copy(from: string, to: string): Promise<void>;
-  stream?(key: string): Promise<{ object: StoredObject; body: ReadableStream<Uint8Array> } | null>;
-}
-// StoredObject = { key, size, contentType, lastModified: Date | null }
-// ListResult   = { objects: StoredObject[]; prefixes: string[]; cursor?: string }
-```
+[`StorageAdapter`](../../packages/core/src/storage/adapter.ts) has six methods,
+`put`, `get`, `head`, `delete`, `list` and `copy`, and an optional `stream`.
+`StoredObject` and `ListResult` are declared beside it.
 
 The semantics every adapter follows:
 
@@ -213,11 +193,6 @@ modules sit under it:
   invalidates the `["storage"]` queries.
 - **Browser**, `pages/storage/hooks/useStorageBrowser.ts`:
   `useStorageBrowser({ onView? })` is everything the page does.
-
-```ts
-const { files, isLoading, path, crumbs, selection, dialog, actions, fileActions, pending } =
-  useStorageBrowser();
-```
 
 | Member        | What it is                                                                                                                                                                                                 |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

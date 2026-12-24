@@ -9,7 +9,7 @@ disk, or `wrangler deploy` onto the Cloudflare free plan. No ORM client
 generation, no queue broker, no YAML config, no env loader.
 
 <p>
-  <img src="https://img.shields.io/badge/TypeScript-6-blue?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-7-blue?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Node-24-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node" />
   <img src="https://img.shields.io/badge/Hono-5-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
@@ -85,7 +85,7 @@ apps/web/                      # App-owned — NOT synced
     entry.worker.ts            # Cloudflare Workers runtime: D1, R2, cron
     db/schema.ts               # app tables; re-exports core + jobs tables (drizzle-kit entry)
     db/node.ts                 # openDatabase(): better-sqlite3 + the migrations folder
-    api/<feature>/             # feature.routes.ts, .service.ts, .schema.ts (+ .jobs.ts)
+    api/<feature>/             # feature.routes.ts, .service.ts, .schema.ts (+ .jobs.ts, .mcp.ts)
   drizzle/                     # generated SQL migrations (+ meta/)
 
 packages/                      # Boilerplate — always synced
