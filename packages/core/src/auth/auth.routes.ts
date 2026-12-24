@@ -1,50 +1,38 @@
-import { Hono } from "hono";
+import { contractRoutes } from "../contract-routes";
 import { adminAuthMiddleware } from "../middlewares/admin-auth.middleware";
 import { adminRateLimiter, authRateLimiter } from "../middlewares/rate-limit.middleware";
-import { parseBody, requireUser } from "../utils/controller.utils";
 import { endSession, requireSession, startSession } from "../session";
-import { ok } from "../utils/api-response.utils";
+import { requireUser } from "../utils/controller.utils";
+import { authContract } from "./auth.schema";
 import * as authService from "./auth.service";
-import { createUserSchema, loginSchema } from "./auth.schema";
-import type { AppEnv } from "../types";
 
-const router = new Hono<AppEnv>();
+const router = contractRoutes(authContract, {
+  login: [
+    authRateLimiter,
+    async ({ c, body }) => startSession(c, await authService.authenticate(body)),
+  ],
 
-router.post("/login", authRateLimiter, async (c) => {
-  const body = await parseBody(c, loginSchema);
-  return ok(c, await startSession(c, await authService.authenticate(body)));
-});
+  // First-run setup: open only while no account exists, so a fresh deploy can
+  // create its first user from the browser instead of via the admin API.
+  setupStatus: async () => ({ needsSetup: !(await authService.hasAnyUser()) }),
+  setup: [
+    authRateLimiter,
+    async ({ c, body }) => startSession(c, await authService.setupFirstUser(body)),
+  ],
 
-// First-run setup: open only while no account exists, so a fresh deploy can
-// create its first user from the browser instead of via the admin API.
-router.get("/setup", async (c) => {
-  return ok(c, { needsSetup: !(await authService.hasAnyUser()) });
-});
+  logout: [
+    requireSession,
+    async ({ c }) => {
+      await endSession(c);
+      return { status: "logged out" };
+    },
+  ],
+  me: [requireSession, ({ c }) => authService.getUserById({ userId: requireUser(c).userId })],
 
-router.post("/setup", authRateLimiter, async (c) => {
-  const body = await parseBody(c, createUserSchema);
-  return ok(c, await startSession(c, await authService.setupFirstUser(body)), 201);
-});
-
-router.post("/logout", requireSession, async (c) => {
-  await endSession(c);
-  return ok(c, { status: "logged out" });
-});
-
-router.get("/me", requireSession, async (c) => {
-  const { userId } = requireUser(c);
-  return ok(c, await authService.getUserById({ userId }));
-});
-
-// Admin-only user management (X-Admin-Auth-Key header). The rate limiter runs
-// first so every guess at the key is counted, whatever the key check decides.
-router.post("/users", adminRateLimiter, adminAuthMiddleware, async (c) => {
-  const body = await parseBody(c, createUserSchema);
-  return ok(c, await authService.createUser(body), 201);
-});
-
-router.get("/users", adminRateLimiter, adminAuthMiddleware, async (c) => {
-  return ok(c, await authService.getAllUsers());
+  // Admin-only user management (X-Admin-Auth-Key header). The rate limiter runs
+  // first so every guess at the key is counted, whatever the key check decides.
+  createUser: [adminRateLimiter, adminAuthMiddleware, ({ body }) => authService.createUser(body)],
+  users: [adminRateLimiter, adminAuthMiddleware, () => authService.getAllUsers()],
 });
 
 export default router;

@@ -4,7 +4,9 @@ import { bootstrap, type BootstrapOptions } from "@groot/core/bootstrap";
 import type { AppEnv } from "@groot/core/types";
 import { requireSession } from "@groot/core/session";
 import authRoutes from "@groot/core/auth/auth.routes";
+import { authContract } from "@groot/core/auth/auth.schema";
 import passkeyRoutes from "@groot/core/passkey/passkey.routes";
+import { passkeyContract } from "@groot/core/passkey/passkey.schema";
 import storageRoutes from "@groot/core/storage/storage.routes";
 import { storageContract } from "@groot/core/storage/storage.schema";
 import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
@@ -49,8 +51,8 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
     openCorsPaths: [...MCP_OPEN_CORS_PATHS, ...(options.openCorsPaths ?? [])],
     routes(app) {
       // Public
-      app.route("/api/v1/auth", authRoutes);
-      app.route("/api/v1/passkey", passkeyRoutes);
+      app.route(`/api/v1${authContract.base}`, authRoutes);
+      app.route(`/api/v1${passkeyContract.base}`, passkeyRoutes);
 
       // MCP: the endpoint (bearer token or API key), OAuth discovery and endpoints
       app.route("/", createMcpRoutes({ server: createMcpServer }));
