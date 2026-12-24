@@ -1,4 +1,6 @@
-import { apiClient } from "@groot/shell/lib/api";
+import type { z } from "zod";
+import { contractClient } from "@groot/shell/lib/contract-client";
+import { jobsContract } from "../server/wire-types";
 import type {
   AddJobOptions,
   BulkRerunResult,
@@ -10,16 +12,26 @@ import type {
   ScheduleJobOptions,
 } from "./types";
 
-/**
- * Jobs API client. Thin typed wrappers over the shared `apiClient` — the
- * envelope unwrapping and 401 handling live in one place (@groot/shell/lib/api).
- */
+const client = contractClient(jobsContract);
+
+/** The caller's payload has to be one that JSON can carry. */
+const payload = (data: Record<string, unknown>) => data as Record<string, z.JSONType>;
+
+/** Jobs API client: plain arguments over `contractClient(jobsContract)`. */
 export const jobsApi = {
   async getJobStats(): Promise<JobStats> {
-    return apiClient.get<JobStats>("/jobs/stats");
+    return client.stats();
   },
 
-  async getJobs(options?: {
+  async getJobs({
+    state,
+    name,
+    search,
+    limit,
+    offset,
+    startDate,
+    endDate,
+  }: {
     state?: string;
     name?: string;
     /** Substring of the job's name or id, case-insensitive. */
@@ -28,45 +40,46 @@ export const jobsApi = {
     offset?: number;
     startDate?: string;
     endDate?: string;
-  }): Promise<{ jobs: Job[]; total: number }> {
-    return apiClient.get<{ jobs: Job[]; total: number }>("/jobs", options);
+  } = {}): Promise<{ jobs: Job[]; total: number }> {
+    // Named one by one, so a param that the contract renames fails the typecheck here.
+    return client.list({ query: { state, name, search, limit, offset, startDate, endDate } });
   },
 
   async getJob(jobId: string): Promise<Job> {
-    return apiClient.get<Job>(`/jobs/${jobId}`);
+    return client.get({ params: { jobId } });
   },
 
   async getJobLogs(jobId: string, afterId?: number): Promise<JobLog[]> {
-    return apiClient.get<JobLog[]>(`/jobs/${jobId}/logs`, afterId ? { afterId } : undefined);
+    return client.logs({ params: { jobId }, query: { afterId: afterId || undefined } });
   },
 
   async retryJob(jobId: string): Promise<void> {
-    await apiClient.post(`/jobs/${jobId}/retry`);
+    await client.retry({ params: { jobId } });
   },
 
   async cancelJob(jobId: string): Promise<void> {
-    await apiClient.post(`/jobs/${jobId}/cancel`);
+    await client.cancel({ params: { jobId } });
   },
 
   async resumeJob(jobId: string): Promise<void> {
-    await apiClient.post(`/jobs/${jobId}/resume`);
+    await client.resume({ params: { jobId } });
   },
 
   async deleteJob(jobId: string): Promise<void> {
-    await apiClient.delete(`/jobs/${jobId}`);
+    await client.remove({ params: { jobId } });
   },
 
   async rerunJob(jobId: string): Promise<{ newJobId: string }> {
-    return apiClient.post<{ newJobId: string }>(`/jobs/${jobId}/rerun`);
+    return client.rerun({ params: { jobId } });
   },
 
   async rerunJobs(jobIds: string[]): Promise<BulkRerunResult[]> {
-    return apiClient.post<BulkRerunResult[]>("/jobs/bulk-rerun", { jobIds });
+    return client.bulkRerun({ body: { jobIds } });
   },
 
   async purgeJobsByState(state: string): Promise<{ deletedCount: number }> {
-    const result = await apiClient.delete<{ count: number }>(`/jobs/state/${state}`);
-    return { deletedCount: result.count };
+    const { count } = await client.purge({ params: { state } });
+    return { deletedCount: count };
   },
 
   async addJob(
@@ -74,17 +87,16 @@ export const jobsApi = {
     data: Record<string, unknown>,
     options?: AddJobOptions,
   ): Promise<string> {
-    const result = await apiClient.post<{ jobId: string }>("/jobs", { jobName, data, options });
-    return result.jobId;
+    const { jobId } = await client.add({ body: { jobName, data: payload(data), options } });
+    return jobId;
   },
 
   async getAvailableJobs(): Promise<string[]> {
-    const result = await apiClient.get<{ jobs: string[] }>("/jobs/available");
-    return result.jobs;
+    return (await client.available()).jobs;
   },
 
   async getScheduledJobs(): Promise<JobSchedule[]> {
-    return apiClient.get<JobSchedule[]>("/jobs/schedule");
+    return client.schedules();
   },
 
   /** Create or replace the schedule for `jobName` (one per name). */
@@ -94,11 +106,11 @@ export const jobsApi = {
     data: Record<string, unknown>,
     options?: ScheduleJobOptions,
   ): Promise<JobSchedule> {
-    return apiClient.post<JobSchedule>("/jobs/schedule", { jobName, data, cron, options });
+    return client.schedule({ body: { jobName, data: payload(data), cron, options } });
   },
 
   /** Schedules are keyed by job name — one per name — so this removes that name's schedule. */
   async cancelScheduledJob(jobName: string): Promise<void> {
-    await apiClient.delete(`/jobs/schedule/${encodeURIComponent(jobName)}`);
+    await client.unschedule({ params: { jobName } });
   },
 };

@@ -1,9 +1,10 @@
 import type { ZodType } from "zod";
 import type { Logger } from "@groot/core/logger";
+import type { AddJobOptions } from "./wire-types";
 
 export type { Job, NewJob, JobSchedule, JobLog } from "./schema";
 export type { JobAction, JobState } from "../lifecycle";
-export type { JobStats, BulkRerunResult } from "./wire-types";
+export type { BulkRerunResult, GetJobsOptions, JobStats, ScheduleJobOptions } from "./wire-types";
 
 /** What a handler receives. */
 export interface JobContext<T = unknown> {
@@ -29,35 +30,10 @@ export interface RegisteredJob {
   readonly handler: JobHandler<never>;
 }
 
-export interface SendJobOptions {
-  /** Retries after the first failure. Defaults to `config.jobs.retryLimit`. */
-  retryLimit?: number;
-  /** Base delay between retries in seconds; doubles each attempt. */
-  retryDelaySeconds?: number;
-  /** Higher runs first. */
-  priority?: number;
-  /** Delay the first run. */
-  delaySeconds?: number;
+/** What the API accepts, plus `runAt`. */
+export interface SendJobOptions extends AddJobOptions {
   /** Absolute alternative to `delaySeconds`. */
   runAt?: Date;
-  /** Only one pending/active job per name + key. Returns the existing id if present. */
-  singletonKey?: string;
-}
-
-export interface ScheduleJobOptions {
-  /** IANA timezone for the cron expression. Defaults to the process time zone (UTC on Workers, `TZ` on Node). */
-  timezone?: string;
-}
-
-export interface GetJobsOptions {
-  state?: string;
-  name?: string;
-  /** Substring of the job's name or id, case-insensitive. */
-  search?: string;
-  limit?: number;
-  offset?: number;
-  startDate?: string;
-  endDate?: string;
 }
 
 export interface JobQueryResponse {

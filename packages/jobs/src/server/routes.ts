@@ -1,19 +1,12 @@
 import { Hono } from "hono";
+import { contractRoutes } from "@groot/core/contract-routes";
 import type { AppEnv } from "@groot/core/types";
 import { requireAdmin } from "@groot/core/session";
-import { ok } from "@groot/core/utils/api-response.utils";
-import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as queue from "./queue";
 import * as queries from "./queries";
 import { jobRunner } from "./tick";
 import { jobNotFound } from "./transitions";
-import {
-  bulkRerunSchema,
-  createJobSchema,
-  getJobsSchema,
-  getLogsQuerySchema,
-  scheduleJobSchema,
-} from "./validation";
+import { jobsContract } from "./wire-types";
 
 /**
  * The jobs dashboard's API, `/api/v1/jobs`: admin-only. It creates any
@@ -22,83 +15,59 @@ import {
  */
 export const jobRoutes = new Hono<AppEnv>();
 
+// On the outer router, so it runs before anything reads the request.
 jobRoutes.use(requireAdmin);
 
-jobRoutes.post("/", async (c) => {
-  const { jobName, data, options } = await parseBody(c, createJobSchema);
-  await jobRunner.assertAccepts(jobName, data);
-  const { id: jobId } = await jobRunner.transitions.enqueue({ ...options, name: jobName, data });
-  return ok(c, { jobId, jobName, data }, 201);
-});
+jobRoutes.route(
+  "/",
+  contractRoutes(jobsContract, {
+    add: async ({ body: { jobName, data, options } }) => {
+      await jobRunner.assertAccepts(jobName, data);
+      const job = await jobRunner.transitions.enqueue({ ...options, name: jobName, data });
+      return { jobId: job.id, jobName, data };
+    },
+    bulkRerun: async ({ body }) => queue.rerunJobs(body.jobIds),
 
-jobRoutes.post("/bulk-rerun", async (c) => {
-  const { jobIds } = await parseBody(c, bulkRerunSchema);
-  return ok(c, await queue.rerunJobs(jobIds));
-});
+    schedules: async () => queries.getScheduledJobs(),
+    schedule: async ({ body: { jobName, data, cron, options } }) => {
+      await jobRunner.assertAccepts(jobName, data);
+      return queue.scheduleJob(jobName, data, cron, options);
+    },
+    unschedule: async ({ params }) => {
+      await queue.cancelScheduledJob(params.jobName);
+      return { success: true };
+    },
 
-// Schedules
-jobRoutes.get("/schedule", async (c) => ok(c, await queries.getScheduledJobs()));
+    stats: async () => queries.getQueueStats(),
+    available: async () => ({ jobs: await queries.getAvailableQueues() }),
+    purge: async ({ params }) => ({
+      count: await queries.purgeJobsByState({ state: params.state }),
+    }),
+    list: async ({ query }) => queries.getJobs(query),
 
-jobRoutes.post("/schedule", async (c) => {
-  const { jobName, data, cron, options } = await parseBody(c, scheduleJobSchema);
-  await jobRunner.assertAccepts(jobName, data);
-  return ok(c, await queue.scheduleJob(jobName, data, cron, options), 201);
-});
-
-jobRoutes.delete("/schedule/:jobName", async (c) => {
-  const jobName = parseStringParam(c.req.param("jobName"), "jobName");
-  await queue.cancelScheduledJob(jobName);
-  return ok(c, { success: true });
-});
-
-// Dashboard
-jobRoutes.get("/stats", async (c) => ok(c, await queries.getQueueStats()));
-
-jobRoutes.get("/available", async (c) => ok(c, { jobs: await queries.getAvailableQueues() }));
-
-jobRoutes.delete("/state/:state", async (c) => {
-  const state = parseStringParam(c.req.param("state"), "state");
-  return ok(c, { count: await queries.purgeJobsByState({ state }) });
-});
-
-jobRoutes.get("/", async (c) => ok(c, await queries.getJobs(parseQuery(c, getJobsSchema))));
-
-// Single job (`:jobId` is the uuid primary key)
-const jobIdParam = (c: { req: { param(name: string): string | undefined } }) =>
-  parseStringParam(c.req.param("jobId"), "jobId");
-
-jobRoutes.get("/:jobId", async (c) => {
-  const jobId = jobIdParam(c);
-  const job = await queries.getJobById(jobId);
-  if (!job) throw jobNotFound(jobId);
-  return ok(c, job);
-});
-
-jobRoutes.get("/:jobId/logs", async (c) => {
-  const { afterId, limit } = parseQuery(c, getLogsQuerySchema);
-  return ok(c, await queries.getJobLogs({ jobId: jobIdParam(c), afterId, limit }));
-});
-
-jobRoutes.delete("/:jobId", async (c) => {
-  await queue.deleteJob(jobIdParam(c));
-  return ok(c, { success: true });
-});
-
-jobRoutes.post("/:jobId/retry", async (c) => {
-  await queue.retryJob(jobIdParam(c));
-  return ok(c, { success: true });
-});
-
-jobRoutes.post("/:jobId/cancel", async (c) => {
-  await queue.cancelJob(jobIdParam(c));
-  return ok(c, { success: true });
-});
-
-jobRoutes.post("/:jobId/resume", async (c) => {
-  await queue.resumeJob(jobIdParam(c));
-  return ok(c, { success: true });
-});
-
-jobRoutes.post("/:jobId/rerun", async (c) => {
-  return ok(c, { newJobId: await queue.rerunJob(jobIdParam(c)) });
-});
+    get: async ({ params }) => {
+      const job = await queries.getJobById(params.jobId);
+      if (!job) throw jobNotFound(params.jobId);
+      return job;
+    },
+    logs: async ({ params, query }) =>
+      queries.getJobLogs({ jobId: params.jobId, afterId: query.afterId, limit: query.limit }),
+    remove: async ({ params }) => {
+      await queue.deleteJob(params.jobId);
+      return { success: true };
+    },
+    retry: async ({ params }) => {
+      await queue.retryJob(params.jobId);
+      return { success: true };
+    },
+    cancel: async ({ params }) => {
+      await queue.cancelJob(params.jobId);
+      return { success: true };
+    },
+    resume: async ({ params }) => {
+      await queue.resumeJob(params.jobId);
+      return { success: true };
+    },
+    rerun: async ({ params }) => ({ newJobId: await queue.rerunJob(params.jobId) }),
+  }),
+);
