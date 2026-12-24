@@ -135,8 +135,81 @@ see the wire-type rule in [`AGENTS.md`](../../AGENTS.md).
   queries and the mutation cache are dropped; mounted queries lose their data
   at once and refetch as the new session. A client provided some other way
   can call `bindQueryClientToSession(client)` instead.
-- Feature hooks (e.g. `useTodos`) own the query and its key; mutations run
-  through `useAction` (below), which invalidates the keys it is given.
+- Feature hooks (e.g. `useTodos`) own the query and its key and return a
+  `PageQuery`; mutations run through `useAction` (below), which invalidates the
+  keys it is given.
+
+`@groot/shell/lib/query-view` is the one way a page loads data and shows it.
+`usePageQuery(options)` takes React Query's options and returns a `PageQuery`,
+which has `refetch()` and `dataUpdatedAt` but no `data`. Only `QueryView` can
+read the data, and it asks for every state:
+
+```tsx
+<QueryView
+  query={useTodos()}
+  subject="todos"
+  loading={<SkeletonList rows={5} />}
+  empty={<EmptyState icon={ListChecks} title="No todos yet" />}
+>
+  {(todos) => <TodoList todos={todos} />}
+</QueryView>
+```
+
+| Prop         | Is                                                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subject`    | Required. What is loaded, as it reads after "Couldn’t load". The view adds the reason, worded by `describeError` (below), and a Retry button |
+| `loading`    | Required. A skeleton shaped like the content                                                                                                 |
+| `empty`      | Required for a list, refused for other data. `null` for a panel that hides when it has nothing                                               |
+| `children`   | A function of the loaded data                                                                                                                |
+| `error`      | Draws the failure itself, from `{ title, message, gone, retry }`                                                                             |
+| `compact`    | Shows the failure as one line, for a menu or a small card                                                                                    |
+| `neverStale` | Any failed refetch replaces the data (below)                                                                                                 |
+
+**A failed refetch** of data on screen does one of two things:
+
+- The data stays, under a "Couldn’t refresh todos" line with Retry. This is the
+  default for a network failure, a `5xx` or a proxy's own error page, which say
+  nothing about the data.
+- The failure replaces the data. This is the default when the app answers `403`,
+  `404` or `410` (`isGone`), as for a job deleted while its page is open. Set
+  `neverStale` to do it for every failure. Only the OAuth consent page does: its
+  Allow button must not outlive the request.
+
+A failure stays on screen until a later request is answered, so a page that
+refetches by itself neither flickers nor takes the focus off Retry. Retry
+(`RetryButton` in `@groot/ui/empty-state`) is busy only for a request the person
+started: `retry` returns a promise, so pass it to `ErrorState` as `onRetry`.
+
+**Options.** `usePageQuery` accepts only options that cannot disguise a failure.
+`placeholderData` accepts `keepPreviousData` alone. `initialData`, `enabled`,
+`subscribed`, `networkMode` and `throwOnError` are among those it refuses. In
+place of `enabled`, call the hook in a component that is rendered once the query
+can run, as `PendingRequest` does in
+[`Consent.tsx`](../../packages/shell/src/pages/oauth/Consent.tsx). A request
+made while the browser is offline fails at once and says so. React Query's
+default pauses it, which shows as loading until the browser is back.
+
+**Lint R16** bans importing `useQuery`, its variants and the query observers from
+`@tanstack/react-query`. There is no wrapper for an infinite query yet. A page
+that needs one disables R16, says why, and renders its own failed state. Give
+the hook its own import statement, because the comment turns off every import
+rule for the statement below it, R12 included:
+
+```ts
+// oxlint-disable-next-line no-restricted-imports -- infinite list, shows its own failure
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+```
+
+Neither the types nor R16 catch these, so look for them in review:
+
+- a `queryFn` that catches its own failure and returns `[]`;
+- `error={() => <></>}`, or one that draws the empty state;
+- `queryClient.getQueryData(key) ?? []`, which does not know why it has no data;
+- `queryClient.fetchQuery()` or `apiClient` called in an effect;
+- `dataUpdatedAt === 0` read as "nothing yet": it is also 0 after a failure;
+- a list inside an object (`{ jobs, total }`), which has no required `empty`;
+- a dynamic `import("@tanstack/react-query")`.
 
 ## Mutation feedback
 
@@ -187,7 +260,7 @@ The Configuration section (`AppSettings`, `@groot/shell/components/AppSettings`)
 keeps data and editor apart:
 
 - `useAppSettingsData()` (`@groot/shell/hooks/useAppSettingsData`) is the data:
-  `settings`, `isLoading`, `isError`, `refresh()`, `get(key)`,
+  `settings` (a `PageQuery`), `refresh()`,
   `save(key, value, description?)` (a `PUT` upsert),
   `create(key, value?, description?)` and `remove(key)`. Each call refreshes
   the list before it resolves and rejects on failure. `create` refuses a key
@@ -229,9 +302,9 @@ call `setDefaultTheme()` before `initTheme()` to change it.
    and ⌘K entry in one line), or a plain `<Route>` if it has no nav entry.
 2. Create the feature's `hooks/`, after
    [`useTodos.ts`](../../apps/web/src/client/pages/todo/hooks/useTodos.ts):
-   `contractClient(<feature>Contract)` for the calls, and a React Query hook for
-   each query.
-3. Compose the UI in `pages/` with `PageLayout` and the `@groot/ui`
-   primitives.
+   `contractClient(<feature>Contract)` for the calls, and a `usePageQuery` hook
+   for each query.
+3. Compose the UI in `pages/` with `PageLayout`, `QueryView` and the
+   `@groot/ui` primitives.
 4. For global state, prefer Zustand slices or React Query caches over ad-hoc
    contexts.

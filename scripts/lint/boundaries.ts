@@ -197,6 +197,34 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     },
   },
   {
+    id: "R16",
+    kind: "import",
+    scope: "**",
+    // Wraps useQuery in a result whose data only QueryView can read.
+    except: ["packages/shell/src/lib/query-view.tsx"],
+    enabled: true,
+    restrict: {
+      paths: [
+        {
+          name: "@tanstack/react-query",
+          importNames: [
+            "useQuery",
+            "useQueries",
+            "useInfiniteQuery",
+            "useSuspenseQuery",
+            "useSuspenseQueries",
+            "useSuspenseInfiniteQuery",
+            "QueryObserver",
+            "QueriesObserver",
+            "InfiniteQueryObserver",
+          ],
+          message:
+            "R16: a page that reads a raw React Query result can show a failed or loading request as an empty list. Load the data with `usePageQuery` and show it with `<QueryView>`, both from `@groot/shell/lib/query-view`.",
+        },
+      ],
+    },
+  },
+  {
     id: "R14",
     kind: "plugin",
     scope: "**",

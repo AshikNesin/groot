@@ -43,8 +43,8 @@ sanctioned type scale and the rationale for each rule.
 7. **Icons: `size-4` / `size-3.5`.** Square `h-N w-N` is legacy. Inside
    Button/DropdownMenuItem/Badge, drop `mr-2` — they already set `gap`.
 8. **Composition over hand-rolling.** Page titles → `PageLayout`;
-   sections → `Section`; surfaces → `Card`; empty/failed states →
-   `EmptyState`/`ErrorState`; loading → `Skeleton*`; tables → `Table` +
+   sections → `Section`; surfaces → `Card`; loaded data → `QueryView`, with
+   `EmptyState` when empty and `Skeleton*` while loading; tables → `Table` +
    `tableColumnHeaderClass`; status → `StatusBadge`.
 9. **Sentence case headings.** "Recent requests", not "Recent Requests".
 10. **Dialogs via `open` prop.** Never conditionally render (`{open && <Dialog>}`)

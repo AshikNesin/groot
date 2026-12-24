@@ -329,18 +329,20 @@ them are separate subpaths (`@groot/jobs/client/useJobActions`,
   `?datePreset=today` link means the day it is opened. `JobsStats` and
   `JobsFilters` take the `filter`; `JobsTable` takes `state`, `page` and
   `onPage`.
-- `useJobs()` holds only the list: the filter and the page of jobs it
-  selects. Search, the date range and pagination run on the server, so the
-  total counts every match. `JobsTable` owns the row selection (a `Set` of job
-  ids); `Jobs` remounts it on the filter's `filterKey`, which changes with the
-  filter and the page and so clears the selection. Each row is a `row` named
-  `Job <name> (<short id>)` with "Select job …", "Actions for job …" and
-  "View details for job …" controls; the client and e2e tests find rows by
-  these names.
+- `useJobs()` holds only the list: the filter and the page of jobs it selects,
+  as a `PageQuery`. Search, the date range and pagination run on the server, so
+  the total counts every match. `JobsTable` owns the row selection (a `Set` of
+  job ids); `Jobs` remounts it on the filter's `filterKey`, which changes with
+  the filter and the page and so clears the selection. Each row is a `row` named
+  `Job <name> (<short id>)` with "Select job …", "Actions for job …" and "View
+  details for job …" controls; the client and e2e tests find rows by these
+  names.
 - Every dashboard query key starts with `["jobs"]` (`jobsKeys` in
   `@groot/jobs/client/queries`, which also has `useJobStats()`,
-  `useAvailableJobs()` and `useScheduledJobs()`). `JobsStats`,
-  `ScheduledJobsPanel` and the job-type pickers load their own data.
+  `useAvailableJobs()` and `useScheduledJobs()`). Each query hook returns a
+  `PageQuery`, shown with [`QueryView`](./client.md#data-fetching). `JobsStats`,
+  `ScheduledJobsPanel` and the job-type pickers load their own data, so each
+  shows its own failure.
 - `AddJobDialog` and `ScheduleJobDialog` own their drafts, submit through
   `useAction`, and refresh the queries they affect; a payload that is not JSON
   is refused by `parseJobData` (`@groot/jobs/client/utils`) with a sentence,

@@ -196,14 +196,15 @@ modules sit under it:
 - **Browser**, `pages/storage/hooks/useStorageBrowser.ts`:
   `useStorageBrowser({ onView? })` is everything the page does.
 
-| Member        | What it is                                                                                                                                                                                                 |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`        | The open folder, from `?path=` (`""` or `a/b/`); `crumbs` are its `{ name, path }` steps                                                                                                                   |
-| `selection`   | `{ keys, has, toggle, selectAll, clear, fileCount }`, derived from the listing on screen                                                                                                                   |
-| `dialog`      | `{ kind: "createFolder" }`, `{ kind: "rename", file }` or `null`                                                                                                                                           |
-| `actions`     | `open`, `refresh`, `openDialog`, `closeDialog`, `upload(files)`, `createFolder(name)`, `rename(file, newName)`, `removeFile`, `removeFolder`, `removeSelection`, `view`, `download`, `downloadFolder(key)` |
-| `fileActions` | `(file) => FileAction[]`: View, Download, Rename, Delete for a file; Download (ZIP), Delete for a folder                                                                                                   |
-| `pending`     | `{ upload, createFolder, rename, remove }`                                                                                                                                                                 |
+| Member        | What it is                                                                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`        | The open folder, from `?path=` (`""` or `a/b/`); `crumbs` are its `{ name, path }` steps                                                                                                |
+| `listing`     | The open folder's files as a `PageQuery`, for [`QueryView`](./client.md#data-fetching)                                                                                                  |
+| `selectionIn` | `(files) => { keys, has, toggle, selectAll, clear, fileCount, remove }`: the picks among the loaded files                                                                               |
+| `dialog`      | `{ kind: "createFolder" }`, `{ kind: "rename", file }` or `null`                                                                                                                        |
+| `actions`     | `open`, `refresh`, `openDialog`, `closeDialog`, `upload(files)`, `createFolder(name)`, `rename(file, newName)`, `removeFile`, `removeFolder`, `view`, `download`, `downloadFolder(key)` |
+| `fileActions` | `(file) => FileAction[]`: View, Download, Rename, Delete for a file; Download (ZIP), Delete for a folder                                                                                |
+| `pending`     | `{ upload, createFolder, rename, remove }`                                                                                                                                              |
 
 Every operation runs through `useAction` (see
 [Mutation feedback](./client.md#mutation-feedback)), so it owns its

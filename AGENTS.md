@@ -40,6 +40,7 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Only the session guard sets the `SESSION_INVALID` code.                                         | R9                                         |
 | Use `dayjs` for date/time manipulation, arithmetic, and part extraction.                        | R11                                        |
 | Never import `useMutation` or `MutationObserver` from React Query; use `useAction` instead.     | R12                                        |
+| Load page data with `usePageQuery` and show it with `<QueryView>`, never raw `useQuery`.        | R16                                        |
 | Define a job with `defineJob`, list it in `registerJobs()`, queue it with its `enqueue()`.      | R13, and `registerJobs()` fails the boot   |
 | Await or return every promise, Drizzle ones too; `void` only one that reports its own failure.  | `pnpm check`, set in `vite.config.ts`      |
 | A new test fails on the old code and checks an observable result.                               | Testing, below                             |
