@@ -27,8 +27,9 @@ export const todoSchema = z.object({
   completed: z.boolean(),
   /** When it was marked done; null while open. */
   completedAt: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
+  /** Null, like `updatedAt`, only when the row holds a date that cannot be read. */
+  createdAt: z.string().nullable(),
+  updatedAt: z.string().nullable(),
 });
 
 export type Todo = z.infer<typeof todoSchema>;

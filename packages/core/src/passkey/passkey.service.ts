@@ -194,6 +194,10 @@ export async function authenticatePasskey({
   response: AuthenticationResponseJSON;
 }): Promise<PublicUser> {
   const challenge = extractChallengeFromResponse(response);
+  // The contract leaves `response` unchecked, and the lookup below needs text.
+  if (typeof response.id !== "string") {
+    throw Boom.badRequest("Invalid WebAuthn response: malformed id");
+  }
   if (!(await consumeChallenge(challenge, { purpose: "authenticate" }))) {
     throw Boom.badRequest("Challenge not found or expired");
   }

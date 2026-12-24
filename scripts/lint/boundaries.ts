@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
 import { builtinModules } from "node:module";
+import { fileURLToPath } from "node:url";
+import { isChildProject } from "../check-changesets.mjs";
 
 /**
  * Oxlint does not merge two overrides that set the same rule on one file: the
@@ -24,7 +26,14 @@ type BoundaryRule = {
   workersOnly?: boolean;
 } & (
   | { kind: "import"; scope: Scope; restrict: ImportRestriction }
-  | { kind: "plugin"; scope: string; rule: `repo/${string}`; options?: Record<string, string> }
+  | {
+      kind: "plugin";
+      scope: string;
+      rule: `repo/${string}`;
+      options?: Record<string, string>;
+      /** A child project gets a warning, which fails nothing, until its own code has moved. */
+      warnInChild?: boolean;
+    }
 );
 
 const R2_ALLOWED = ["async_hooks", "buffer"];
@@ -238,6 +247,21 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     enabled: true,
   },
   {
+    id: "R17",
+    kind: "plugin",
+    scope: "**",
+    rule: "repo/no-raw-api-client",
+    except: [
+      "packages/shell/src/lib/api.ts",
+      // The one caller, which takes the path and the types from a contract.
+      "packages/shell/src/lib/contract-client.ts",
+      "tests/**",
+    ],
+    enabled: true,
+    // Drop this in the next major of the root package, so the rule is an error there too.
+    warnInChild: true,
+  },
+  {
     id: "R5b",
     kind: "plugin",
     scope: "**/*.tsx",
@@ -384,8 +408,13 @@ type Override = {
 
 /** An app without a Workers entry runs only on Node, so R2 and R7 skip its server code. */
 const hasWorkerEntry = existsSync(new URL(`../../${WORKER_ENTRY}`, import.meta.url));
+const inChildProject = isChildProject(fileURLToPath(new URL("../..", import.meta.url)));
 
-export function boundaryOverrides(pluginPath: string, onWorkers = hasWorkerEntry): Override[] {
+export function boundaryOverrides(
+  pluginPath: string,
+  onWorkers = hasWorkerEntry,
+  inChild = inChildProject,
+): Override[] {
   const enabled = BOUNDARY_RULES.filter((r) => r.enabled && (onWorkers || !r.workersOnly));
   const importRules = enabled.filter((r) => r.kind === "import");
   const zones = [...new Set(importRules.flatMap((r) => [r.scope, ...(r.except ?? [])]))];
@@ -415,12 +444,15 @@ export function boundaryOverrides(pluginPath: string, onWorkers = hasWorkerEntry
 
   const pluginOverrides = enabled
     .filter((r) => r.kind === "plugin")
-    .map((r): Override => ({
-      files: [r.scope],
-      ...(r.except && { excludeFiles: r.except }),
-      jsPlugins: [pluginPath],
-      rules: { [r.rule]: r.options ? ["error", r.options] : "error" },
-    }));
+    .map((r): Override => {
+      const severity = inChild && r.warnInChild ? "warn" : "error";
+      return {
+        files: [r.scope],
+        ...(r.except && { excludeFiles: r.except }),
+        jsPlugins: [pluginPath],
+        rules: { [r.rule]: r.options ? [severity, r.options] : severity },
+      };
+    });
 
   return [...importOverrides, ...pluginOverrides];
 }

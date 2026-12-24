@@ -132,7 +132,7 @@ export interface Action<TVars, TData> {
  * `useConfirm` and the toaster) and a `QueryClientProvider` above it.
  *
  * ```ts
- * const remove = useAction((id: number) => apiClient.delete(`/todos/${id}`), {
+ * const remove = useAction((id: number) => todosApi.remove({ params: { id } }), {
  *   confirm: { title: "Delete todo?", destructive: true },
  *   success: "Todo deleted",
  *   errorTitle: "Delete failed",

@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Todo as TodoRow } from "../../../apps/web/src/server/db/schema";
 import { todos } from "../../../apps/web/src/server/db/schema";
 import type { Todo } from "../../../apps/web/src/server/api/todo/todo.schema";
@@ -8,8 +8,8 @@ import { api, createTestApp, signIn } from "../helpers";
 
 const app = createTestApp();
 
-/** A row as JSON carries it: every `Date` becomes an ISO string (`Date | null` → `string | null`). */
-type Json<T> = T extends Date ? string : T;
+/** A row as JSON carries it: a `Date` becomes an ISO string, or `null` when it cannot be read. */
+type Json<T> = T extends Date ? string | null : T;
 type OverJson<Row> = { [K in keyof Row]: Json<Row[K]> };
 
 describe("todos API", () => {
@@ -46,6 +46,32 @@ describe("todos API", () => {
 
     expect((await api(app, `/api/v1/todos/${id}`, { method: "DELETE", token })).status).toBe(204);
     expect((await api(app, `/api/v1/todos/${id}`, { token })).status).toBe(404);
+  });
+
+  it("lists a todo whose dates cannot be read, and the todos beside it", async () => {
+    const { token } = await signIn(app);
+    // SQLite keeps text in an integer column, so an import can leave a date like this.
+    const [{ id }] = await db
+      .insert(todos)
+      .values({ title: "Imported", createdAt: sql`'soon'`, updatedAt: sql`'soon'` })
+      .returning({ id: todos.id });
+    const { body } = await api<Todo>(app, "/api/v1/todos", {
+      method: "POST",
+      json: { title: "Beside it" },
+      token,
+    });
+
+    const list = await api<Todo[]>(app, "/api/v1/todos", { token });
+    expect(list.status).toBe(200);
+    expect(list.body.data).toContainEqual(body.data);
+    expect(list.body.data).toContainEqual({
+      id,
+      title: "Imported",
+      completed: false,
+      completedAt: null,
+      createdAt: null,
+      updatedAt: null,
+    });
   });
 
   it("answers 404, not a 200 with no data, when a todo is deleted as it is updated", async () => {

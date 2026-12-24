@@ -1,6 +1,6 @@
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { authenticate, createUser } from "@groot/core/auth/auth.service";
 import { db, users } from "@groot/core/database";
 import { peerClientAddress } from "@groot/core/utils/client-ip";
@@ -28,6 +28,18 @@ describe("auth API", () => {
       headers: { cookie: cookie!.split(";")[0]! },
     });
     expect(viaCookie.status).toBe(200);
+  });
+
+  it("sends an account's public fields from /auth/me, and no other", async () => {
+    const { token } = await signIn(app);
+    const me = await api<object>(app, "/api/v1/auth/me", { token });
+    expect(Object.keys(me.body.data!).toSorted()).toEqual([
+      "createdAt",
+      "email",
+      "id",
+      "isAdmin",
+      "name",
+    ]);
   });
 
   it("upgrades a hash made with an older iteration count on the next login", async () => {
@@ -125,11 +137,12 @@ describe("auth API", () => {
     expect(response.body.error?.code).toBe("VALIDATION_ERROR");
   });
 
-  it("logs out by clearing the cookie", async () => {
-    const { token } = await signIn(app);
+  it("logs out by clearing the cookie, with the attributes it was set with", async () => {
+    const { token, cookie } = await signIn(app);
     const response = await api(app, "/api/v1/auth/logout", { method: "POST", token });
     expect(response.status).toBe(200);
-    expect(response.headers.get("set-cookie")).toMatch(/token=;|Max-Age=0/);
+    const cleared = cookie!.replace(token, "").replace(/Max-Age=\d+/, "Max-Age=0");
+    expect(response.headers.get("set-cookie")).toBe(cleared);
   });
 
   it("guards user management behind the admin key", async () => {
@@ -210,6 +223,26 @@ describe("auth API", () => {
       ).status,
     ).toBe(200);
     setAppConfig();
+  });
+
+  it.each([
+    { route: "POST /auth/setup", limit: "auth", refused: 400 },
+    { route: "POST /auth/users", limit: "admin", refused: 403 },
+  ])("limits $route, before it reads the request", async ({ route, limit, refused }) => {
+    setAppConfig({ rateLimits: { [limit]: { windowMs: 60_000, max: 2 } } });
+    onTestFinished(() => setAppConfig());
+    const [method, path] = route.split(" ");
+    const limited = createTestApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const response = await api(limited, `/api/v1${path}`, {
+        method,
+        json: {},
+        headers: { "x-admin-auth-key": "wrong" },
+      });
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([refused, refused, 429]);
   });
 
   it("limits sign-in attempts from a client that rotates addresses inside one IPv6 /64", async () => {

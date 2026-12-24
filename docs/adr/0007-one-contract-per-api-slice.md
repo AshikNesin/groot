@@ -45,14 +45,25 @@ a wrong body.
 
 ## Consequences
 
-- Every slice of the kit has a contract. A lint rule that bans
-  `apiClient.<verb>` outside `contractClient` comes next.
+- Every slice of the kit has a contract. Lint rule R17 refuses any use of
+  `apiClient` but `onUnauthorized` outside `contractClient` and the tests. In a
+  child project it only warns until groot's next major, because the project's own
+  slices still call `apiClient`.
 - Each response needs a schema, not only an interface. Use `z.custom<T>()` and
   `z.looseObject()`, which drop nothing, only for JSON that a library defines,
-  such as WebAuthn options.
+  such as WebAuthn options, or for one column, which has no fields to drop.
 - One row that fails its schema makes the whole list a `500`. Before, the client
   got that row as it was. A response schema has to allow what the table can hold,
   or the service leaves the bad row out and logs it.
+- **Number and date columns are sent as the row holds them.** SQLite keeps what
+  was written, whatever the column's type, and JSON turns `Infinity` and a date
+  that cannot be read into `null`. So a date is `z.string().nullable()`, as in
+  todos and accounts, and a number that code can set is `z.number().nullable()`.
+  Where a published type has to stay `string` or `number`, as in jobs, use
+  `z.custom<string>()` or `z.custom<number>()`, which check nothing. Fields that the
+  schema does not name are still dropped. Passkeys, MCP keys and app connections
+  are stricter: their services format the dates, and that throws on one that
+  cannot be read, as it did before they had a contract.
 - A plain `z.union` of objects answers with the first shape that fits, and drops
   the fields that only a later one names. Use `z.discriminatedUnion()`.
 - Parsing adds 0.5 to 1.3 ms to `GET /todos` with 1,000 todos, a request of 7 to
