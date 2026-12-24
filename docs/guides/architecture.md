@@ -62,7 +62,8 @@ names:
 | `session` | `401`     | yes       | yes   | storage, settings, MCP account |
 | `admin`   | `401`     | `403`     | yes   | jobs                           |
 
-`public` adds no guard, so each route of a public feature checks its own caller.
+`public` adds no guard. Each route of a public feature has one of its own or is
+named in the feature's `open`, or the app does not boot.
 Anything else under `/api/v1` needs a session: an unknown path there answers an
 anonymous caller `401` and a signed-in one `404` `NOT_FOUND`, in the same
 envelope. [ADR 0008](../adr/0008-one-declaration-per-feature.md) has the reasons.
