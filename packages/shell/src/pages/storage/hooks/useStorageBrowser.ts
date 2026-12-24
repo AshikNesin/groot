@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { parseAsString, useQueryState } from "nuqs";
 import { Download, Edit3, Eye, Trash2, type LucideIcon } from "lucide-react";
 import { useAction } from "@groot/shell/lib/feedback";
+import type { PageQuery } from "@groot/shell/lib/query-view";
 import {
   downloadFile,
   downloadFolder,
@@ -51,6 +52,8 @@ export interface StorageSelection {
   toggle: (key: string) => void;
   selectAll: () => void;
   clear: () => void;
+  /** Delete the selected files, after asking. */
+  remove: () => Promise<void>;
   /** How many files (not folders) the listing holds. */
   fileCount: number;
 }
@@ -65,7 +68,6 @@ export interface StorageBrowserActions {
   rename: (file: StorageFile, newName: string) => Promise<void>;
   removeFile: (file: StorageFile) => Promise<void>;
   removeFolder: (folder: StorageFile) => Promise<void>;
-  removeSelection: () => Promise<void>;
   view: (file: StorageFile) => Promise<void>;
   download: (file: StorageFile) => Promise<void>;
   /** Save a folder (a listing entry, or `""` for the root) as a ZIP. */
@@ -73,15 +75,13 @@ export interface StorageBrowserActions {
 }
 
 export interface StorageBrowser {
-  /** The open folder's listing, folders first. */
-  files: StorageFile[];
-  isLoading: boolean;
-  /** Why the listing failed to load, while there is no earlier listing to show. */
-  loadError: string | null;
+  /** The open folder's listing, folders first; show it with `QueryView`. */
+  listing: PageQuery<StorageFile[]>;
   /** The open folder: `""` for the root, else a path ending with `/`. */
   path: string;
   crumbs: StorageCrumb[];
-  selection: StorageSelection;
+  /** The selection among `files`, the listing on screen. */
+  selectionIn: (files: StorageFile[]) => StorageSelection;
   dialog: StorageDialog | null;
   actions: StorageBrowserActions;
   /** The actions a row offers for `file`. */
@@ -115,7 +115,6 @@ function folderOf(key: string): string {
 export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): StorageBrowser {
   const [path, setPath] = useQueryState("path", parseAsString.withDefault(""));
   const listing = useStorageFiles(path);
-  const files = useMemo(() => listing.data ?? [], [listing.data]);
   const crumbs = useMemo(() => crumbsOf(path), [path]);
   const [dialog, setDialog] = useState<StorageDialog | null>(null);
   // What was picked, and in which folder.
@@ -128,9 +127,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   // rendering" pattern), so coming back does not revive them.
   if (picked.folder !== path) setPicked({ folder: path, keys: new Set() });
 
-  // Derived, never stored: only files of the listing on screen count.
-  const fileKeys = files.flatMap((file) => (file.isDirectory ? [] : [file.key]));
-  const keys = picked.folder === path ? fileKeys.filter((key) => picked.keys.has(key)) : [];
   const pick = (next: Iterable<string>) => setPicked({ folder: path, keys: new Set(next) });
   const forget = (gone: string[]) => {
     const goneKeys = new Set(gone);
@@ -138,16 +134,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       folder: prev.folder,
       keys: new Set([...prev.keys].filter((key) => !goneKeys.has(key))),
     }));
-  };
-  const keySet = new Set(keys);
-
-  const selection: StorageSelection = {
-    keys,
-    has: (key) => keySet.has(key),
-    toggle: (key) => pick(keySet.has(key) ? keys.filter((k) => k !== key) : [...keys, key]),
-    selectAll: () => pick(fileKeys),
-    clear: () => pick([]),
-    fileCount: fileKeys.length,
   };
 
   const upload = useAction(
@@ -229,6 +215,24 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     onSuccess: (_data, targets) => forget(targets),
   });
 
+  // Derived, never stored: only files of the listing on screen count.
+  const selectionIn = (files: StorageFile[]): StorageSelection => {
+    const fileKeys = files.flatMap((file) => (file.isDirectory ? [] : [file.key]));
+    const keys = picked.folder === path ? fileKeys.filter((key) => picked.keys.has(key)) : [];
+    const keySet = new Set(keys);
+    return {
+      keys,
+      has: (key) => keySet.has(key),
+      toggle: (key) => pick(keySet.has(key) ? keys.filter((k) => k !== key) : [...keys, key]),
+      selectAll: () => pick(fileKeys),
+      clear: () => pick([]),
+      remove: async () => {
+        if (keys.length > 0) await removeFiles.run(keys);
+      },
+      fileCount: fileKeys.length,
+    };
+  };
+
   const removeFolder = useAction((folderKey: string) => storageApi.deleteFolder(folderKey), {
     confirm: (folderKey) => ({
       title: `Delete folder "${folderKey}"?`,
@@ -271,9 +275,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     rename: async (file, newName) => void (await rename.run({ file, newName })),
     removeFile: async (file) => void (await removeFiles.run([file.key])),
     removeFolder: async (folder) => void (await removeFolder.run(folder.key)),
-    removeSelection: async () => {
-      if (keys.length > 0) await removeFiles.run(keys);
-    },
     view: async (file) => {
       if (onView) onView(file);
       else await view.run(file);
@@ -334,17 +335,10 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
         ];
 
   return {
-    files,
-    isLoading: listing.isLoading,
-    loadError:
-      listing.isError && !listing.data
-        ? listing.error instanceof Error
-          ? listing.error.message
-          : "The files could not be listed."
-        : null,
+    listing,
     path,
     crumbs,
-    selection,
+    selectionIn,
     dialog,
     actions,
     fileActions,

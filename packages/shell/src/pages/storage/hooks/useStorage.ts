@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient, buildUrl } from "@groot/shell/lib/api";
 import { toastError } from "@groot/shell/lib/feedback";
+import { usePageQuery } from "@groot/shell/lib/query-view";
 // Leaf module, not the `@groot/core/storage` barrel: the barrel's graph
 // reaches the server middlewares (`node:async_hooks`), which the client
 // tsconfig has no types for. It is zod-only, so its one function is safe here.
@@ -127,9 +128,9 @@ export async function viewFile(filePath: string): Promise<void> {
   }
 }
 
-/** One folder level; `folder` is `""` for the root or a path ending with `/`. */
+/** One folder level (see `storageApi.list`), to show with `QueryView`. */
 export function useStorageFiles(folder: string) {
-  return useQuery({
+  return usePageQuery({
     queryKey: storageKeys.files(folder),
     queryFn: () => storageApi.list(folder),
   });

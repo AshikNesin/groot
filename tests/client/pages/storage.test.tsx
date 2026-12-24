@@ -195,7 +195,7 @@ describe("Storage browser", () => {
     const user = userEvent.setup();
     renderStorage();
 
-    expect(await screen.findByText("Couldn't load files")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t load files")).toBeInTheDocument();
     expect(screen.getByText("Storage is down")).toBeInTheDocument();
     expect(screen.queryByText("No files found")).not.toBeInTheDocument();
 
@@ -332,14 +332,17 @@ describe("Storage browser", () => {
 it("settles a storage write only once the listing shows it", async () => {
   const client = createShellQueryClient({ queries: { retry: false } });
   const { result } = renderHook(
-    () => ({ files: useStorageFiles("a/"), deleteFiles: useDeleteFiles() }),
+    () => {
+      useStorageFiles("a/"); // keeps the listing mounted, so the delete refetches it
+      return { deleteFiles: useDeleteFiles() };
+    },
     {
       wrapper: ({ children }) => (
         <ShellQueryProvider client={client}>{children}</ShellQueryProvider>
       ),
     },
   );
-  await waitFor(() => expect(result.current.files.isSuccess).toBe(true));
+  await waitFor(() => expect(client.getQueryData(storageKeys.files("a/"))).toHaveLength(3));
 
   let listed: FileInfo[] | undefined;
   await act(async () => {

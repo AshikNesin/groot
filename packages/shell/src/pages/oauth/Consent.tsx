@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Check, ExternalLink, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@groot/ui/alert";
 import { Button } from "@groot/ui/button";
+import { ErrorState } from "@groot/ui/empty-state";
 import { LoadingSpinner } from "@groot/ui/loading-spinner";
 import { h1Class } from "@groot/ui/typography";
 import type { AuthorizationRequestView } from "@groot/core/mcp/mcp.schema";
-import { ApiError } from "@groot/shell/lib/api";
 import { toastError } from "@groot/shell/lib/feedback";
+import { QueryView, usePageQuery } from "@groot/shell/lib/query-view";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
 import { mcpAccountApi } from "@groot/shell/services/mcp";
 import { useAuthStore } from "@groot/shell/store/auth";
@@ -162,13 +162,6 @@ export function Consent() {
   const id = params.get("request");
   const error = params.get("error");
 
-  const request = useQuery({
-    queryKey: ["mcp", "authorization", id],
-    queryFn: () => mcpAccountApi.authorization({ params: { id: id! } }),
-    enabled: id !== null && error === null && !framed,
-    retry: false,
-  });
-
   if (framed) {
     return (
       <Problem
@@ -193,19 +186,38 @@ export function Consent() {
       />
     );
   }
-  if (request.isLoading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-muted/40">
-        <LoadingSpinner size="md" />
-      </div>
-    );
-  }
-  if (request.isError || !request.data) {
-    const description =
-      request.error instanceof ApiError && request.error.fromServer
-        ? request.error.message
-        : "The request could not be loaded. Start connecting again from your MCP client.";
-    return <Problem title="This request is no longer valid" description={description} />;
-  }
-  return <Request request={request.data} />;
+  return <PendingRequest id={id} />;
+}
+
+/** The request the browser came with, once the server says what it is. */
+function PendingRequest({ id }: { id: string }) {
+  const request = usePageQuery({
+    queryKey: ["mcp", "authorization", id],
+    queryFn: () => mcpAccountApi.authorization({ params: { id } }),
+    retry: false,
+  });
+  return (
+    <QueryView
+      query={request}
+      subject="the request"
+      // Allow must not stay on screen for a request that may have expired.
+      neverStale
+      loading={
+        <div className="flex min-h-dvh items-center justify-center bg-muted/40">
+          <LoadingSpinner size="md" />
+        </div>
+      }
+      error={({ title, message, gone, retry }) =>
+        gone ? (
+          <Problem title="This request is no longer valid" description={message} />
+        ) : (
+          <Shell>
+            <ErrorState title={title} description={message} onRetry={retry} />
+          </Shell>
+        )
+      }
+    >
+      {(loaded) => <Request request={loaded} />}
+    </QueryView>
+  );
 }
