@@ -25,7 +25,7 @@ import type { ApiKey, CreatedApiKey, McpConnection } from "@groot/core/mcp/mcp.s
 import { createApiKeySchema } from "@groot/core/mcp/mcp.schema";
 import { useAction } from "@groot/shell/lib/feedback";
 import { formatDisplayDate } from "@groot/shell/lib/utils";
-import { mcpService } from "@groot/shell/services/mcp";
+import { mcpAccountApi } from "@groot/shell/services/mcp";
 
 const SERVER_KEY = ["mcp", "server"] as const;
 const KEYS_KEY = ["mcp", "keys"] as const;
@@ -64,7 +64,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 }
 
 function ServerCard() {
-  const server = useQuery({ queryKey: SERVER_KEY, queryFn: () => mcpService.server() });
+  const server = useQuery({ queryKey: SERVER_KEY, queryFn: () => mcpAccountApi.server() });
   return (
     <Card>
       <CardHeader className="border-b px-5 pb-4">
@@ -101,15 +101,17 @@ function ServerCard() {
 }
 
 function ApiKeysCard() {
-  const keys = useQuery({ queryKey: KEYS_KEY, queryFn: () => mcpService.listKeys() });
+  const keys = useQuery({ queryKey: KEYS_KEY, queryFn: () => mcpAccountApi.listKeys() });
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
 
   const create = useAction(
     (values: z.infer<typeof newKeySchema>) =>
-      mcpService.createKey({
-        name: values.name,
-        expiresInDays: values.expiresInDays === "" ? null : Number(values.expiresInDays),
+      mcpAccountApi.createKey({
+        body: {
+          name: values.name,
+          expiresInDays: values.expiresInDays === "" ? null : Number(values.expiresInDays),
+        },
       }),
     {
       errorTitle: "Create failed",
@@ -122,7 +124,7 @@ function ApiKeysCard() {
     },
   );
 
-  const remove = useAction((key: ApiKey) => mcpService.deleteKey(key.id), {
+  const remove = useAction((key: ApiKey) => mcpAccountApi.deleteKey({ params: { id: key.id } }), {
     confirm: (key) => ({
       title: "Delete API key",
       description: `Clients using “${key.name}” will be signed out of the MCP server at once.`,
@@ -277,11 +279,12 @@ function ApiKeysCard() {
 function ConnectionsCard() {
   const connections = useQuery({
     queryKey: CONNECTIONS_KEY,
-    queryFn: () => mcpService.listConnections(),
+    queryFn: () => mcpAccountApi.listConnections(),
   });
 
   const disconnect = useAction(
-    (connection: McpConnection) => mcpService.deleteConnection(connection.id),
+    (connection: McpConnection) =>
+      mcpAccountApi.deleteConnection({ params: { id: connection.id } }),
     {
       confirm: (connection) => ({
         title: "Disconnect app",

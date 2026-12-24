@@ -10,7 +10,7 @@ import type { AuthorizationRequestView } from "@groot/core/mcp/mcp.schema";
 import { ApiError } from "@groot/shell/lib/api";
 import { toastError } from "@groot/shell/lib/feedback";
 import { useShellConfig } from "@groot/shell/lib/shell-config";
-import { mcpService } from "@groot/shell/services/mcp";
+import { mcpAccountApi } from "@groot/shell/services/mcp";
 import { useAuthStore } from "@groot/shell/store/auth";
 
 function isFramed(): boolean {
@@ -62,7 +62,10 @@ function Request({ request }: { request: AuthorizationRequestView }) {
   const decide = async (approve: boolean) => {
     setPending(approve ? "approve" : "deny");
     try {
-      const { redirectTo } = await mcpService.decide(request.id, approve);
+      const { redirectTo } = await mcpAccountApi.decide({
+        params: { id: request.id },
+        body: { approve },
+      });
       navigation.assign(redirectTo);
     } catch (error) {
       setPending(null);
@@ -161,7 +164,7 @@ export function Consent() {
 
   const request = useQuery({
     queryKey: ["mcp", "authorization", id],
-    queryFn: () => mcpService.authorization(id!),
+    queryFn: () => mcpAccountApi.authorization({ params: { id: id! } }),
     enabled: id !== null && error === null && !framed,
     retry: false,
   });
