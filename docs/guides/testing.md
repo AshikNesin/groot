@@ -14,6 +14,23 @@ pnpm test:all       # both
 pnpm test:e2e       # Playwright (starts the dev server itself)
 ```
 
+`pnpm test` and `pnpm test:client` take Vitest's flags and file names:
+
+```bash
+pnpm test tests/server/until.test.ts   # one file
+pnpm test --since-last-run             # files whose imports changed since they last ran
+pnpm test --changed                    # files that import uncommitted changes
+pnpm test --changed origin/main        # files that import changes on the branch
+```
+
+Do not put `--` before them. The runner ignores everything after it, so
+`pnpm test -- --changed` runs the whole suite.
+
+The last three follow imports. A change to a module the app loads at boot, such
+as most of `packages/core/src`, selects every server test, because
+`tests/server/setup.ts` boots the app. A change to a script that a test starts
+as a child process selects nothing, so name the test file.
+
 ## Server test setup
 
 `tests/server/setup.ts` runs once per test file and boots the app through the

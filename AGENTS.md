@@ -69,12 +69,14 @@ layout, and helpers are in [Testing](./docs/guides/testing.md). Run `pnpm test`
 for the server, `pnpm test:client` for the client, and `pnpm test:all` for
 both.
 
-After a change, prefer `pnpm test -- --since-last-run` and
-`pnpm test:client -- --since-last-run` to run only tests whose loaded
+After a change, prefer `pnpm test --since-last-run` and
+`pnpm test:client --since-last-run` to run only tests whose loaded
 files changed since their last run (no Git needed; the first such run
-is a full suite that records those files). Use `pnpm test -- --changed`
-for uncommitted work, or `pnpm test -- --changed origin/main` for
+is a full suite that records those files). Use `pnpm test --changed`
+for uncommitted work, or `pnpm test --changed origin/main` for
 everything on the branch since main (same flags on `pnpm test:client`).
+Never put `--` before a flag or a file name: the runner ignores what
+follows it and runs the whole suite.
 Before you finish, run `pnpm verify` once. It runs what CI runs.
 
 Add a test only when the change needs one.
