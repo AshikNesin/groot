@@ -23,3 +23,4 @@ that the code alone cannot show.
 | 0004 | [Hono + Drizzle on SQLite, for Node and Cloudflare Workers](0004-hono-drizzle-sqlite-workers.md) | accepted                                       |
 | 0005 | [Base UI replaces Radix as the one primitive layer](0005-base-ui-replaces-radix.md)              | accepted                                       |
 | 0006 | [One AI provider layer in @groot/ai](0006-one-ai-provider-layer.md)                              | accepted                                       |
+| 0007 | [One contract per API slice, not Hono RPC](0007-one-contract-per-api-slice.md)                   | accepted                                       |

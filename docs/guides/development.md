@@ -26,8 +26,9 @@ feature end to end.
 
 | Convention           | Detail                                                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Validate first       | `await parseBody(c, schema)`, `parseQuery`, `parseId` — never read `c.req.json()` directly                                                                   |
-| Return the envelope  | `ok(c, data, status?)` / `noContent(c)`; the client unwraps `data`                                                                                           |
+| One contract         | `defineContract()` holds a slice's paths, request schemas and response schemas, for server and client ([why](../adr/0007-one-contract-per-api-slice.md))     |
+| Validate first       | The contract's schemas; `parseId(params.id)` for an id. In a plain router, `parseBody(c, schema)` or `parseQuery`, never `c.req.json()`                      |
+| Return the envelope  | `contractRoutes` adds it to what a handler returns. In a plain router, `ok(c, data, status?)` or `noContent(c)`                                              |
 | Throw Boom           | `Boom.notFound()`, `Boom.badRequest()`, …; never build error JSON by hand                                                                                    |
 | Query builder only   | `db.select() / insert() / update() / delete()`; no transactions; raw `sql` only where Drizzle cannot express it                                              |
 | Timestamps           | `integer({ mode: "timestamp_ms" })`; reuse `timestamps` from `@groot/core/database/schema`                                                                   |
@@ -49,12 +50,15 @@ and tested on every PR, not from a doc. A feature's files go in
    SQL, and commit it with the regenerated `index.ts` and `meta/`. `pnpm dev`
    applies it on the next start. See
    [Database migrations](./database-migrations.md).
-2. **Schemas and wire type**, after
-   [`todo.schema.ts`](../../apps/web/src/server/api/todo/todo.schema.ts).
-   Import only `zod` there, so the client can import the wire type (dates as
-   ISO strings) without the server. Write the update schema out field by field.
-   `.partial()` keeps the create schema's defaults, so an update that omits a
-   field would reset it.
+2. **Contract**, after
+   [`todo.schema.ts`](../../apps/web/src/server/api/todo/todo.schema.ts): the
+   request schemas, the response schema with dates as ISO strings, and
+   `postsContract`, which names each endpoint. The client bundles this file, so
+   import only `zod` and `@groot/core/contract`. Write the update schema out
+   field by field. `.partial()` keeps the create schema's defaults, so an update
+   that omits a field would reset it.
+   [The contract](../features/todos.md#the-contract) covers queries, uploads and
+   downloads.
 3. **Service**, after
    [`todo.service.ts`](../../apps/web/src/server/api/todo/todo.service.ts).
    Import `db` from `@groot/core/database`. Let the write itself check that the
@@ -63,12 +67,13 @@ and tested on every PR, not from a doc. A feature's files go in
    `findById` and the write: see
    [Writes that depend on a read](#writes-that-depend-on-a-read).
 4. **Routes**, after
-   [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts):
-   parse, call the service, return the envelope. `requireUser(c)` from
-   `@groot/core/utils/controller.utils` gives the signed-in user.
+   [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts): one
+   handler per endpoint, which calls the service and returns its result. A
+   handler that acts on the user's own data takes `{ c }` and calls
+   `requireUser(c)` from `@groot/core/utils/controller.utils`.
 5. **Mount** the router in [`app.ts`](../../apps/web/src/server/app.ts), inside
-   `createWebApp()` next to `api.route("/todos", todoRoutes)`. The `api` sub-app
-   runs `requireSession`.
+   `createWebApp()` next to `api.route(todosContract.base, todoRoutes)`. The
+   `api` sub-app runs `requireSession`.
 6. **MCP tools**, if agents should use the feature, after
    [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts). Register
    them in [`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts). See
@@ -149,7 +154,7 @@ A clean run does not prove there is no race. R15 does not see:
 | Routes        | `apps/web/src/client/App.tsx` (React Router)                                                                                                                                  |
 | Data fetching | React Query hooks next to the page (e.g. `pages/todo/hooks`); the client comes from `createShellQueryClient()`                                                                |
 | Mutations     | `useAction` from `@groot/shell/lib/feedback`: confirm, run once, toast (errors worded by `describeError`), invalidate                                                         |
-| API calls     | `apiClient` from `@groot/shell/lib/api` (unwraps the envelope, sends the cookie)                                                                                              |
+| API calls     | `contractClient(postsContract)` from `@groot/shell/lib/contract-client`: one typed function per endpoint, sent through `apiClient`                                            |
 | Auth state    | `useAuthStore` from `@groot/shell/store/auth` (Zustand; the user, sign-in, sign-out)                                                                                          |
 | UI components | `@groot/ui`; rules in [DLS](../features/dls.md), enforced by `pnpm check:tokens`                                                                                              |
 | Page chrome   | `PageLayout` from `@groot/shell/components/layout/PageLayout` (there is no `…/layout` barrel; on a case-insensitive filesystem that path resolves to `components/Layout.tsx`) |

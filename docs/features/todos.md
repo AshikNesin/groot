@@ -1,8 +1,8 @@
 # Todos feature
 
-The todo domain is the reference feature module: one table, a Zod schema, a
-service on Drizzle, a Hono router, three MCP tools, and two background jobs. To
-build a new feature the same way, follow
+The todo domain is the reference feature module: one table, an API contract, a
+service on Drizzle, the routes that answer the contract, three MCP tools, and
+two background jobs. To build a new feature the same way, follow
 [Adding a feature end to end](../guides/development.md#adding-a-feature-end-to-end).
 
 ## Files
@@ -10,15 +10,76 @@ build a new feature the same way, follow
 | File                                                                    | Holds                                                                   |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | [`db/schema.ts`](../../apps/web/src/server/db/schema.ts)                | The `todos` table and its row type                                      |
-| [`todo.schema.ts`](../../apps/web/src/server/api/todo/todo.schema.ts)   | Zod schemas and the `Todo` wire type the client imports                 |
+| [`todo.schema.ts`](../../apps/web/src/server/api/todo/todo.schema.ts)   | `todosContract`, its request schemas and the `Todo` wire type           |
 | [`todo.service.ts`](../../apps/web/src/server/api/todo/todo.service.ts) | Drizzle queries, `Boom` errors, and the one place that completes a todo |
-| [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts)   | The Hono router, mounted at `/api/v1/todos`                             |
+| [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts)   | One handler per endpoint of `todosContract`                             |
 | [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts)         | The `list_todos`, `create_todo` and `set_todo_completed` tools          |
 | [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts)       | The `todo-cleanup` and `todo-summary` jobs                              |
 
-[`app.ts`](../../apps/web/src/server/app.ts) mounts the router on the protected
-sub-app, which runs `requireSession`, and passes both jobs to `registerJobs()`.
+[`app.ts`](../../apps/web/src/server/app.ts) mounts the router at
+`todosContract.base` on the protected sub-app, which runs `requireSession`, and
+passes both jobs to `registerJobs()`.
 [`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts) registers the tools.
+
+## The contract
+
+`todosContract` in `todo.schema.ts` declares each endpoint once: its route, its
+request schema and what it returns. `todo.routes.ts` answers it with
+`contractRoutes(todosContract, handlers)`, and `useTodos.ts` calls it with
+`contractClient(todosContract)`. Neither side repeats a path. A handler that
+does not return a declared field, a call that sends a wrong body and a client
+that reads a field the response lacks all fail `pnpm typecheck`.
+
+- **A handler takes the parsed body and returns the data.** `contractRoutes`
+  adds the envelope and the status. A handler may return a `Date` where the wire
+  type has a string.
+- **Only declared fields are sent.** `contractRoutes` parses each answer with
+  the endpoint's response schema. TypeScript lets a handler return more than the
+  schema names, such as a whole row, and `z.object()` drops the rest.
+  `z.looseObject()` and `z.custom<T>()` drop nothing.
+- **An answer that does not match its schema is a `500`.** In a list, one bad
+  row fails the whole list, so a response schema describes what the table can
+  hold, not what a form accepts: `z.string()`, not `z.string().min(1)`.
+- **In an answer, use `z.string()` and `z.number()`, not `z.coerce.*`.** A
+  coerced response field turns a handler's `null` into `"null"` or `0`.
+- **Return a choice of shapes with `z.discriminatedUnion()`.** A plain `z.union`
+  takes the first shape that fits, and drops the fields only a later one names.
+- **Throw a `Boom` for an error.** A handler cannot return its own error
+  response, except where the endpoint `returns: bytes`.
+- **Route params are strings.** Read an id with `parseId(params.id)`.
+- **The client bundles this module**, so it imports only `zod`,
+  `@groot/core/contract` and other `*.schema` modules. Lint rule R14 checks
+  every `*.schema` module, so none brings in server code for another.
+
+[`contract.ts`](../../packages/core/src/contract.ts) documents every option.
+Todos needs only JSON; `tests/server/core/contract.test.ts` has a working
+example of each of these:
+
+| Endpoint                  | Declare                                  | Handler                                | Client                           |
+| ------------------------- | ---------------------------------------- | -------------------------------------- | -------------------------------- |
+| Query string              | `query: schema`                          | `({ query }) => …`                     | `api.list({ query })`            |
+| Upload (multipart)        | `form: schema` with `z.instanceof(File)` | `({ form }) => …`                      | `api.upload({ form: { file } })` |
+| File or streamed download | `returns: bytes`                         | returns its own `Response`             | a `Blob`, or `api.zip.url()`     |
+| Its own middleware        | nothing                                  | `upload: [routeBodyLimit(n), handler]` | nothing                          |
+
+The headers and content of a `bytes` response are outside the contract. Its
+path and query are inside it.
+
+`defineContract` refuses a schema that would compile and then fail on real
+requests, and the type error names the schema to use. Write the base and the
+endpoints in the call, or with `satisfies Endpoints`: a type annotation hides
+them from these checks, so it is refused too.
+
+| Part        | Travels as     | Use                                                                    | Not                                                         |
+| ----------- | -------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Query, form | Text           | `z.coerce.number<number \| string>()`, `z.stringbool()`, `.optional()` | `z.number()`, `z.boolean()`, `z.coerce.*`, `.nullable()`    |
+| Form files  | One, or a list | `z.preprocess((v: File \| File[]) => [v].flat(), …)`                   | `z.array(z.file())`                                         |
+| JSON body   | JSON           | `z.iso.datetime()`, `z.json()`                                         | `z.date()`, `z.unknown()`, `z.any()`                        |
+| JSON answer | JSON           | `z.string()` for a date, `z.unknown()` in a field                      | `z.date()`, `z.coerce.date()`, `z.any()`, a nullable answer |
+
+Take a boolean query or form field with `z.stringbool()`. `z.coerce.boolean()`
+reads `"false"` as true, and the check cannot see it in
+`z.coerce.boolean<string>()` or `z.string().pipe(z.coerce.boolean())`.
 
 ## API
 
@@ -48,8 +109,9 @@ with status `400`; an id that is not a positive integer (`abc`, `0`) is also
 - **Omitted means unchanged.** `updateTodoSchema` is written out, because
   `createTodoSchema.partial()` would keep the default of `completed` and reopen
   a done todo on a title-only update.
-- **The wire type follows the table.** `tests/server/api/todos.test.ts` checks
-  `Todo` against the row type, so a new column fails the typecheck until the
+- **The wire type follows the table.** `Todo` is inferred from `todoSchema`,
+  which is also the MCP tools' output schema. `tests/server/api/todos.test.ts`
+  checks it against the row type, so a new column fails the typecheck until the
   wire type has it.
 
 ## Background jobs
@@ -71,14 +133,14 @@ Queue one with `todoCleanup.enqueue({ daysToKeep: 45 })` or
 ## Client
 
 - `apps/web/src/client/pages/todo/` — the `Todos` page and `hooks/useTodos.ts`:
-  `useTodos()` (the `TODOS_KEY` query) and `todosApi` (`create`, `update`,
-  `remove`), typed with the wire types imported type-only from
-  `todo.schema.ts`, never copied.
+  `useTodos()` (the `TODOS_KEY` query) and `todosApi`, one function per
+  endpoint of `todosContract`. The create form validates with
+  `createTodoSchema`, the schema the server parses the body with.
 - The page runs each call through `useAction` (`@groot/shell/lib/feedback`):
   it toasts the outcome, words a failure with `describeError` (the server's
   message, an offline sentence, or the action's fallback), ignores a second
   click while one runs, and invalidates `TODOS_KEY`.
 - The page is one entry in the `PAGES` list in `apps/web/src/client/App.tsx`,
   which gives it the `/todos` route and its navigation entries.
-- Requests go through `apiClient` from `@groot/shell/lib/api`, which unwraps the
-  `{ success, data }` envelope.
+- `contractClient` sends through `apiClient` (`@groot/shell/lib/api`), which
+  unwraps the `{ success, data }` envelope and throws `ApiError`.

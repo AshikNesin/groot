@@ -61,10 +61,11 @@ lists the steps.
 ## 4. Call it from the client
 
 [`useTodos.ts`](../apps/web/src/client/pages/todo/hooks/useTodos.ts) shows the
-calls. `apiClient` from `@groot/shell/lib/api` is a thin `fetch` client: it
-prefixes `/api/v1`, sends the session cookie, unwraps `data` and throws an
-`ApiError` on failure. A 401 is reported to the session store, which signs the
-user out. See [Client](./features/client.md).
+calls. `contractClient(todosContract)` gives one typed function per endpoint of
+the [contract](./features/todos.md#the-contract) the server answers. They send
+through `apiClient`, a thin `fetch` client: it prefixes `/api/v1`, sends the
+session cookie, unwraps `data` and throws an `ApiError` on failure. A 401 is
+reported to the session store, which signs the user out. See [Client](./features/client.md).
 
 ## Commands
 

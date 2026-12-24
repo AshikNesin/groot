@@ -111,9 +111,13 @@ The store installs the 401 hook: a 401 for a request sent during the current
 session clears it, so `ProtectedRoute` redirects to `/login`. A 401 for a
 request sent before the last sign-in or sign-out is ignored.
 
-Response types come from the server, imported type-only (for example
-`SessionUser` from `@groot/core/auth/auth.schema`), never hand-copied; see the
-wire-type rule in [`AGENTS.md`](../../AGENTS.md).
+A feature calls its API through `contractClient(contract)`
+(`@groot/shell/lib/contract-client`), which takes the paths, the request and the
+response types from the slice's [contract](./todos.md#the-contract). The kit's
+own slices have no contract yet. They call `apiClient` and import their response
+types type-only from the server (for example `SessionUser` from
+`@groot/core/auth/auth.schema`), never hand-copied; see the wire-type rule in
+[`AGENTS.md`](../../AGENTS.md).
 
 ## Data fetching
 
@@ -228,8 +232,10 @@ call `setDefaultTheme()` before `initTheme()` to change it.
 
 1. Add the page to `PAGES` in `App.tsx` (route, sidebar or account-menu row
    and ⌘K entry in one line), or a plain `<Route>` if it has no nav entry.
-2. Create a React Query hook in the feature's `hooks/` that calls `apiClient`
-   (paths are relative to `/api/v1`).
+2. Create the feature's `hooks/`, after
+   [`useTodos.ts`](../../apps/web/src/client/pages/todo/hooks/useTodos.ts):
+   `contractClient(<feature>Contract)` for the calls, and a React Query hook for
+   each query.
 3. Compose the UI in `pages/` with `PageLayout` and the `@groot/ui`
    primitives.
 4. For global state, prefer Zustand slices or React Query caches over ad-hoc

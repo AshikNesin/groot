@@ -447,6 +447,49 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'import * as core from "@groot/core/database";\nexport const d = core.db;\n',
     rules: [],
   },
+  "apps/web/src/server/api/todo/r14-table-fail.schema.ts": {
+    source:
+      'import { defineContract } from "@groot/core/contract";\nimport { todos } from "../../db/schema";\nexport const c = defineContract("/x", {});\nexport const name = todos.title.name;\n',
+    rules: ["R14"],
+    mentions: "import type",
+  },
+  "packages/core/src/auth/r14-reexport-fail.schema.ts": {
+    source:
+      'import { defineContract } from "../contract";\nexport { authenticate } from "./auth.service";\nexport const c = defineContract("/x", {});\n',
+    rules: ["R14"],
+  },
+  "packages/core/src/auth/r14-pass.schema.ts": {
+    source:
+      'import { z } from "zod";\nimport { defineContract } from "../contract";\nimport type { User } from "../database/schema";\nimport { loginSchema } from "./auth.schema";\nexport type { User };\nexport const c = defineContract("/x", {});\nexport const s = z.array(loginSchema);\n',
+    rules: [],
+  },
+  // A contract may import any *.schema module, so each one is held to the rule.
+  "apps/web/src/server/api/todo/r14-imported-by-a-contract-fail.schema.ts": {
+    source: 'import { todos } from "../../db/schema";\nexport const name = todos.title.name;\n',
+    rules: ["R14"],
+  },
+  "packages/jobs/src/server/r14-fail/wire-types.ts": {
+    source: 'export * from "../schema";\n',
+    rules: ["R14"],
+  },
+  "apps/web/src/server/api/todo/r14-dynamic-import-fail.schema.ts": {
+    source: 'export const table = () => import("../../db/schema");\n',
+    rules: ["R14"],
+  },
+  "apps/web/src/server/api/todo/r14-namespace-fail.ts": {
+    source:
+      'import * as k from "@groot/core/contract";\nimport { todos } from "../../db/schema";\nexport const c = k.defineContract("/x", {});\nexport const name = todos.title.name;\n',
+    rules: ["R14"],
+  },
+  "apps/web/src/server/api/todo/r14-other-contract-fail.schema.ts": {
+    source: 'export { sign } from "./contract";\n',
+    rules: ["R14"],
+  },
+  "apps/web/src/server/api/todo/r14-not-neutral-pass.ts": {
+    source:
+      'export { todos } from "../../db/schema";\nexport { todoSchema } from "./todo.schema";\n',
+    rules: [],
+  },
   "apps/web/src/server/api/todo/r9-fail.ts": {
     source:
       'import { sessionInvalid } from "@groot/core/utils/jwt.utils";\nexport const refuse = () => {\n  throw sessionInvalid("Wrong password");\n};\n',

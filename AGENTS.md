@@ -17,6 +17,8 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Import `cn` from `@groot/ui/lib/utils`.                                                         | R4                                         |
 | Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                              | R5a, R5b, R5c                              |
 | UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; pages use `@groot/ui`. | R10                                        |
+| A `*.schema`, `wire-types` or contract module imports only `zod` and others like it.            | R14                                        |
+| An API slice's server and client share one `defineContract()`; copy todos.                      | `pnpm typecheck`, once both sides use it   |
 | Code and every test under `tests/` typecheck.                                                   | `pnpm typecheck`, run by the pre-push hook |
 | No unused file or export.                                                                       | `pnpm check:dead`                          |
 | Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                      |
@@ -45,6 +47,8 @@ Wire types are R1's one exception: `import type` from `@groot/core` or
 `@groot/jobs` into `@groot/shell` is erased at build. Publish each slice's wire
 types once in a web-neutral leaf module (a `*.schema.ts` or `wire-types.ts`),
 with dates as ISO strings, and import them instead of copying a response type.
+The slice's [contract](./docs/features/todos.md#the-contract) goes in the same
+module, and the client imports that one as a value.
 
 D1 has no transactions, so `db.transaction()` does not compile. Use single
 statements, `RETURNING`, compare-and-set updates or idempotent retries. An app

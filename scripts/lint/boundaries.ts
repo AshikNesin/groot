@@ -197,6 +197,19 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     },
   },
   {
+    id: "R14",
+    kind: "plugin",
+    scope: "**",
+    rule: "repo/web-neutral-imports",
+    options: {
+      regex: `^zod$|(^@groot/core|/packages/core/src)/contract${JS_EXTENSION}$|(\\.schema|/wire-types)${JS_EXTENSION}$`,
+      message:
+        "R14: the browser bundles *.schema, wire-types and contract modules, so they import only zod, @groot/core/contract and each other. Move server code to the slice's service or routes, or import just the type with `import type`.",
+    },
+    except: ["tests/**"],
+    enabled: true,
+  },
+  {
     id: "R5b",
     kind: "plugin",
     scope: "**/*.tsx",
