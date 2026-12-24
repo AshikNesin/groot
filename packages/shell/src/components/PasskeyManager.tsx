@@ -179,7 +179,7 @@ export function PasskeyManager() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => passkeysQuery.refetch()}
+                onClick={() => void passkeysQuery.refetch()}
                 disabled={passkeysQuery.isFetching}
               >
                 {passkeysQuery.isFetching ? "Retrying…" : "Retry"}

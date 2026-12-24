@@ -95,7 +95,7 @@ export function Login() {
     setSignIn({ status: "running", method });
     try {
       await attempt();
-      navigate(destination, { replace: true });
+      await navigate(destination, { replace: true });
     } catch (error) {
       const { title, fallback } = SIGN_IN_FAILURE[method];
       toast.error(title, { description: loginErrorDescription(error, fallback) });

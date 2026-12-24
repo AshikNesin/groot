@@ -165,7 +165,7 @@ function ApiKeysCard() {
         <ErrorState
           title="Couldn’t load API keys."
           action={
-            <Button variant="outline" size="sm" onClick={() => keys.refetch()}>
+            <Button variant="outline" size="sm" onClick={() => void keys.refetch()}>
               Retry
             </Button>
           }
@@ -311,7 +311,7 @@ function ConnectionsCard() {
         <ErrorState
           title="Couldn’t load connected apps."
           action={
-            <Button variant="outline" size="sm" onClick={() => connections.refetch()}>
+            <Button variant="outline" size="sm" onClick={() => void connections.refetch()}>
               Retry
             </Button>
           }

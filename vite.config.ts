@@ -129,7 +129,21 @@ export default defineConfig({
   // Linting configuration
   lint: {
     ignorePatterns: ["dist/**", "node_modules/**"],
-    rules: { "no-unused-vars": "error" },
+    // Type-aware rules read the nearest tsconfig.json that includes the file. An
+    // import it cannot resolve is `any`, which hides a promise from them.
+    options: { typeAware: true },
+    rules: {
+      "no-unused-vars": "error",
+      // A Drizzle statement is a thenable, not a Promise: without
+      // `checkThenables`, `db.delete(x).where(y)` with no `await` passes.
+      "typescript/no-floating-promises": ["error", { checkThenables: true }],
+      "typescript/no-misused-promises": "error",
+      // `typeAware` turns these on as warnings.
+      "typescript/no-base-to-string": "off",
+      "typescript/no-redundant-type-constituents": "off",
+      "typescript/require-array-sort-compare": "off",
+      "typescript/unbound-method": "off",
+    },
     // R1-R12 of the AGENTS.md rule table; scripts/lint/boundaries.ts builds them.
     overrides: boundaryOverrides("./scripts/lint/repo-plugin.mjs"),
   },

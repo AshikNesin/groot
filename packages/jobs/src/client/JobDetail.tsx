@@ -40,7 +40,7 @@ export function JobDetail() {
   if (!job) {
     return (
       <PageContainer maxWidth="5xl">
-        <Button variant="ghost" onClick={() => navigate("/jobs")} className="mb-4 -ml-2">
+        <Button variant="ghost" onClick={() => void navigate("/jobs")} className="mb-4 -ml-2">
           <ArrowLeft className="size-4" />
           Back to Jobs
         </Button>
@@ -52,7 +52,7 @@ export function JobDetail() {
     );
   }
 
-  const actions = <JobActions job={job} onDeleted={() => navigate("/jobs")} />;
+  const actions = <JobActions job={job} onDeleted={() => void navigate("/jobs")} />;
 
   const breadcrumb = (
     <Breadcrumbs page={job.name}>

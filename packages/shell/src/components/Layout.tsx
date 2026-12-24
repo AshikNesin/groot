@@ -208,7 +208,7 @@ export function Layout({
       openingPalette={openingPalette}
       onSignOut={signOut}
       onOpenPalette={() => setPaletteOpen(true)}
-      onNavigate={navigate}
+      onNavigate={(to) => void navigate(to)}
     />
   );
   return (
@@ -301,7 +301,7 @@ function ShortcutHint({ shortcut }: { shortcut: string }) {
  */
 function NavShortcut({ shortcut, to }: { shortcut: string; to: string }) {
   const navigate = useNavigate();
-  useHotkey(shortcut, () => navigate(to));
+  useHotkey(shortcut, () => void navigate(to));
   return null;
 }
 

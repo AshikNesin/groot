@@ -131,7 +131,7 @@ export function Todos() {
             title="Failed to load todos"
             description="Unable to fetch your todo list. Please try again."
             action={
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
                 <RotateCcw className="size-4" />
                 Retry
               </Button>

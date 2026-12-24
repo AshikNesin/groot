@@ -191,7 +191,8 @@ modules sit under it:
   `useStorageFiles(folder)`. The mutation hooks `useUploadFiles()`,
   `useDeleteFiles()`, `useCreateFolder()`, `useDeleteFolder()` and
   `useRenameFile()` are deprecated in favour of the browser below; they toast
-  every failure and invalidate the `["storage"]` queries.
+  every failure, and a write settles once the `["storage"]` queries have
+  refetched.
 - **Browser**, `pages/storage/hooks/useStorageBrowser.ts`:
   `useStorageBrowser({ onView? })` is everything the page does.
 
