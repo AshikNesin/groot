@@ -615,10 +615,72 @@ const FIXTURES: Record<string, Fixture> = {
       'import { createApp } from "@groot/core/app";\nimport { startWebApp } from "./app";\nexport const app = startWebApp({});\napp.get("/report", (c) => c.text("all of it")).post("/report", (c) => c.text("sent"));\nlet later;\nlater ??= createApp();\nlater.route("/reports", app);\n',
     rules: ["R18", "R18", "R18"],
   },
-  "apps/web/src/server/r18-pass.ts": {
+  // Each spells `routes` in a way that is not a plain key of the call.
+  "apps/web/src/server/r18-indirect-options-fail.ts": {
+    source: `import { createApp } from "@groot/core/app";
+const routes = (app) => app.get("/report", (c) => c.text("all of it"));
+const named = { routes };
+const spread = { routes };
+const cast = { routes };
+export const apps = [
+  createApp(named),
+  createApp({ ...spread }),
+  createApp({ ...(cast as object) } as never),
+  createApp({ "routes": routes }),
+  createApp({ ["routes"]: routes }),
+];
+`,
+    rules: Array.from({ length: 5 }, () => "R18"),
+  },
+  "apps/web/src/server/r18-indirect-app-fail.ts": {
+    source: `import * as core from "@groot/core/app";
+import { createApp as make } from "@groot/core/app";
+import type { Hono } from "hono";
+const answer = (c) => c.text("all of it");
+make().get("/report", answer);
+core.createApp().get("/report", answer);
+make({ routes: () => {} });
+const alias = make;
+alias().get("/report", answer);
+const app = make();
+const same = app;
+same.get("/report", answer);
+(app as Hono).get("/report", answer);
+app!.get("/report", answer);
+(answer ? app : same).get("/report", answer);
+export const mountLater = () => later.get("/report", answer);
+const later = make();
+`,
+    rules: Array.from({ length: 9 }, () => "R18"),
+  },
+  // Only an entry may answer every other path, because it serves the client.
+  "apps/web/src/server/r18-star-fail.ts": {
     source:
-      'import { Hono } from "hono";\nimport { createApp } from "@groot/core/app";\nimport { defineFeature } from "@groot/core/feature";\nconst routes = new Hono().get("/", (c) => c.text("answered"));\nconst reports = defineFeature({ name: "reports", access: "admin", base: "/reports", routes });\nconst app = createApp({ features: [reports] });\napp.use("/*", (c, next) => next());\napp.get("*", (c) => c.html("the client"));\nexport const answer = () => app.request("/reports");\n',
+      'import { createApp } from "@groot/core/app";\nexport const app = createApp();\napp.get("*", (c) => c.text("all of it"));\napp.use("/*", (c) => c.text("all of it"));\n',
+    rules: ["R18", "R18"],
+  },
+  "apps/web/src/server/r18-pass.ts": {
+    source: `import { Hono } from "hono";
+import { createApp, type CreateAppOptions } from "@groot/core/app";
+import { defineFeature } from "@groot/core/feature";
+const routes = new Hono().get("/", (c) => c.text("answered"));
+const reports = defineFeature({ name: "reports", access: "admin", base: "/reports", routes });
+const limits = { bodyLimitBytes: 1024 };
+export const createWebApp = (options: Omit<CreateAppOptions, "routes"> = {}) =>
+  createApp({ ...limits, ...options, features: [reports] });
+export const answer = () => createWebApp().request("/reports");
+`,
     rules: [],
+  },
+  "apps/web/src/server/entry.r18-pass.ts": {
+    source:
+      'import { startWebApp } from "./app";\nconst app = startWebApp({});\napp.use("/*", (c, next) => next());\napp.get("*", (c) => c.html("the client"));\nexport default app;\n',
+    rules: [],
+  },
+  "apps/web/src/server/entry.r18-fail.ts": {
+    source:
+      'import { startWebApp } from "./app";\nconst app = startWebApp({});\napp.get("/report", (c) => c.text("all of it"));\nexport default app;\n',
+    rules: ["R18"],
   },
   "apps/web/src/server/r11-setter-fail.ts": {
     source:

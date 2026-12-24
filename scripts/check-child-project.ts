@@ -6,7 +6,8 @@
  * synced, plus a small app of its own that shares nothing with groot's todo
  * demo. The child then upgrades to the working tree and runs its own static
  * gates and the synced tests. A failure here means that a synced file needs one
- * that does not sync, or assumes that it runs in groot.
+ * that does not sync, or assumes that it runs in groot. Last, one of its features
+ * is made public by mistake, and its tests have to fail.
  *
  * The upgrade is the one that groot-sync.yml makes: two syncs, each with the
  * engine the child has and in a fresh clone of it. The first runs the release's
@@ -38,12 +39,16 @@ import { isChildProject } from "./check-changesets.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+const FEATURE = "apps/web/src/server/drawers.feature.ts";
+const TEST = "tests/server/app/notes.test.ts";
+
 /**
  * Every file the child owns, besides its manifest, lockfile and sync state. It
  * departs from groot wherever a child may: its config, its schema, and an app
- * that mounts no kit route. `startWebApp()` and `openDatabase()` are the two
- * names that synced files call in a project's own code. The test helpers export
- * what the v3 template's do, and the child's one test uses only some of it.
+ * that mounts no kit route, one of its own by hand and one as a feature.
+ * `startWebApp()` and `openDatabase()` are the two names that synced files call
+ * in a project's own code. The test helpers export what the v3 template's do,
+ * and the child's one test uses only some of it.
  */
 const CHILD_FILES: Record<string, string> = {
   "AGENTS.md": `# child agent index
@@ -78,6 +83,7 @@ import { db } from "@groot/core/database";
 import { ok } from "@groot/core/utils/api-response.utils";
 import { appConfig } from "./config";
 import { notes } from "./db/schema";
+import { drawersFeature } from "./drawers.feature";
 
 export function startWebApp(runtime: Omit<BootstrapOptions, "config">) {
   bootstrap({ ...runtime, config: appConfig });
@@ -87,11 +93,24 @@ export function startWebApp(runtime: Omit<BootstrapOptions, "config">) {
 export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
   return createApp({
     ...options,
+    features: [drawersFeature],
     routes(app) {
       app.get("/api/v1/notes", async (c) => ok(c, await db.select().from(notes)));
     },
   });
 }
+`,
+  [FEATURE]: `import { Hono } from "hono";
+import { defineFeature } from "@groot/core/feature";
+import type { AppEnv } from "@groot/core/types";
+import { ok } from "@groot/core/utils/api-response.utils";
+
+export const drawersFeature = defineFeature({
+  name: "drawers",
+  access: "session",
+  base: "/drawers",
+  routes: new Hono<AppEnv>().get("/by/:label{[a-z]+}", (c) => ok(c, c.req.param("label"))),
+});
 `,
   "apps/web/src/server/config.ts": `import { defineConfig } from "@groot/core/config";
 
@@ -131,11 +150,13 @@ const app = startWebApp({ env: process.env, db: (env) => openDatabase(env.DATABA
 
 serve({ fetch: app.fetch, port: config.app.port });
 `,
-  "tests/server/app/notes.test.ts": `import { expect, it } from "vite-plus/test";
+  [TEST]: `import { expect, it } from "vite-plus/test";
 import { api, createTestApp } from "../helpers";
 
-it("lists the child's notes", async () => {
-  expect((await api(createTestApp(), "/api/v1/notes")).body).toEqual({ success: true, data: [] });
+it("lists the child's notes to anyone, and its drawers to a signed-in user", async () => {
+  const app = createTestApp();
+  expect((await api(app, "/api/v1/notes")).body).toEqual({ success: true, data: [] });
+  expect((await api(app, "/api/v1/drawers/by/work")).status).toBe(401);
 });
 `,
   "tests/server/helpers.ts": `import type { Hono } from "hono";
@@ -357,20 +378,29 @@ async function main(): Promise<boolean> {
     );
     await commitAll(child, "first migration");
 
-    const leg = async (...args: string[]) => {
+    const leg = async (args: string[], name = `pnpm ${args[0]}`, refusal?: string) => {
       const started = performance.now();
-      const { passed, output } = await run(child, "pnpm", args);
+      const result = await run(child, "pnpm", args);
+      const passed = refusal ? !result.passed && result.output.includes(refusal) : result.passed;
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
-      if (!passed) console.error(output);
-      console.log(`${passed ? "✓" : "✗"} child: pnpm ${args[0]} (${seconds}s)`);
+      if (!passed) console.error(result.output);
+      console.log(`${passed ? "✓" : "✗"} child: ${name} (${seconds}s)`);
       return passed;
     };
     const tests = async () => {
-      const server = await leg("test", ...PATIENT);
-      return (await leg("test:client", ...PATIENT)) && server;
+      const server = await leg(["test", ...PATIENT]);
+      return (await leg(["test:client", ...PATIENT])) && server;
     };
-    const passed = await Promise.all([leg("verify:static"), tests()]);
-    return !passed.includes(false);
+    const passed = await Promise.all([leg(["verify:static"]), tests()]);
+    if (passed.includes(false)) return false;
+
+    const feature = path.join(child, FEATURE);
+    writeFileSync(feature, CHILD_FILES[FEATURE]!.replace('access: "session"', 'access: "public"'));
+    return await leg(
+      ["test", TEST],
+      "a feature made public by mistake fails its tests",
+      "The drawers feature is public, and these routes have no guard: GET /by/:label{[a-z]+}.",
+    );
   } finally {
     if (keep) console.log(`child project: ${child}`);
     else rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -381,7 +411,7 @@ if (isChildProject(root)) {
   console.log("child project: this is one, so groot checks the sync there");
 } else if (!(await main())) {
   console.error(
-    "A child project fails on this tree after `pnpm groot:sync`. A synced file may import or read only synced files, and must not assume the todo demo, groot's name or groot's AGENTS.md. Rerun with --keep to look inside the child.",
+    "A child project fails on this tree after `pnpm groot:sync`. A synced file may import or read only synced files, and must not assume the todo demo, groot's name or groot's AGENTS.md. The kit must refuse the child's own mistakes, because groot's app tests do not sync. Rerun with --keep to look inside the child.",
   );
   process.exit(1);
 }

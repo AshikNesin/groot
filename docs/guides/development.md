@@ -71,7 +71,9 @@ and tested on every PR, not from a doc. A feature's files go in
 4. **Feature**, after
    [`todo.feature.ts`](../../apps/web/src/server/api/todo/todo.feature.ts). Add
    it to `features` in [`app.ts`](../../apps/web/src/server/app.ts). It declares:
-   - `access`, who may call it: `"session"`, `"admin"` or `"public"`.
+   - `access`, who may call it: `"session"`, `"admin"` or `"public"`. A public
+     feature also names its `open` routes: see
+     [Endpoints that differ in who may call them](#endpoints-that-differ-in-who-may-call-them).
    - `base` and `routes`: `contractRoutes()` with one handler per endpoint, which
      calls the service and returns its result. A handler that acts on the user's
      own data takes `{ c }` and calls `requireUser(c)` from
@@ -83,35 +85,53 @@ and tested on every PR, not from a doc. A feature's files go in
    [`todos.test.ts`](../../tests/server/app/todos.test.ts). It also checks the
    wire type against the table, so a new column fails the typecheck until the
    wire type has it. Every test file gets its own in-memory database with
-   migrations applied. See [Testing](./testing.md).
+   migrations applied. A new MCP tool also joins the exact list of tools in
+   [`web-app.test.ts`](../../tests/server/app/web-app.test.ts). See
+   [Testing](./testing.md).
 6. **Client.** Follow [Extending the client](../features/client.md#extending-the-client).
 
 What you leave out fails:
 
-| Left out                               | Fails                                                                         |
-| -------------------------------------- | ----------------------------------------------------------------------------- |
-| `access`                               | `pnpm typecheck`                                                              |
-| The feature in `features`              | The boot, or `tests/server/core/app-features.test.ts` when no file imports it |
-| A job in `jobs`, a tool set in `tools` | The boot, or the same test and `tests/server/jobs/registration.test.ts`       |
-| `defineFeature()`: a route on the app  | `pnpm check` (lint rule R18)                                                  |
+| Left out                                 | Fails                                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| `access`, or the `open` of a public one  | `pnpm typecheck`                                                              |
+| The guard of a route in a public feature | The boot, unless `open` names the route                                       |
+| The feature in `features`                | The boot, or `tests/server/core/app-features.test.ts` when no file imports it |
+| A job in `jobs`, a tool set in `tools`   | The boot, or the same test and `tests/server/jobs/registration.test.ts`       |
+| `defineFeature()`: a route on the app    | `pnpm check` (lint rule R18)                                                  |
+
+The boot also refuses two features with one name or one path. Every test boots
+the app, so what stops the boot fails `pnpm test`.
 
 ### Endpoints that differ in who may call them
 
+A public feature names each route that answers a signed-out caller in `open`, as
+the router has it: `open: ["POST /", "GET /by/:tag{[a-z]+}"]`. Every other route
+needs a guard before it, or the app does not boot. `requireSession` and
+`requireAdmin` from `@groot/core/session` are guards, and so is
+`adminAuthMiddleware`. The boot reads the route table, so it sees wildcards and
+patterns. Middleware with no guard before it counts as a route (`ALL /*`),
+because it can answer.
+
 A slice with signed-in and public endpoints, such as a form and its public
-submission, is two features. They may share a folder and a service. Add each
-public route to the list in
-[`web-app.test.ts`](../../tests/server/app/web-app.test.ts), which names
-every route that answers a signed-out caller.
+submission, is one of these:
+
+- two features, each with a `base` of its own, which may share a folder and a
+  service;
+- one public feature whose other routes run `requireSession` first, as
+  [`auth.routes.ts`](../../packages/core/src/auth/auth.routes.ts) does.
 
 ### Routes outside `/api/v1`
 
 A webhook or another path outside `/api/v1` is a public feature with a `path`
-from the root in place of `base`: `path: "/webhooks/stripe"`. Its routes check
-their own caller. Add the path to both `isServerRoute` in
+from the root in place of `base`: `path: "/webhooks/stripe"`. Its `open` routes
+check their own caller. Add the path to both `isServerRoute` in
 `apps/web/src/server/static-assets.ts` and `run_worker_first` in
-`wrangler.jsonc`, or the client answers it on Workers. `static-assets.test.ts`
-fails when `isServerRoute` misses a route, and `pnpm verify:static` when only
-one of the two has it.
+`wrangler.jsonc`, or the client answers it on Workers.
+[`static-assets.test.ts`](../../tests/server/app/static-assets.test.ts) fails
+when `isServerRoute` misses a route, and `pnpm verify:static` when only one of
+the two has it. That test belongs to the app and does not sync, so a child
+project that adds such a path copies it.
 
 ## Writes that depend on a read
 

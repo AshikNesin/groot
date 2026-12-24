@@ -26,12 +26,18 @@ caller.
 - **`createApp({ features })` applies the guard**, in one place. A guarded
   feature gives a `base` under `/api/v1`, which the session guard covers. Only a
   public one may give a `path` elsewhere.
+- **A public feature names its open routes.** `createApp()` reads the route table
+  of its router. Each route has a guard before it (`requireSession`,
+  `requireAdmin` or `adminAuthMiddleware`) or is named in `open`, by method and
+  pattern. Otherwise the app does not boot, and the same holds for a name in
+  `open` that matches no open route.
+- **Names and mount paths are unique**, or the app does not boot.
 - **A definition that no app uses stops the boot.** `defineFeature()` and
   `defineTools()` record what was loaded, as `defineJob()` does. A synced test
   loads the files that the app never imports.
-- **Tests read the list.** A synced one checks each route of each listed feature against
-  its `access`. In the app, `web-app.test.ts` names every route that answers
-  a signed-out caller, so a feature made public by mistake fails there.
+- **Tests read the list.** A synced one checks each route of each guarded feature
+  against its `access`. In groot, `web-app.test.ts` reads the whole app's table:
+  only the probes and the `open` routes of its features may lack a guard.
 - **Lint rule R18 refuses a route mounted on the app itself.**
 
 ## Alternatives considered
@@ -53,11 +59,23 @@ caller.
   `routes`. Webhooks, MCP and the storage limiter need a plain Hono router, so
   there would be two ways to declare routes.
 
+- **The open routes in a test**, as the first version had them. It sent a request
+  to each route, so it passed a wildcard and a pattern that the made-up URL did
+  not match. App tests also do not sync, so a child project had no such test.
+
 ## Consequences
 
 - `auth` and `passkey` are public features, because a signed-out person signs in
-  through them. Their other routes still name their own guards, and
-  `web-app.test.ts` is what notices a missing one.
+  through them. Their other routes name their own guards, and the boot notices a
+  missing one.
+- The boot knows three guards. A route that checks its caller in another way, such
+  as a webhook's signature, is in `open`. So is path-wide middleware (`ALL /*`),
+  and that name then covers a handler added on the same pattern.
+- The definitions are tracked for the process, not for one app, as jobs are. A
+  loaded feature that is missing from the first `createApp()` stops it, even when
+  a second app in the process was to list it. The boot cannot tell that apart
+  from a forgotten feature, which is the mistake it is there to catch. Load the
+  second app's features after the first app is built, with `await import()`.
 - Importing a feature file means that the app must list it. The kit's routers
   keep their own files, so an app may still import one and mount it by hand.
 - `createApp({ routes })` still works, for a child project that has not moved.

@@ -9,8 +9,10 @@ import { defineFeature, defineTools, type Access, type Feature } from "@groot/co
 import { createApiKey } from "@groot/core/mcp/api-keys.service";
 import { mcpFeature } from "@groot/core/mcp/mcp.feature";
 import { resourceUrl } from "@groot/core/mcp/tokens";
+import { oauthRateLimiter } from "@groot/core/middlewares/rate-limit.middleware";
+import { requireSession } from "@groot/core/session";
 import { issueSession } from "@groot/core/session/token";
-import type { AppEnv } from "@groot/core/types";
+import type { AppContext, AppEnv } from "@groot/core/types";
 
 const router = () => new Hono<AppEnv>().get("/", (c) => c.text("answered"));
 
@@ -38,7 +40,9 @@ async function statuses(app: Hono<AppEnv>, path: string) {
 }
 
 const feature = (access: Access) =>
-  defineFeature({ name: access, access, base: `/${access}`, routes: router() });
+  access === "public"
+    ? defineFeature({ name: access, access, base: "/public", open: ["GET /"], routes: router() })
+    : defineFeature({ name: access, access, base: `/${access}`, routes: router() });
 
 describe("createApp({ features })", () => {
   it("lets in the callers that a feature's access names, whatever the order of the list", async () => {
@@ -112,6 +116,7 @@ describe("createApp({ features })", () => {
       name: "pixel",
       access: "public",
       path: "/pixel",
+      open: ["GET /"],
       routes: router(),
       openCorsPaths: ["/pixel"],
     });
@@ -122,6 +127,90 @@ describe("createApp({ features })", () => {
       );
     expect(await allowed("/pixel")).toBe("*");
     expect(await allowed("/api/v1/public")).toBeNull();
+  });
+});
+
+describe("the routes of a public feature", () => {
+  const answer = (c: AppContext) => c.text("answered");
+  const boot = (routes: Hono<AppEnv>, open: `${string} /${string}`[] = []) => {
+    const files = defineFeature({ name: "files", access: "public", base: "/files", open, routes });
+    return createApp({ features: [files] });
+  };
+
+  it.each<[string, (router: Hono<AppEnv>) => unknown]>([
+    ["GET /plain", (r) => r.get("/plain", answer)],
+    ["GET /raw/*", (r) => r.get("/raw/*", answer)],
+    ["ALL /raw/*", (r) => r.all("/raw/*", answer)],
+    ["GET /by/:tag{[a-z]+}", (r) => r.get("/by/:tag{[a-z]+}", answer)],
+    ["GET /in/:year{[0-9]{4}}", (r) => r.get("/in/:year{[0-9]{4}}", answer)],
+    ["ALL /*", (r) => r.use(async (c, _next) => answer(c))],
+    ["GET /limited", (r) => r.get("/limited", oauthRateLimiter, answer)],
+    // A guard that this route is not behind: too late, or for other requests.
+    ["GET /late", (r) => r.get("/late", answer).use(requireSession)],
+    ["GET /first", (r) => r.get("/first", answer).get("/first", requireSession, answer)],
+    ["ALL /both", (r) => r.get("/both", requireSession).all("/both", answer)],
+    ["GET /privately", (r) => r.use("/private/*", requireSession).get("/privately", answer)],
+    ["GET /:any", (r) => r.use("/private/*", requireSession).get("/:any", answer)],
+  ])("stop the boot when %s has no guard and nothing says it is open", async (route, add) => {
+    const routes = new Hono<AppEnv>();
+    add(routes);
+    expect(() => boot(routes)).toThrow(`have no guard: ${route}. Put requireSession`);
+    expect(() => boot(routes, [route as "GET /"])).not.toThrow();
+  });
+
+  it("may have a guard of their own in place of a name in `open`", async () => {
+    const ownErrors = new Hono<AppEnv>().get("/", requireSession, answer);
+    ownErrors.onError((error) => Promise.reject(error));
+    const routes = new Hono<AppEnv>()
+      .get("/me", oauthRateLimiter, requireSession, answer)
+      .use("/private/*", requireSession)
+      .get("/private/:year{[0-9]{4}}", answer)
+      .all("/private/raw/*", answer)
+      .route("/own-errors", ownErrors);
+    const app = boot(routes);
+    const guarded = { anonymous: 401, member: 200, admin: 200 };
+    for (const path of ["me", "private/2026", "private/raw/a.txt", "own-errors"]) {
+      expect(await statuses(app, `/api/v1/files/${path}`), path).toEqual(guarded);
+    }
+  });
+
+  it("stop the boot when `open` names one that is guarded or gone", () => {
+    const routes = router().get("/me", requireSession, answer);
+    expect(() => boot(routes, ["GET /", "GET /me", "GET /gone"])).toThrow(
+      /does not leave open: GET \/me, GET \/gone\./,
+    );
+    expect(() => boot(routes, ["GET /"])).not.toThrow();
+  });
+});
+
+describe("a list of features", () => {
+  const notes = (name: string, base: `/${string}`) =>
+    defineFeature({ name, access: "session", base, routes: router() });
+
+  it("stops the boot when two have one name or one path", () => {
+    expect(() => createApp({ features: [notes("notes", "/notes"), notes("notes", "/n")] })).toThrow(
+      "Two features of the app are named notes.",
+    );
+    const feed = defineFeature({
+      name: "feed",
+      access: "public",
+      path: "/api/v1/notes/",
+      open: ["GET /"],
+      routes: router(),
+    });
+    expect(() => createApp({ features: [notes("notes", "/notes"), feed] })).toThrow(
+      "The notes and feed features are both mounted at /api/v1/notes.",
+    );
+  });
+
+  it("refuses a path that a cast let through without its slash", () => {
+    expect(() => notes("notes", "notes" as "/notes")).toThrow('mounted at "notes"');
+    const routes = router();
+    const path = "hooks" as "/hooks";
+    expect(() =>
+      defineFeature({ name: "hooks", access: "public", path, open: ["GET /"], routes }),
+    ).toThrow('mounted at "hooks"');
+    expect(() => createApp()).not.toThrow();
   });
 });
 
@@ -197,6 +286,10 @@ export function mistakesInAFeature(routes: Hono<AppEnv>, chosenLater: string) {
   defineFeature({ name: "notes", access: "session", base: "notes", routes });
   // @ts-expect-error the session guard does not cover a path outside /api/v1
   defineFeature({ name: "notes", access: "session", path: "/notes", routes });
+  // @ts-expect-error nobody said which of its routes are open
+  defineFeature({ name: "notes", access: "public", base: "/notes", routes });
+  // @ts-expect-error a session feature has no open routes
+  defineFeature({ name: "notes", access: "session", base: "/notes", open: ["GET /"], routes });
   // @ts-expect-error a job is a `defineJob()` definition
   defineFeature({ name: "notes", access: "session", jobs: [async () => {}] });
   // @ts-expect-error tools come from `defineTools()`, which tracks them
