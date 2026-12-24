@@ -79,11 +79,11 @@ packages/core/src/storage/
 ├── adapter.ts            # StorageAdapter contract + helpers
 ├── storage.ts            # the `storage` proxy, setStorageAdapter(), getStorage()
 ├── node.ts · r2.ts · memory.ts
-├── storage.routes.ts     # Hono router (rate-limited, 100 MB upload limit)
+├── storage.routes.ts     # answers storageContract (rate-limited, 100 MB upload limit)
 ├── storage.service.ts    # listFiles, uploadFile, uploadFiles, downloadFile, deleteFiles,
 │                         # createFolder, deleteFolder, downloadFolder, renameFile, copyFile
 ├── zip.ts                # streaming ZIP writer (stored entries, Web streams)
-├── storage.schema.ts     # Zod schemas (path validation) and the wire types
+├── storage.schema.ts     # storageContract: the endpoints, path validation and wire types
 └── storage.utils.ts      # getContentType(), sanitizeFileName()
 ```
 
@@ -134,10 +134,11 @@ it is listed in `failedFiles`, and the cause goes to the server log only. curl
 examples are in
 [API requests](../reference/api-requests.md#storage-jwt).
 
-The response types `FileInfo` (with `lastModified` as an ISO string, or `null`
-when unknown, as for every folder) and
-`UploadFilesResult` are declared in `storage.schema.ts`. Client code imports
-them type-only from `@groot/core/storage/storage.schema`: the barrel's import
+`storageContract` in `storage.schema.ts` declares the endpoints above, with the
+response types `FileInfo` (`lastModified` is an ISO string, or `null` when
+unknown, as for every folder) and `UploadFilesResult`. The server answers it and
+`storageApi` calls it ([the contract](./todos.md#the-contract)). Client code
+imports from `@groot/core/storage/storage.schema`, not the barrel, whose import
 graph reaches server middleware that the client tsconfig cannot type.
 
 ## Folder downloads
@@ -186,7 +187,7 @@ multi-file upload into the open folder, folder dialog, rename, delete). Two
 modules sit under it:
 
 - **Data**, `pages/storage/hooks/useStorage.ts`: `storageKeys`, `storageApi`
-  (the HTTP calls, no React, no toasts), `downloadFile(filePath, name)` and
+  (the HTTP calls, over `contractClient(storageContract)`; no React, no toasts), `downloadFile(filePath, name)` and
   `viewFile(filePath)` (blob URLs; both reject on failure), and the query hook
   `useStorageFiles(folder)`. The mutation hooks `useUploadFiles()`,
   `useDeleteFiles()`, `useCreateFolder()`, `useDeleteFolder()` and

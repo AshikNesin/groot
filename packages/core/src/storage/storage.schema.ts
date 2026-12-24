@@ -1,28 +1,26 @@
 import { z } from "zod";
+import { bytes, defineContract, empty, json } from "../contract";
 
-/**
- * One entry of `GET /storage/files`, typed as it arrives over JSON:
- * `lastModified` is an ISO string, not a `Date`. Declared in this zod-only
- * module so the client can import it (type-only) without pulling in the
- * service's server graph.
- */
-export interface FileInfo {
-  key: string;
-  name: string;
-  size: number;
+/** One entry of a folder listing. */
+const fileInfoSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  size: z.number(),
   /**
-   * ISO string (JSON has no `Date`), or `null` when unknown: folders are key
-   * prefixes with no mtime, and an adapter may omit a file's.
+   * ISO string, or `null` when unknown: folders are key prefixes with no
+   * mtime, and an adapter may omit a file's.
    */
-  lastModified: string | null;
-  isDirectory: boolean;
-}
+  lastModified: z.string().nullable(),
+  isDirectory: z.boolean(),
+});
+export type FileInfo = z.infer<typeof fileInfoSchema>;
 
-/** Result of `POST /storage/files/upload`: one failure does not fail the rest. */
-export interface UploadFilesResult {
-  uploadedFiles: string[];
-  failedFiles: Array<{ filePath: string; error: string }>;
-}
+/** Result of an upload: one failure does not fail the rest. */
+const uploadFilesResultSchema = z.object({
+  uploadedFiles: z.array(z.string()),
+  failedFiles: z.array(z.object({ filePath: z.string(), error: z.string() })),
+});
+export type UploadFilesResult = z.infer<typeof uploadFilesResultSchema>;
 
 /** Most files one upload request accepts. */
 export const MAX_UPLOAD_FILES = 50;
@@ -70,7 +68,8 @@ export const listFilesSchema = z.object({
 
 export const uploadFilesSchema = z.object({
   file: z.preprocess(
-    (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]),
+    // A field sent once arrives alone, and one not sent as `undefined`.
+    (value: File | File[]) => (value === undefined ? [] : Array.isArray(value) ? value : [value]),
     z
       .array(z.instanceof(File).refine((file) => isFileName(file.name), "Invalid file name"))
       .min(1, "No file uploaded")
@@ -103,4 +102,35 @@ export const deleteFolderSchema = z.object({
 export const renameFileSchema = z.object({
   oldPath: filePathSchema,
   newPath: filePathSchema,
+});
+
+export const storageContract = defineContract("/storage", {
+  list: {
+    route: "GET /files",
+    query: listFilesSchema,
+    returns: json(z.array(fileInfoSchema)),
+  },
+  upload: {
+    route: "POST /files/upload",
+    form: uploadFilesSchema,
+    returns: json(uploadFilesResultSchema),
+  },
+  download: { route: "GET /files/download", query: downloadFileSchema, returns: bytes },
+  deleteFiles: { route: "DELETE /files", body: deleteFilesSchema, returns: empty },
+  rename: {
+    route: "PUT /files/rename",
+    body: renameFileSchema,
+    returns: json(z.object({ newPath: z.string() })),
+  },
+  createFolder: {
+    route: "POST /folders",
+    body: createFolderSchema,
+    returns: json(z.object({ folderPath: z.string() })),
+  },
+  downloadFolder: { route: "GET /folders/download", query: downloadFolderSchema, returns: bytes },
+  /** The path may contain `/`, sent as `%2F`. */
+  deleteFolder: {
+    route: "DELETE /folders/:folderPath{.+}",
+    returns: json(z.object({ deletedCount: z.number() })),
+  },
 });

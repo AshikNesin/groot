@@ -6,6 +6,7 @@ import { requireSession } from "@groot/core/session";
 import authRoutes from "@groot/core/auth/auth.routes";
 import passkeyRoutes from "@groot/core/passkey/passkey.routes";
 import storageRoutes from "@groot/core/storage/storage.routes";
+import { storageContract } from "@groot/core/storage/storage.schema";
 import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
 import { appSettingsContract } from "@groot/core/settings/app-settings.schema";
 import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
@@ -58,7 +59,7 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
       api.use(requireSession);
       api.route(todosContract.base, todoRoutes);
       api.route("/jobs", jobRoutes);
-      api.route("/storage", storageRoutes);
+      api.route(storageContract.base, storageRoutes);
       api.route(appSettingsContract.base, appSettingsRoutes);
       api.route(mcpAccountContract.base, mcpAccountRoutes);
       app.route("/api/v1", api);

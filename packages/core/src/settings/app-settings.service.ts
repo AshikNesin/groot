@@ -1,7 +1,13 @@
+import { z } from "zod";
 import { Boom } from "../errors";
 import { logger } from "../logger";
 import { createNamespaceKv } from "../kv";
-import type { AppSetting, CreateAppSettingDTO, UpsertAppSettingDTO } from "./app-settings.schema";
+import {
+  appSettingSchema,
+  type AppSetting,
+  type CreateAppSettingDTO,
+  type UpsertAppSettingDTO,
+} from "./app-settings.schema";
 
 const appSettingsKv = createNamespaceKv("APP_SETTING");
 
@@ -14,12 +20,22 @@ export async function get<T = unknown>({ key }: { key: string }): Promise<AppSet
   if (!setting) {
     throw Boom.notFound(`App Setting '${key}' not found`);
   }
-  return setting;
+  return { ...setting, key };
 }
 
+/**
+ * Every setting. Other code can write any JSON to the namespace, so a row that
+ * is not a setting is logged and left out, and does not hide the rest.
+ */
 export async function getAll(): Promise<AppSetting[]> {
   const entries = await appSettingsKv.list<AppSetting>();
-  return entries.map(({ key, value }) => ({ ...value, key }));
+  return entries.flatMap(({ key, value }) => {
+    const setting = { ...value, key };
+    const { error } = appSettingSchema.safeParse(setting);
+    if (!error) return [setting];
+    logger.error({ key, problem: z.prettifyError(error) }, "Skipped a malformed app setting");
+    return [];
+  });
 }
 
 /** Create a setting. A key that already exists is a 409; `upsert` overwrites instead. */

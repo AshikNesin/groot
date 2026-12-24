@@ -45,14 +45,14 @@ a wrong body.
 
 ## Consequences
 
-- Auth, passkey, storage and jobs still call `apiClient` directly. Each moves in
-  its own change, and a lint rule then bans `apiClient.<verb>` outside
-  `contractClient`.
+- Auth, passkey and jobs still call `apiClient` directly. Each moves in its own
+  change, and a lint rule then bans `apiClient.<verb>` outside `contractClient`.
 - Each response needs a schema, not only an interface. Use `z.custom<T>()` and
   `z.looseObject()`, which drop nothing, only for JSON that a library defines,
   such as WebAuthn options.
 - One row that fails its schema makes the whole list a `500`. Before, the client
-  got that row as it was. A response schema has to allow what the table can hold.
+  got that row as it was. A response schema has to allow what the table can hold,
+  or the service leaves the bad row out and logs it.
 - A plain `z.union` of objects answers with the first shape that fits, and drops
   the fields that only a later one names. Use `z.discriminatedUnion()`.
 - Parsing adds 0.5 to 1.3 ms to `GET /todos` with 1,000 todos, a request of 7 to

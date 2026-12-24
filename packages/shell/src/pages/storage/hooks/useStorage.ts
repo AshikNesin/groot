@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { apiClient, buildUrl } from "@groot/shell/lib/api";
+import { contractClient } from "@groot/shell/lib/contract-client";
 import { toastError } from "@groot/shell/lib/feedback";
 import { usePageQuery } from "@groot/shell/lib/query-view";
 // Leaf module, not the `@groot/core/storage` barrel: the barrel's graph
 // reaches the server middlewares (`node:async_hooks`), which the client
-// tsconfig has no types for. It is zod-only, so its one function is safe here.
-import { isActiveContentType } from "@groot/core/storage/storage.schema";
+// tsconfig has no types for. It is web-neutral, so its values are safe here.
+import { isActiveContentType, storageContract } from "@groot/core/storage/storage.schema";
 import type { FileInfo, UploadFilesResult } from "@groot/core/storage/storage.schema";
 
 /** Aliases of the core wire types in `@groot/core/storage` (type-only
@@ -20,38 +20,29 @@ export const storageKeys = {
   files: (folder: string) => [...storageKeys.root, "files", folder] as const,
 };
 
+const client = contractClient(storageContract);
+
 /**
  * The storage HTTP calls, without React. Each resolves with the server's data
  * or rejects with the `apiClient` error; none toasts.
  */
 export const storageApi = {
   /** One folder level; `folder` is `""` for the root or a path ending with `/`. */
-  list: (folder: string) =>
-    apiClient.get<StorageFile[]>("/storage/files", { folder: folder || undefined }),
+  list: (folder: string) => client.list({ query: { folder: folder || undefined } }),
   /** Upload one or many files into `folder` in a single request. */
-  upload: (files: File[], folder: string) => {
-    const formData = new FormData();
-    for (const file of files) formData.append("file", file);
-    formData.append("folder", folder);
-    return apiClient.postForm<UploadResult>("/storage/files/upload", formData);
-  },
-  deleteFiles: (filePaths: string[]) => apiClient.delete<void>("/storage/files", { filePaths }),
-  createFolder: (folderPath: string) =>
-    apiClient.post<{ folderPath: string }>("/storage/folders", { folderPath }),
-  deleteFolder: (folderPath: string) =>
-    apiClient.delete<{ deletedCount: number }>(
-      `/storage/folders/${encodeURIComponent(folderPath)}`,
-    ),
-  rename: (oldPath: string, newPath: string) =>
-    apiClient.put<{ newPath: string }>("/storage/files/rename", { oldPath, newPath }),
+  upload: (files: File[], folder: string) => client.upload({ form: { file: files, folder } }),
+  deleteFiles: (filePaths: string[]) => client.deleteFiles({ body: { filePaths } }),
+  createFolder: (folderPath: string) => client.createFolder({ body: { folderPath } }),
+  deleteFolder: (folderPath: string) => client.deleteFolder({ params: { folderPath } }),
+  rename: (oldPath: string, newPath: string) => client.rename({ body: { oldPath, newPath } }),
   /** The file's bytes, typed by the response's content type. */
-  blob: (filePath: string) => apiClient.getBlob("/storage/files/download", { filePath }),
+  blob: (filePath: string) => client.download({ query: { filePath } }),
   /** The folder as a ZIP; `""` is the whole bucket. */
   folderZip: (folderPath: string) =>
-    apiClient.getBlob("/storage/folders/download", { folderPath: folderPath || undefined }),
+    client.downloadFolder({ query: { folderPath: folderPath || undefined } }),
   /** Where the folder's ZIP is served; `""` is the whole bucket. */
   folderZipUrl: (folderPath: string) =>
-    buildUrl("/storage/folders/download", { folderPath: folderPath || undefined }),
+    client.downloadFolder.url({ query: { folderPath: folderPath || undefined } }),
 };
 
 /** Save `blob` to the person's downloads as `name`, through a temporary blob URL. */
