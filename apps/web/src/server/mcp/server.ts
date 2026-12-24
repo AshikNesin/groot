@@ -1,13 +1,11 @@
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/server";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
-import { registerTodoTools } from "../api/todo/todo.mcp";
 
 /**
  * The app's MCP server, built once per request for the signed-in `caller`
- * (an OAuth app or an API key; `caller.user` is the account). Register each
- * feature's tools here, the way `startWebApp()` registers its jobs;
- * a tool that acts on the user's own data takes `caller` too.
+ * (an OAuth app or an API key; `caller.user` is the account). `mcpFeature()`
+ * adds the tools of each feature to it.
  */
 export function createMcpServer(caller: McpCaller): McpServer {
   const server = new McpServer({ name: "groot", version: "1.0.0" });
@@ -30,7 +28,5 @@ export function createMcpServer(caller: McpCaller): McpServer {
     },
   );
 
-  registerTodoTools(server);
-  // add future feature tools here: registerPostTools(server, caller), ...
   return server;
 }

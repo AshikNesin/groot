@@ -23,8 +23,8 @@ export interface JobDefinition<S extends JobPayloadSchema> extends RegisteredJob
 
 /**
  * Define a job in one place: its name, the Zod schema of its payload and its
- * handler. List the definition in the app's `registerJobs()` call, which
- * throws when a definition is missing from it.
+ * handler. List it in the `jobs` of its feature. The app passes those to
+ * `registerJobs()`, which throws when a loaded definition is missing.
  *
  * A process that registers no jobs can still queue one. Importing a definition
  * loads what its file imports, so `await import()` a heavy module inside the

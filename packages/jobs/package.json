@@ -11,6 +11,7 @@
     "./server/wire-types": "./src/server/wire-types.ts",
     "./server/config": "./src/server/config.ts",
     "./server/define": "./src/server/define.ts",
+    "./server/feature": "./src/server/feature.ts",
     "./server/queue": "./src/server/queue.ts",
     "./server/queries": "./src/server/queries.ts",
     "./server/worker": "./src/server/worker.ts",

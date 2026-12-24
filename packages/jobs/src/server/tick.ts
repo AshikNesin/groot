@@ -89,7 +89,7 @@ export class JobRunner {
     const missing = this.unregistered();
     if (missing.length > 0) {
       throw new Error(
-        `Jobs are defined but not registered: ${missing.join(", ")}. Add them to the app's registerJobs() call.`,
+        `Jobs are defined but not registered: ${missing.join(", ")}. Add each one to the jobs of a feature that the app lists.`,
       );
     }
   }
