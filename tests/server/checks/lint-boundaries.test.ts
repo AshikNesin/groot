@@ -539,6 +539,27 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'import { db } from "@groot/core/database";\nexport const d = db;\n',
     rules: [],
   },
+  "apps/web/src/server/api/todo/r13-add-job-fail.ts": {
+    source:
+      'import { addJob } from "@groot/jobs/server";\nexport const queue = () => addJob("todo-clenup", { dayToKeep: "many" });\n',
+    rules: ["R13"],
+    mentions: "defineJob(name, schema, handler)",
+  },
+  "apps/web/src/server/api/todo/r13-subpath-fail.ts": {
+    source:
+      'export { scheduleJob } from "@groot/jobs/server/queue";\nexport { registerJobHandler } from "@groot/jobs/server/worker";\n',
+    rules: ["R13", "R13"],
+  },
+  "scripts/r13-namespace-fail.ts": {
+    source:
+      'import * as queue from "../packages/jobs/src/server/queue";\nexport const add = queue.addJob;\n',
+    rules: ["R13"],
+  },
+  "apps/web/src/server/api/todo/r13-pass.ts": {
+    source:
+      'import { defineJob, registerJobs, retryJob } from "@groot/jobs/server";\nexport const jobs = [defineJob, registerJobs, retryJob];\n',
+    rules: [],
+  },
   "apps/web/src/server/r11-setter-fail.ts": {
     source:
       "export const tomorrow = () => {\n  const d = new Date();\n  d.setDate(d.getDate() + 1);\n  return d;\n};\n",
