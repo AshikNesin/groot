@@ -2,10 +2,12 @@ import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { authenticate, createUser } from "@groot/core/auth/auth.service";
+import { setConfig } from "@groot/core/config";
 import { db, users } from "@groot/core/database";
 import { peerClientAddress } from "@groot/core/utils/client-ip";
 import { needsRehash } from "@groot/core/utils/password.utils";
-import { adminHeaders, api, createTestApp, setAppConfig, signIn } from "../helpers";
+import { adminHeaders, api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 
 const app = createTestApp();
 
@@ -94,7 +96,7 @@ describe("auth API", () => {
     expect(short.body.error?.code).toBe("UNAUTHORIZED");
     expect((await api(app, "/api/v1/auth/me")).status).toBe(401);
     expect((await api(app, "/api/v1/auth/me", { token: "garbage" })).status).toBe(401);
-    expect((await api(app, "/api/v1/todos")).status).toBe(401);
+    expect((await api(app, "/api/v1/storage")).status).toBe(401);
   });
 
   it("codes only the session guard's 401 as SESSION_INVALID", async () => {
@@ -195,7 +197,7 @@ describe("auth API", () => {
     const guarded = createTestApp({
       clientAddress: (c) => c.req.header("x-test-peer") ?? "unknown",
     });
-    setAppConfig({ rateLimits: { admin: { windowMs: 60_000, max: 3 } } });
+    setConfig({ rateLimits: { admin: { windowMs: 60_000, max: 3 } } });
     const guess = () =>
       api(guarded, "/api/v1/auth/users", {
         headers: { "x-admin-auth-key": "wrong", "x-test-peer": "203.0.113.9" },
@@ -222,15 +224,15 @@ describe("auth API", () => {
         })
       ).status,
     ).toBe(200);
-    setAppConfig();
+    setConfig();
   });
 
   it.each([
     { route: "POST /auth/setup", limit: "auth", refused: 400 },
     { route: "POST /auth/users", limit: "admin", refused: 403 },
   ])("limits $route, before it reads the request", async ({ route, limit, refused }) => {
-    setAppConfig({ rateLimits: { [limit]: { windowMs: 60_000, max: 2 } } });
-    onTestFinished(() => setAppConfig());
+    setConfig({ rateLimits: { [limit]: { windowMs: 60_000, max: 2 } } });
+    onTestFinished(() => void setConfig());
     const [method, path] = route.split(" ");
     const limited = createTestApp();
     const statuses: number[] = [];

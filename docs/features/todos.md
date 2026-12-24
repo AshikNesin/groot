@@ -116,7 +116,7 @@ with status `400`; an id that is not a positive integer (`abc`, `0`) is also
   `createTodoSchema.partial()` would keep the default of `completed` and reopen
   a done todo on a title-only update.
 - **The wire type follows the table.** `Todo` is inferred from `todoSchema`,
-  which is also the MCP tools' output schema. `tests/server/api/todos.test.ts`
+  which is also the MCP tools' output schema. `tests/server/app/todos.test.ts`
   checks it against the row type, so a new column fails the typecheck until the
   wire type has it.
 
@@ -132,8 +132,8 @@ Queue one with `todoCleanup.enqueue({ daysToKeep: 45 })` or
 
 ## Tests
 
-- `tests/server/api/todos.test.ts`: the CRUD cycle, the update and delete race, and validation, through `app.request()`
-- `tests/server/api/mcp.test.ts`: the todo tools through the SDK's client
+- `tests/server/app/todos.test.ts`: the CRUD cycle, the update and delete race, and validation, through `app.request()`
+- `tests/server/app/web-app.test.ts`: the todo tools through the MCP SDK's client
 - `tests/server/app/todo.jobs.test.ts`: the jobs through `enqueue()`, the jobs API and `runTick()`, as the app registers them
 
 ## Client

@@ -7,7 +7,8 @@ import {
   registerJobHandler,
   runTick,
 } from "@groot/jobs/server";
-import { api, createTestApp, signIn } from "../helpers";
+import { api, signIn } from "../api/client";
+import { createTestApp } from "../api/kit-app";
 
 const app = createTestApp();
 let token: string;

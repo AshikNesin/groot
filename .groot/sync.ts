@@ -75,6 +75,7 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
   printSection("Deleted — removed upstream, unmodified locally", result.deleted);
   printSection("Deletion Review — removed upstream but modified locally", result.reviewDeletions);
   printSection("Kept Local Deletions — deleted locally, still upstream", result.keptLocalDeletions);
+  printSection("Unconfirmed — may never have synced, compare with groot", result.unconfirmed);
   printSection("Drift — new in groot, not synced", result.drift);
 
   const immCount = result.skipped.immutable.length;
@@ -90,6 +91,7 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
   console.log(`  - Conflicts:     ${result.conflicts.length + result.binaryConflicts.length}`);
   console.log(`  - Deleted:       ${result.deleted.length}`);
   console.log(`  - Needs review:  ${result.reviewDeletions.length} deletion(s)`);
+  console.log(`  - Unconfirmed:   ${result.unconfirmed.length}`);
   console.log(`  - Drift:         ${result.drift.length}`);
   console.log(`  - Skipped:       ${immCount + appCount} (immutable ${immCount}, app ${appCount})`);
 
@@ -97,7 +99,8 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
     result.autoApply.length +
     result.autoMerged.length +
     result.conflicts.length +
-    result.deleted.length;
+    result.deleted.length +
+    result.unconfirmed.length;
 
   if (command === "check") {
     if (applicable > 0) {
@@ -114,6 +117,13 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
     console.log(
       `\n⚠ ${result.conflicts.length} file(s) have conflicts. ` +
         `Run 'pnpm groot:resolve' to resolve them with the pi coding agent.`,
+    );
+  }
+
+  if (result.unconfirmed.length > 0) {
+    console.log(
+      `\n⚠ ${result.unconfirmed.length} file(s) differ from groot and may never have synced. ` +
+        `Compare each with groot: see "Unconfirmed files" in docs/guides/sync.md.`,
     );
   }
 

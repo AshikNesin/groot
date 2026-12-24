@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { createUser, setupFirstUser } from "@groot/core/auth/auth.service";
 import { db, users } from "@groot/core/database";
-import { api, createTestApp } from "../helpers";
+import { api } from "./client";
+import { createTestApp } from "./kit-app";
 
 const app = createTestApp();
 const payload = { email: "owner@example.com", password: "long-enough-pw", name: "Owner" };

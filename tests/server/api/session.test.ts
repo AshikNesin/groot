@@ -6,7 +6,8 @@ import type { SessionUser, SignInResponse } from "@groot/core/auth/auth.schema";
 import * as authService from "@groot/core/auth/auth.service";
 import * as passkeyService from "@groot/core/passkey/passkey.service";
 import { issueSession } from "@groot/core/session/token";
-import { api, createTestApp, type JsonResponse } from "../helpers";
+import { api, type JsonResponse } from "./client";
+import { createTestApp } from "./kit-app";
 import { createSoftPasskey } from "../fixtures/passkey";
 
 // Each test file gets a fresh database, so first-run setup is still open here.

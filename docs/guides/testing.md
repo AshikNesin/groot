@@ -45,15 +45,27 @@ same `startWebApp()` as the entries, with:
 Files are isolated from each other for free. Within a file, clear what you
 need in `beforeEach` (e.g. `await db.delete(todos)`, `jobRunner.reset()`).
 
-## Helpers (`tests/server/helpers.ts`)
+The setup calls two names in the project's own code: `startWebApp(runtime)` in
+`apps/web/src/server/app.ts` and `openDatabase(url)` in
+`apps/web/src/server/db/node.ts`.
 
-| Helper                                             | Does                                                                                                                                                                                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTestApp(options?)`                          | `createWebApp()` — the real app with every router and rate-limit counters of its own. Pass `clientAddress` (a resolver such as `(c) => c.req.header("x-test-peer")`) to say who each request is from instead of faking a socket |
-| `setAppConfig(overrides?)`                         | The app's config with `overrides` on top; call it bare to restore. A bare `setConfig()` would drop the app's own overrides                                                                                                      |
-| `api(app, path, { method, json, token, headers })` | Sends the request, returns `{ status, headers, body }`; `body` is the envelope, a 204 yields `{ success: true }`                                                                                                                |
-| `signIn(app)`                                      | Creates a unique user and logs in; returns `{ token, user, email, password, cookie }`                                                                                                                                           |
-| `adminHeaders()`                                   | `{ "x-admin-auth-key": env.ADMIN_AUTH_KEY }`                                                                                                                                                                                    |
+## Helpers
+
+A test under `tests/server/app` checks this project's app and imports from
+`tests/server/helpers.ts`. A test in any other folder syncs to child projects,
+where groot's demo is gone, so it uses the kit's own app instead:
+`createTestApp()` from `tests/server/api/kit-app.ts` and the rest from
+`tests/server/api/client.ts`.
+
+| Helper                                             | Does                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTestApp(options?)`                          | From `helpers.ts`, this project's `createWebApp()`. From `kit-app.ts`, an app that mounts every kit route on the default config. Each has rate-limit counters of its own. Pass `clientAddress` (a resolver such as `(c) => c.req.header("x-test-peer")`) to say who each request is from instead of faking a socket |
+| `api(app, path, { method, json, token, headers })` | Sends the request, returns `{ status, headers, body }`; `body` is the envelope, a 204 yields `{ success: true }`                                                                                                                                                                                                    |
+| `signIn(app)`                                      | Creates a unique user and logs in; returns `{ token, user, email, password, cookie }`                                                                                                                                                                                                                               |
+| `adminHeaders()`                                   | `{ "x-admin-auth-key": env.ADMIN_AUTH_KEY }`                                                                                                                                                                                                                                                                        |
+
+A synced test that needs another config calls core's `setConfig(overrides)`,
+and `setConfig()` to restore the defaults.
 
 ## Layout
 
@@ -63,26 +75,28 @@ tests/
 │   ├── setup.ts · helpers.ts
 │   ├── core/      # @groot/core units: env, config, logger, kv, storage adapters, D1 migrator, …
 │   ├── jobs/      # @groot/jobs/server: queue + tick, schedules, housekeeping, routes, job logger
-│   ├── api/       # HTTP tests through the routers: auth, passkey, settings, storage, todos
-│   ├── app/       # app-owned: createApp, todo jobs (project-local, not synced)
+│   ├── api/       # HTTP tests through the kit's routers: auth, MCP, passkey, settings, storage
+│   ├── app/       # app-owned: the web app, todos, todo jobs (project-local, not synced)
 │   ├── checks/    # repo guards: the lint rules, and suites for checks in `scripts/`
 │   ├── groot/     # sync tooling
 │   ├── ai/        # @groot/ai
 │   └── scripts/   # build scripts (runtime closure)
-├── client/        # jsdom + testing-library (configured in vite.config.ts)
+├── client/        # jsdom + testing-library (configured in vite.config.ts): the kit's pages and components
+├── client-app/    # app-owned: the same for the app's own pages (project-local, not synced)
 ├── e2e/           # Playwright specs + global-setup.ts
 └── kit-consumers/ # a child's code, compiled with every kit file by pnpm typecheck:kit (never executed)
 ```
 
 `.groot/lib/patterns.ts` decides which tests sync. The folders in its
 `TEST_AREA_OWNERSHIP` sync with the source they exercise, and `SYNC_PATTERNS`
-adds the shared setup files. `tests/server/app` and `tests/e2e` stay
-project-local.
+adds the shared setup files. `tests/server/app`, `tests/client-app` and the
+specs in `tests/e2e` stay project-local. The "Child project" gate runs every
+synced test in a generated child project (`scripts/check-child-project.ts`).
 
 `pnpm typecheck` compiles every test with the code it tests: `tsconfig.json`
-includes `tests/server`, `apps/web/tsconfig.json` includes `tests/client`, and
-`tests/e2e/tsconfig.json` covers the Playwright specs. A wrong import or a
-missing argument in a test fails there, before the suite runs.
+includes `tests/server`, `apps/web/tsconfig.json` includes `tests/client` and
+`tests/client-app`, and `tests/e2e/tsconfig.json` covers the Playwright specs. A
+wrong import or a missing argument in a test fails there, before the suite runs.
 
 ## Patterns
 
@@ -90,7 +104,7 @@ Copy the test nearest to yours:
 
 | To test                        | Copy                                                                                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| An API route                   | [`tests/server/api/todos.test.ts`](../../tests/server/api/todos.test.ts): `createTestApp()`, `signIn(app)`, then `api(app, path, …)`     |
+| An API route                   | [`tests/server/app/todos.test.ts`](../../tests/server/app/todos.test.ts): `createTestApp()`, `signIn(app)`, then `api(app, path, …)`     |
 | An admin-key route             | [`tests/server/api/auth.test.ts`](../../tests/server/api/auth.test.ts): the same, with `headers: adminHeaders()`                         |
 | A job handler                  | [`tests/server/app/todo.jobs.test.ts`](../../tests/server/app/todo.jobs.test.ts): `enqueue()`, `await runTick()`, then assert on the row |
 | A `@groot/ui` component        | [`tests/client/components/ui/Button.test.tsx`](../../tests/client/components/ui/Button.test.tsx)                                         |
@@ -186,11 +200,11 @@ CI does not run Playwright.
 `scripts/gates.mjs`, and the first failure stops the run and prints the command
 that reruns that check alone.
 
-| Order | Checks                                                                                            | Alone                                                                           |
-| ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1     | Static gates: a gitleaks scan (`scripts/secret-scan.sh`), typechecks, lint and the repo checks    | `pnpm verify:static`                                                            |
-| 2     | Server and client tests                                                                           | `pnpm test:all`                                                                 |
-| 3     | The production build, its runtime dependencies, a wrangler dry run and the pruned production boot | `pnpm build`, then `pnpm check:closure`, `pnpm check:worker`, `pnpm check:boot` |
+| Order | Checks                                                                                                                    | Alone                                                                           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1     | Static gates: a gitleaks scan (`scripts/secret-scan.sh`), typechecks, lint, the repo checks and a generated child project | `pnpm verify:static`                                                            |
+| 2     | Server and client tests                                                                                                   | `pnpm test:all`                                                                 |
+| 3     | The production build, its runtime dependencies, a wrangler dry run and the pruned production boot                         | `pnpm build`, then `pnpm check:closure`, `pnpm check:worker`, `pnpm check:boot` |
 
 The checks read the working tree, so they judge staged, unstaged and untracked
 files as if you had committed them. A gate that needs a commit gets one from

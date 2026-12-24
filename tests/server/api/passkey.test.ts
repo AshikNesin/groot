@@ -3,8 +3,10 @@ import { eq, sql } from "drizzle-orm";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { isoCBOR } from "@simplewebauthn/server/helpers";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
-import { api, createTestApp, setAppConfig, signIn } from "../helpers";
+import { api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 import { createSoftPasskey } from "../fixtures/passkey";
+import { setConfig } from "@groot/core/config";
 import { db, passkeys } from "@groot/core/database";
 import { deletePasskey, listPasskeys } from "@groot/core/passkey/passkey.service";
 
@@ -133,8 +135,8 @@ describe("passkey API", () => {
     { step: "options", status: 200 },
     { step: "verify", status: 400 },
   ])("limits the $step step of a passkey sign-in", async ({ step, status }) => {
-    setAppConfig({ rateLimits: { auth: { windowMs: 60_000, max: 2 } } });
-    onTestFinished(() => setAppConfig());
+    setConfig({ rateLimits: { auth: { windowMs: 60_000, max: 2 } } });
+    onTestFinished(() => void setConfig());
     const limited = createTestApp();
     const statuses: number[] = [];
     for (let i = 0; i < 3; i++) {

@@ -33,4 +33,3 @@ Upgrade a child project:
 2. `pnpm typecheck` then names each option `usePageQuery` refuses. For `enabled`, move the call into a component that is rendered once the query can run. Drop `initialData`, and any `placeholderData` other than `keepPreviousData`.
 3. Set `neverStale` on data a person grants something on, such as a consent or a permission.
 4. An infinite query has no wrapper yet. Import `useInfiniteQuery` in its own statement, under `// oxlint-disable-next-line no-restricted-imports -- <why>`, and render its failed state yourself.
-5. Add the R16 row to the rule table in your `AGENTS.md`, or the "Rule table" gate fails: "Load page data with `usePageQuery` and show it with `<QueryView>`, never raw `useQuery`."

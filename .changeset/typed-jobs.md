@@ -16,5 +16,4 @@ Upgrade a child project:
 1. In each `<feature>.jobs.ts`, replace `registerJobHandler(name, handler)` with `defineJob(name, schema, handler)`. A missing payload is parsed as `{}`. Give a field that was optional a `.default()` or `.optional()`, so rows and schedules without it still parse. Neither accepts a stored `null` or a string such as `"30"` for a number, and `z.strictObject()` refuses an extra field. Check the `data` in your `jobs` and `job_schedules` tables, widen the schema where needed, and replace a schedule it refuses.
 2. In `startWebApp()`, call `registerJobs([...])` once with every definition.
 3. Replace `addJob(name, data)` with `definition.enqueue(data)`, and `scheduleJob(name, data, cron)` with `definition.schedule(data, cron)`. The new lint rule R13 refuses the three old functions outside `packages/jobs` and `tests/`.
-4. Add the R13 row to the rule table in your `AGENTS.md`: "Define a job with `defineJob`, list it in `registerJobs()`, queue it with its `enqueue()`."
-5. A process that serves the jobs API must register every job, even one that another process runs.
+4. A process that serves the jobs API must register every job, even one that another process runs.

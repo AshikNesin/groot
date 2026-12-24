@@ -5,7 +5,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { getStorage, setStorageAdapter, storage } from "@groot/core/storage";
 import { localStorage } from "@groot/core/storage/node";
 import { copyFile, deleteFolder } from "@groot/core/storage/storage.service";
-import { api, createTestApp, signIn } from "../helpers";
+import { api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 
 const app = createTestApp();
 

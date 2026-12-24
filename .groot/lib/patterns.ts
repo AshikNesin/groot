@@ -4,6 +4,7 @@
  * The sync engine classifies with it in both directions (`groot:sync` and
  * `groot:upstream`), so the two can never disagree about what is synced.
  */
+import { createHash } from "node:crypto";
 import { normalize } from "node:path";
 import micromatch from "micromatch";
 
@@ -114,11 +115,15 @@ export const SYNC_PATTERNS: readonly string[] = [
   // Tests mirroring synced source (ownership-declared, see TEST_AREA_OWNERSHIP).
   // App-specific and e2e tests stay project-local.
   "tests/server/setup.ts",
-  // The frozen test clock and the shared wait helper both setups import.
+  // What the setups and the synced tests import.
   "tests/test-clock.ts",
-  "tests/server/fixtures/until.ts",
+  "tests/server/fixtures/**",
   "tests/server/test-clock.test.ts",
   "tests/server/until.test.ts",
+
+  // Files that a gate in scripts/gates.mjs reads.
+  "tests/kit-consumers/**",
+  "tests/e2e/tsconfig.json",
 
   // Infrastructure
   "*.config.*",
@@ -169,9 +174,10 @@ export const SKIP_PATTERNS: readonly string[] = [
   // todos), so a synced copy breaks `pnpm dev` in any child without those tables.
   "scripts/seed.ts",
 
-  // Project-local tests (app routes, end-to-end).
+  // Project-local tests (app routes, app pages, end-to-end).
   "tests/server/app/**",
-  "tests/e2e/**",
+  "tests/client-app/**",
+  "tests/e2e/**/*.ts",
 
   // Other (project-owned docs and lockfile)
   "README.md",
@@ -252,4 +258,20 @@ export function categorizeFile(
   // 5. Changed in groot, matches no sync pattern → drift (new boilerplate
   //    surface the project may want to adopt manually).
   return { action: "drift" };
+}
+
+/**
+ * Names the rules that decide what syncs, the project's exclusions included. A
+ * sync records it, so that the next one can tell whether they have changed.
+ */
+export function syncRulesId(additionalExclusions: string[]): string {
+  const rules = [
+    IMMUTABLE_EXCLUSIONS,
+    SKIP_PATTERNS,
+    additionalExclusions,
+    FORCE_MERGE_FILES,
+    SYNC_PATTERNS,
+    TEST_AREA_OWNERSHIP,
+  ];
+  return createHash("sha256").update(JSON.stringify(rules)).digest("hex").slice(0, 12);
 }

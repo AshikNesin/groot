@@ -2,7 +2,8 @@ import { crc32 as zlibCrc32 } from "node:zlib";
 import { describe, expect, it } from "vite-plus/test";
 import { storage } from "@groot/core/storage";
 import { zipSize, zipStream } from "@groot/core/storage/zip";
-import { createTestApp, signIn } from "../helpers";
+import { signIn } from "./client";
+import { createTestApp } from "./kit-app";
 
 const app = createTestApp();
 

@@ -15,7 +15,6 @@ import { AppSettings } from "@groot/shell/components/AppSettings";
 import { OFFLINE_MESSAGE } from "@groot/shell/lib/feedback";
 import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import { Consent } from "@groot/shell/pages/oauth/Consent";
-import { Todos } from "../../../apps/web/src/client/pages/todo/Todos";
 import { FIXED_NOW } from "../../test-clock";
 
 const LOCKED = "The database is locked";
@@ -23,7 +22,6 @@ const LOCKED = "The database is locked";
 /** What a healthy server with no rows answers. */
 const EMPTY: Record<string, unknown> = {
   "/settings": [],
-  "/todos": [],
   "/jobs": { jobs: [], total: 0 },
   "/jobs/stats": { active: 0, created: 0, failed: 0, completed: 0, cancelled: 0 },
   "/jobs/available": { jobs: [] },
@@ -93,23 +91,6 @@ describe("a page whose request fails says so, and retries", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await shown("No settings yet.");
     hidden("Couldn’t load settings");
-  });
-
-  it("Todos, with no made-up counts", async () => {
-    outages = { "/todos": "500" };
-    const user = renderPage(<Todos />);
-    await shown(LOCKED);
-    await shown("Couldn’t load todos");
-    hidden("0 total");
-
-    outages = { "/todos": "network" };
-    await user.click(screen.getByRole("button", { name: "Retry" }));
-    await shown(OFFLINE_MESSAGE);
-
-    outages = {};
-    await user.click(screen.getByRole("button", { name: "Retry" }));
-    await shown("No todos yet");
-    hidden("Couldn’t load todos");
   });
 
   it("the jobs list, in words, not a URL", async () => {

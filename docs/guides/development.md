@@ -81,7 +81,7 @@ and tested on every PR, not from a doc. A feature's files go in
    them in [`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts). See
    [Adding tools](../features/mcp.md#adding-tools).
 7. **Tests** in `tests/server/app/`, after
-   [`todos.test.ts`](../../tests/server/api/todos.test.ts). It also checks the
+   [`todos.test.ts`](../../tests/server/app/todos.test.ts). It also checks the
    wire type against the table, so a new column fails the typecheck until the
    wire type has it. Every test file gets its own in-memory database with
    migrations applied. See [Testing](./testing.md).

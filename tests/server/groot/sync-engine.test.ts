@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
+import { randomUUID } from "node:crypto";
 import { rm, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runSync } from "../../../.groot/lib/engine";
@@ -396,4 +397,134 @@ describe("groot sync engine (integration)", () => {
     },
     TIMEOUT,
   );
+
+  it(
+    "sorts the dependencies an older sync appended, and then leaves package.json as it is",
+    async () => {
+      const manifest = (dependencies: object, name = "child") =>
+        `{ "name": "${name}", "files": ["dist"], "dependencies": ${JSON.stringify(dependencies)} }\n`;
+      await write(fx.bp, "package.json", manifest({ a: "1", b: "1" }, "groot"));
+      const commit = await commitAll(fx.bp, "add a dependency");
+      await write(fx.child, "package.json", manifest({ b: "1", a: "1" }));
+      const config = join(fx.child, ".groot/boilerplate-sync.json");
+      await writeFile(config, (await readFile(config, "utf-8")).replace(fx.baseCommit, commit));
+      await commitAll(fx.child, "sync with an older engine");
+
+      const options = { mode: "apply", skipConflicts: false, force: false } as const;
+      const sorted = await runSync(fx.child, options);
+      expect(sorted.autoMerged.map((f) => f.file)).toEqual(["package.json"]);
+      const { dependencies } = JSON.parse(
+        await readFile(join(fx.child, "package.json"), "utf-8"),
+      ) as { dependencies: object };
+      expect(Object.keys(dependencies)).toEqual(["a", "b"]);
+
+      // The formatter collapses the arrays that JSON.stringify expands.
+      await write(fx.child, "package.json", manifest({ a: "1", b: "1" }));
+      await commitAll(fx.child, "format");
+      expect((await runSync(fx.child, options)).autoMerged).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  describe("a path that the sync rules only now cover", () => {
+    const PATH = "tests/server/core/kv.test.ts";
+    const apply = (root: string) =>
+      runSync(root, { mode: "apply", skipConflicts: true, force: false });
+    const read = (root: string) => readFile(join(root, PATH), "utf-8");
+
+    /** The state after a sync by an engine that did not manage PATH and recorded no rules. */
+    async function syncWithOldRules(): Promise<void> {
+      const config = join(fx.child, ".groot/boilerplate-sync.json");
+      const state = JSON.parse(await readFile(config, "utf-8"));
+      state.additional_exclusions = ["tests/server/core/**"];
+      await writeFile(config, JSON.stringify(state));
+      await commitAll(fx.child, "old rules");
+      await apply(fx.child);
+
+      const synced = JSON.parse(await readFile(config, "utf-8"));
+      synced.additional_exclusions = [];
+      delete synced.last_sync.rules;
+      await writeFile(config, JSON.stringify(synced));
+      await commitAll(fx.child, "first sync");
+    }
+
+    /** What CI and a new machine have: no refs/groot/baseline. */
+    async function freshClone(): Promise<string> {
+      const dir = join(fx.root, `clone-${randomUUID()}`);
+      await git(fx.root, "clone", "-q", fx.child, dir);
+      expect(await readBaselineInfo(dir)).toBeNull();
+      return dir;
+    }
+
+    beforeEach(async () => {
+      await write(fx.bp, PATH, "// version 1\n");
+      await commitAll(fx.bp, "add the kv suite");
+      await write(fx.child, PATH, "// version 1\n");
+      await commitAll(fx.child, "start from the template");
+      await write(fx.bp, PATH, "// version 2\n");
+      await commitAll(fx.bp, "change the kv suite");
+    });
+
+    it(
+      "updates an old groot copy, in the checkout that ran the last sync and in a fresh clone",
+      async () => {
+        await syncWithOldRules();
+        expect(await read(fx.child)).toBe("// version 1\n");
+
+        for (const root of [await freshClone(), fx.child]) {
+          const result = await apply(root);
+          expect(result.autoApply.map((f) => f.file)).toEqual([PATH]);
+          expect(result.conflicts).toEqual([]);
+          expect(result.unconfirmed).toEqual([]);
+          expect(await read(root)).toBe("// version 2\n");
+          // The next sync has a base to merge a local change against.
+          expect(await git(root, "cat-file", "-p", `${BASELINE_REF}:${PATH}`)).toBe("// version 2");
+        }
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "recognizes a copy that is older than the shallow clone's history",
+      async () => {
+        // acquireBoilerplate clones 100 commits.
+        const tree = await git(fx.bp, "rev-parse", "HEAD^{tree}");
+        let head = await git(fx.bp, "rev-parse", "HEAD");
+        for (let i = 0; i < 101; i++) {
+          head = await git(fx.bp, "commit-tree", tree, "-p", head, "-m", `later ${i}`);
+        }
+        await git(fx.bp, "update-ref", "HEAD", head);
+        await syncWithOldRules();
+
+        const root = await freshClone();
+        expect((await apply(root)).autoApply.map((f) => f.file)).toEqual([PATH]);
+        expect(await read(root)).toBe("// version 2\n");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "keeps a copy with local changes and lists it until a sync has recorded the new rules",
+      async () => {
+        await write(fx.child, PATH, "// version 1\n// ours\n");
+        await commitAll(fx.child, "customize the kv suite");
+        await syncWithOldRules();
+
+        const root = await freshClone();
+        const result = await apply(root);
+        expect(result.unconfirmed).toEqual([PATH]);
+        expect(result.autoApply).toEqual([]);
+        expect(await read(root)).toBe("// version 1\n// ours\n");
+        const report = JSON.parse(await readFile(join(root, ".groot/sync-report.json"), "utf-8"));
+        expect(report.unconfirmed).toEqual([PATH]);
+
+        await git(root, "update-ref", "-d", BASELINE_REF);
+        expect((await apply(root)).unconfirmed).toEqual([]);
+
+        // The checkout that ran the last sync has the exact base, so there it is a conflict.
+        expect((await apply(fx.child)).conflicts.map((c) => c.file)).toEqual([PATH]);
+      },
+      TIMEOUT,
+    );
+  });
 });

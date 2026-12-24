@@ -22,7 +22,7 @@
 import { readFile, writeFile, mkdir, rm, chmod } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { loadConfig, saveConfig, type SyncConfig } from "./config";
-import { categorizeFile, validateFilePath } from "./patterns";
+import { categorizeFile, syncRulesId, validateFilePath } from "./patterns";
 import {
   git,
   blobSha,
@@ -35,12 +35,19 @@ import {
   gitMergeFile,
   dirtyPaths,
   shaMatches,
+  shippedVersions,
   wasEverTracked,
   type TreeEntry,
 } from "./git";
-import { acquireBoilerplate, releaseBoilerplate } from "./acquire";
+import {
+  acquireBoilerplate,
+  fetchFullHistory,
+  releaseBoilerplate,
+  type AcquiredRepo,
+} from "./acquire";
 import { readBaselineInfo, writeBaseline, BASELINE_REF } from "./baseline";
 import { openMergeBase, writeManifest } from "./sync-state";
+import { PACKAGE_JSON_FILENAME } from "./package-json-merge";
 import { reconcileFile } from "./reconcile";
 import { extractChangelog, findBreakingChanges } from "./changelog";
 
@@ -83,6 +90,8 @@ export interface SyncResult {
   deleted: string[];
   reviewDeletions: string[];
   keptLocalDeletions: string[];
+  /** Local versions of files that the last sync may have ignored (see findUnsynced). */
+  unconfirmed: string[];
   drift: string[];
   skipped: { immutable: string[]; appSpecific: string[] };
 }
@@ -98,6 +107,48 @@ function syncedBlobs(entries: TreeEntry[], exclusions: string[]): Map<string, Tr
     if (categorizeFile(entry.path, exclusions).action === "sync") synced.set(entry.path, entry);
   }
   return synced;
+}
+
+/**
+ * Files that exist here on a path that the last sync may have ignored, because
+ * the sync rules have grown since. Groot's tree at the last sync holds such a
+ * path too, so as a base it says "synced, then changed here" about a copy that
+ * no sync ever updated.
+ *
+ * A copy that groot once shipped (`outdated`) has nothing local in it, so it is
+ * its own base. Any other copy (`unconfirmed`) is either a local change or an
+ * old version with local changes, and only a person can tell.
+ */
+async function findUnsynced(
+  projectRoot: string,
+  repo: AcquiredRepo,
+  theirs: Map<string, TreeEntry>,
+  base: Map<string, TreeEntry>,
+  baseIsExact: boolean,
+): Promise<{ outdated: Set<string>; unconfirmed: string[] }> {
+  const suspects: { path: string; sha: string }[] = [];
+  await Promise.all(
+    [...theirs.values()].map(async ({ path, sha: theirsSha }) => {
+      const baseSha = base.get(path)?.sha;
+      if (path === PACKAGE_JSON_FILENAME || (baseIsExact && baseSha)) return;
+      const ours = await readFile(join(projectRoot, path)).catch(() => null);
+      const sha = ours && blobSha(ours);
+      if (sha && sha !== theirsSha && sha !== baseSha) suspects.push({ path, sha });
+    }),
+  );
+  const outdated = new Set<string>();
+  const unconfirmed: string[] = [];
+  if (suspects.length === 0) return { outdated, unconfirmed };
+
+  await fetchFullHistory(repo);
+  await Promise.all(
+    suspects.map(async ({ path, sha }) => {
+      if ((await shippedVersions(repo.dir, path)).has(sha)) outdated.add(path);
+      // Without a base the file conflicts, which says it louder.
+      else if (base.has(path)) unconfirmed.push(path);
+    }),
+  );
+  return { outdated, unconfirmed: unconfirmed.sort() };
 }
 
 // ============================================================
@@ -135,6 +186,14 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
     const theirsEntries = syncedBlobs(await listTree(cloneDir, targetCommit), exclusions);
     const baseEntries = syncedBlobs(await base.entries(), exclusions);
 
+    const { outdated, unconfirmed } = await findUnsynced(
+      projectRoot,
+      repo,
+      theirsEntries,
+      baseEntries,
+      base.snapshot || config.last_sync.rules === syncRulesId(exclusions),
+    );
+
     const candidates = [...new Set([...theirsEntries.keys(), ...baseEntries.keys()])].sort();
 
     const result: SyncResult = {
@@ -151,6 +210,7 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
       deleted: [],
       reviewDeletions: [],
       keptLocalDeletions: [],
+      unconfirmed,
       drift: [],
       skipped: { immutable: [], appSpecific: [] },
     };
@@ -195,7 +255,10 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
         // locally we fall through to the reconcile path instead of classifying
         // here, so the deletion checks (kept-local-deletion and the
         // first-adoption guard) live in one place instead of being duplicated.
-        if (theirsEntry && baseEntry && theirsEntry.sha === baseEntry.sha) {
+        // package.json is always merged: older engines appended new
+        // dependencies unsorted, and a merge puts them in order.
+        const unchangedUpstream = theirsEntry && baseEntry && theirsEntry.sha === baseEntry.sha;
+        if (unchangedUpstream && !outdated.has(path) && path !== PACKAGE_JSON_FILENAME) {
           const exists = await readFile(localPath)
             .then(() => true)
             .catch(() => false);
@@ -203,7 +266,7 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
         }
 
         const ours = await readFile(localPath).catch(() => null);
-        const baseContent = baseEntry ? await base.read(path) : null;
+        const baseContent = outdated.has(path) ? ours : baseEntry ? await base.read(path) : null;
         const theirs = theirsEntry ? await showBlob(cloneDir, targetCommit, path) : null;
 
         const outcome = await reconcileFile(
@@ -385,7 +448,13 @@ async function advanceState(
   },
 ): Promise<void> {
   const baseline = await readBaselineInfo(projectRoot);
-  if (baseline === null || !shaMatches(baseline.boilerplateCommit, target.targetCommit)) {
+  const rules = syncRulesId(config.additional_exclusions);
+  const rulesChanged = config.last_sync.rules !== rules;
+  if (
+    baseline === null ||
+    rulesChanged ||
+    !shaMatches(baseline.boilerplateCommit, target.targetCommit)
+  ) {
     await writeBaseline(
       projectRoot,
       cloneDir,
@@ -399,13 +468,14 @@ async function advanceState(
   const commitChanged = !shaMatches(config.last_sync.commit, target.targetCommit);
   const versionChanged =
     target.version !== null && target.version !== (config.last_sync.version ?? null);
-  if (commitChanged || versionChanged) {
+  if (commitChanged || versionChanged || rulesChanged) {
     await saveConfig(projectRoot, {
       ...config,
       last_sync: {
         version: target.version ?? config.last_sync.version,
         commit: target.targetCommit,
         date: new Date().toISOString(),
+        rules,
       },
     });
     console.log("Updated .groot/boilerplate-sync.json");
@@ -430,6 +500,7 @@ export interface SyncReport {
   deleted: string[];
   reviewDeletions: string[];
   keptLocalDeletions: string[];
+  unconfirmed: string[];
   drift: string[];
   skipped: { immutable: string[]; appSpecific: string[] };
 }
@@ -453,6 +524,7 @@ async function writeSyncReport(projectRoot: string, result: SyncResult): Promise
     deleted: result.deleted,
     reviewDeletions: result.reviewDeletions,
     keptLocalDeletions: result.keptLocalDeletions,
+    unconfirmed: result.unconfirmed,
     drift: result.drift,
     skipped: result.skipped,
   };

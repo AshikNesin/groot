@@ -4,11 +4,16 @@
  * scripts/lint/boundaries.ts does not enforce, or when an enforced id has no
  * row, so the table and the lint rules cannot drift apart. Paths and `pnpm`
  * scripts in the table are check:doc-refs' job.
+ *
+ * Groot owns both files. A child project gets the lint rules by
+ * `pnpm groot:sync` but keeps its own AGENTS.md, so there this check would fail
+ * on every rule groot adds or removes, and it is skipped.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isChildProject } from "./check-changesets.mjs";
 import { enforcedRuleIds } from "./lint/boundaries";
 
 const AGENTS = "AGENTS.md";
@@ -46,6 +51,12 @@ export function ruleTableProblems(agents: string, enforced: ReadonlySet<string>)
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  if (isChildProject(root)) {
+    console.log(
+      `rule table: ${BOUNDARIES} is synced from the boilerplate, which checks its own table`,
+    );
+    process.exit(0);
+  }
   const problems = ruleTableProblems(
     readFileSync(path.join(root, AGENTS), "utf8"),
     enforcedRuleIds,

@@ -92,6 +92,22 @@ describe("mergePackageJson", () => {
     expect(out.dependencies["@biomejs/biome"]).toBe("^1.0.0"); // theirs-only added
   });
 
+  it("puts an added dependency in sorted order, and leaves the order of scripts alone", () => {
+    const ours = {
+      scripts: { dev: "vite", build: "vite build" },
+      dependencies: { b: "1", d: "1" },
+    };
+    const theirs = {
+      scripts: { ...ours.scripts, check: "vp check" },
+      dependencies: { "@a/a": "1", b: "1", c: "1", d: "1" },
+    };
+    const r = mergePackageJson(j(ours), j(ours), j(theirs));
+    if (!r.ok) throw new Error(r.reason);
+    const merged = JSON.parse(r.text);
+    expect(Object.keys(merged.dependencies)).toEqual(["@a/a", "b", "c", "d"]);
+    expect(Object.keys(merged.scripts)).toEqual(["dev", "build", "check"]);
+  });
+
   it("preserves a local-only key even when groot lacks it", () => {
     const r = mergePackageJson(
       j({ scripts: { "my:task": "echo hi", dev: "vite" } }),

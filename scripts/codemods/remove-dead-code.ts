@@ -8,6 +8,8 @@ import ts from "@typescript/typescript6";
 type Finding = { file: string; line: number; name: string };
 
 const MAX_ROUNDS = 10;
+// Named, because a child project may still have the knip.json that this file replaced.
+const KNIP_CONFIG = ["--config", "knip.config.ts"];
 
 function run(command: string, args: string[]) {
   return spawnSync(command, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -19,6 +21,7 @@ function knipFix() {
   const result = run("pnpm", [
     "exec",
     "knip",
+    ...KNIP_CONFIG,
     "--no-progress",
     "--no-exit-code",
     "--fix",
@@ -168,10 +171,12 @@ for (let round = 1; ; round++) {
   console.log(`round ${round}: removed ${findings.length} unused bindings in ${files} files`);
 }
 run("pnpm", ["exec", "vp", "fmt"]);
-const check = spawnSync("pnpm", ["exec", "knip", "--no-progress"], { stdio: "inherit" });
+const check = spawnSync("pnpm", ["exec", "knip", ...KNIP_CONFIG, "--no-progress"], {
+  stdio: "inherit",
+});
 if (check.status !== 0 && !removeFiles) {
   console.error(
-    "Unused files are kept unless you pass --remove-files. Add a file loaded by URL, dynamic import or a script to `entry` in knip.json first.",
+    "Unused files are kept unless you pass --remove-files. Add a file loaded by URL, dynamic import or a script to `entry` in knip.config.ts first.",
   );
 }
 process.exit(check.status ?? 1);

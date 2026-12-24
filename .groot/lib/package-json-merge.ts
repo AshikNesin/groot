@@ -89,6 +89,15 @@ export function mergeObject3Way(
   return result;
 }
 
+/** Dependency maps in the order pnpm writes them, which the formatter also requires. */
+function sortKeys(section: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.keys(section)
+      .sort()
+      .map((key) => [key, section[key]]),
+  );
+}
+
 export type PackageJsonMergeResult = { ok: true; text: string } | { ok: false; reason: string };
 
 /**
@@ -156,9 +165,12 @@ export function mergePackageJson(
       // Drop empty managed sections rather than leaving `{}`.
       delete result[key];
     } else {
-      result[key] = merged;
+      result[key] = key === "scripts" ? merged : sortKeys(merged);
     }
   }
+
+  // Not a rewrite when only the layout would differ: the project's formatter owns that.
+  if (JSON.stringify(result) === JSON.stringify(ours)) return { ok: true, text: oursText };
 
   const indent = detectIndent(oursText);
   const trailingNewline = oursText.endsWith("\n");

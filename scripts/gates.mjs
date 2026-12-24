@@ -48,6 +48,8 @@ const staticGates = [
     name: "Applied migrations unchanged",
     run: "pnpm check:migrations-immutable --base origin/${GITHUB_BASE_REF:-main}",
   },
+  // The slowest gate, so it runs once the quick ones pass.
+  { name: "Child project", run: "pnpm exec tsx scripts/check-child-project.ts" },
 ];
 
 // Vitest lets a stray `it.only` through unless `CI` is set.

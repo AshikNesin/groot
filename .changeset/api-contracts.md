@@ -19,7 +19,6 @@ and plain Hono routers still work, so nothing has to change.
   0007 has the reasons.
 - Lint rule R14 fails a `*.schema.ts`, `wire-types.ts` or contract module that
   imports server code, because the browser bundles it. To upgrade a child
-  project, add an R14 row to the rule table in your `AGENTS.md`: "A `*.schema`,
-  `wire-types` or contract module imports only `zod` and others like it." If a
-  `*.schema.ts` of yours holds Drizzle tables, move them to a `schema.ts`.
+  project, move the Drizzle tables of any `*.schema.ts` of yours to a
+  `schema.ts`.
 - The todos slice uses a contract and is the one to copy.

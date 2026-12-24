@@ -179,9 +179,10 @@ match the URL it fetched.
 
 ## Tests
 
-`tests/server/api/mcp.test.ts` runs the SDK's own client against the app
-in-process: the 2026-07-28 and 2025 eras, API keys, and the whole OAuth flow
+`tests/server/api/mcp.test.ts` runs the SDK's own client in-process against
+the kit test app (`tests/server/api/kit-app.ts`): the 2026-07-28 and 2025 eras, API keys, and the whole OAuth flow
 through dynamic registration and through a metadata document (the document
 fetch is stubbed). It also covers PKCE, single-use codes, refresh rotation,
 redirect-URI and resource checks, revocation and the `Origin` check.
+`tests/server/app/web-app.test.ts` calls this app's own tools.
 `tests/client/pages/consent.test.tsx` covers the consent page.
