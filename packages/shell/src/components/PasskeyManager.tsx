@@ -10,11 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@groot/ui/dialog";
-import { EmptyState, ErrorState } from "@groot/ui/empty-state";
+import { EmptyState } from "@groot/ui/empty-state";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
 import { Badge } from "@groot/ui/badge";
-import { Skeleton, SkeletonCard, SkeletonList } from "@groot/ui/loading-skeleton";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import {
   Cloud,
   KeyRound,
@@ -27,10 +27,10 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { useQuery } from "@tanstack/react-query";
 import { Form, FormField } from "@groot/ui/form";
 import { formatDisplayDate } from "@groot/shell/lib/utils";
 import { useAction } from "@groot/shell/lib/feedback";
+import { QueryView, usePageQuery } from "@groot/shell/lib/query-view";
 import { type Passkey, passkeyService } from "@groot/shell/services/passkey";
 
 const PASSKEYS_KEY = ["passkeys"] as const;
@@ -45,40 +45,11 @@ const KIND_ICONS: Record<Passkey["kind"], LucideIcon> = {
   device: Smartphone,
 };
 
-/**
- * Placeholder mirroring the "Add a passkey" form and the passkey list while
- * passkeys load, composed from the shared skeleton primitives.
- */
-function PasskeyManagerSkeleton() {
-  return (
-    <div className="space-y-6">
-      <SkeletonCard titleWidth="w-32" description>
-        <div className="flex items-end gap-3">
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-9 w-full rounded-xl" />
-          </div>
-          <Skeleton className="h-9 w-28 rounded-xl" />
-        </div>
-      </SkeletonCard>
-      <Card className="gap-0 pb-0">
-        <CardHeader className="border-b px-5 pb-4">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-4 w-64" />
-        </CardHeader>
-        <SkeletonList rows={2} leading="circle" secondaryLine trailing={false} />
-      </Card>
-    </div>
-  );
-}
-
 export function PasskeyManager() {
-  const passkeysQuery = useQuery({
+  const passkeys = usePageQuery({
     queryKey: PASSKEYS_KEY,
     queryFn: () => passkeyService.listPasskeys(),
   });
-  const passkeys = passkeysQuery.data ?? [];
-  const isLoading = passkeysQuery.isLoading;
 
   const [newPasskeyName, setNewPasskeyName] = useState("");
   const [passkeyToEdit, setPasskeyToEdit] = useState<Passkey | null>(null);
@@ -119,10 +90,6 @@ export function PasskeyManager() {
     if (!passkeyToEdit) return;
     void rename.run({ id: passkeyToEdit.id, name });
   };
-
-  if (isLoading) {
-    return <PasskeyManagerSkeleton />;
-  }
 
   return (
     <div className="space-y-6">
@@ -172,79 +139,72 @@ export function PasskeyManager() {
           </CardDescription>
         </CardHeader>
 
-        {passkeysQuery.isError ? (
-          <ErrorState
-            title="Couldn’t load passkeys."
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void passkeysQuery.refetch()}
-                disabled={passkeysQuery.isFetching}
-              >
-                {passkeysQuery.isFetching ? "Retrying…" : "Retry"}
-              </Button>
-            }
-          />
-        ) : passkeys.length === 0 ? (
-          <EmptyState
-            icon={KeyRound}
-            title="No passkeys configured"
-            description="Add a passkey above to enable passwordless authentication."
-          />
-        ) : (
-          <ul className="divide-y divide-border">
-            {passkeys.map((passkey) => {
-              const KindIcon = KIND_ICONS[passkey.kind];
-              return (
-                <li key={passkey.id} className={cn(listRowClass, "justify-between px-5 py-4")}>
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div
-                      className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
-                      title={passkey.label}
-                    >
-                      <KindIcon className="size-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {passkey.credentialName || "Unnamed passkey"}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span>{passkey.label}</span>
-                        <span>Added {formatDisplayDate(passkey.createdAt)}</span>
-                        {passkey.lastUsedAt && (
-                          <span>Last used {formatDisplayDate(passkey.lastUsedAt)}</span>
-                        )}
-                        {passkey.backedUp && <Badge variant="secondary">Backed up</Badge>}
+        <QueryView
+          query={passkeys}
+          loading={<SkeletonList rows={2} leading="circle" secondaryLine trailing={false} />}
+          subject="passkeys"
+          empty={
+            <EmptyState
+              icon={KeyRound}
+              title="No passkeys configured"
+              description="Add a passkey above to enable passwordless authentication."
+            />
+          }
+        >
+          {(list) => (
+            <ul className="divide-y divide-border">
+              {list.map((passkey) => {
+                const KindIcon = KIND_ICONS[passkey.kind];
+                return (
+                  <li key={passkey.id} className={cn(listRowClass, "justify-between px-5 py-4")}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
+                        title={passkey.label}
+                      >
+                        <KindIcon className="size-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {passkey.credentialName || "Unnamed passkey"}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span>{passkey.label}</span>
+                          <span>Added {formatDisplayDate(passkey.createdAt)}</span>
+                          {passkey.lastUsedAt && (
+                            <span>Last used {formatDisplayDate(passkey.lastUsedAt)}</span>
+                          )}
+                          {passkey.backedUp && <Badge variant="secondary">Backed up</Badge>}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Button size="sm" variant="ghost" onClick={() => setPasskeyToEdit(passkey)}>
-                      <Pencil className="size-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void remove.run(passkey)}
-                      disabled={!passkey.canDelete || remove.isPending}
-                      title={
-                        passkey.canDelete
-                          ? undefined
-                          : "Add another passkey before deleting this one"
-                      }
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                      Delete
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button size="sm" variant="ghost" onClick={() => setPasskeyToEdit(passkey)}>
+                        <Pencil className="size-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void remove.run(passkey)}
+                        disabled={!passkey.canDelete || remove.isPending}
+                        title={
+                          passkey.canDelete
+                            ? undefined
+                            : "Add another passkey before deleting this one"
+                        }
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="size-3.5" />
+                        Delete
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </QueryView>
       </Card>
 
       {/* Edit name */}

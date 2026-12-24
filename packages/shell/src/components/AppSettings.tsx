@@ -15,9 +15,10 @@ import { useConfirm } from "@groot/ui/primitives";
 import { Plus, RefreshCw, Search, Trash2, Save, FileJson, Undo2 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
-import { useAppSettingsData } from "@groot/shell/hooks/useAppSettingsData";
+import { type AppSetting, useAppSettingsData } from "@groot/shell/hooks/useAppSettingsData";
 import { useSettingDraft } from "@groot/shell/hooks/useSettingDraft";
 import { useAction } from "@groot/shell/lib/feedback";
+import { QueryView } from "@groot/shell/lib/query-view";
 import { cn } from "@groot/ui/lib/utils";
 
 const settingKeySchema = z.object({
@@ -68,6 +69,26 @@ function AppSettingsSkeleton() {
 
 export function AppSettings() {
   const data = useAppSettingsData();
+  const editor = (settings: AppSetting[]) => <SettingsEditor data={data} settings={settings} />;
+  return (
+    <QueryView
+      query={data.settings}
+      loading={<AppSettingsSkeleton />}
+      subject="settings"
+      empty={editor([])}
+    >
+      {editor}
+    </QueryView>
+  );
+}
+
+function SettingsEditor({
+  data,
+  settings,
+}: {
+  data: ReturnType<typeof useAppSettingsData>;
+  settings: AppSetting[];
+}) {
   const confirm = useConfirm();
 
   // Editor state: which setting is open, the list filter, the new-setting form.
@@ -76,11 +97,11 @@ export function AppSettings() {
   const [showNewSettingForm, setShowNewSettingForm] = useState(false);
 
   // Selection: the user's explicit choice, else the first setting once loaded.
-  const selectedKey = userSelectedKey ?? data.settings[0]?.key ?? null;
-  const selected = selectedKey ? data.get(selectedKey) : null;
+  const selectedKey = userSelectedKey ?? settings[0]?.key ?? null;
+  const selected = settings.find((setting) => setting.key === selectedKey) ?? null;
   const draft = useSettingDraft(selected);
 
-  const filteredSettings = data.settings.filter((setting) =>
+  const filteredSettings = settings.filter((setting) =>
     setting.key.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
@@ -134,10 +155,6 @@ export function AppSettings() {
   const createSetting = async (key: string) => {
     if (await leaveDraft()) await create.run(key);
   };
-
-  if (data.isLoading) {
-    return <AppSettingsSkeleton />;
-  }
 
   return (
     <div className="space-y-6">
@@ -206,7 +223,7 @@ export function AppSettings() {
             </div>
           </div>
           <div className="min-h-[120px] flex-1 p-1.5">
-            {data.settings.length === 0 ? (
+            {settings.length === 0 ? (
               <p className="px-3 py-8 text-center text-sm text-muted-foreground">
                 No settings yet.
               </p>

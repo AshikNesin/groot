@@ -154,7 +154,7 @@ A clean run does not prove there is no race. R15 does not see:
 | Concern       | Where                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Routes        | `apps/web/src/client/App.tsx` (React Router)                                                                                                                                  |
-| Data fetching | React Query hooks next to the page (e.g. `pages/todo/hooks`); the client comes from `createShellQueryClient()`                                                                |
+| Data fetching | `usePageQuery` hooks next to the page (e.g. `pages/todo/hooks`), shown with `<QueryView>`, both from `@groot/shell/lib/query-view`                                            |
 | Mutations     | `useAction` from `@groot/shell/lib/feedback`: confirm, run once, toast (errors worded by `describeError`), invalidate                                                         |
 | API calls     | `contractClient(postsContract)` from `@groot/shell/lib/contract-client`: one typed function per endpoint, sent through `apiClient`                                            |
 | Auth state    | `useAuthStore` from `@groot/shell/store/auth` (Zustand; the user, sign-in, sign-out)                                                                                          |

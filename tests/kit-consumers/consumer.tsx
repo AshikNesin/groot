@@ -61,6 +61,7 @@ import { useAppSettingsData, type AppSetting } from "@groot/shell/hooks/useAppSe
 import { useSettingDraft } from "@groot/shell/hooks/useSettingDraft";
 import { SHELL_QUERY_DEFAULTS } from "@groot/shell/lib/query-client";
 import { describeError, useAction, type ActionResult } from "@groot/shell/lib/feedback";
+import { QueryView } from "@groot/shell/lib/query-view";
 
 import { db, type Database, type User } from "@groot/core/database";
 import { type HttpErrorOutput } from "@groot/core/errors";
@@ -252,15 +253,25 @@ export function KitConsumers() {
   const hotkeyOptions: HotkeyOptions = { scope: "global", inFields: false };
   useHotkey("mod+shift+k", () => undefined, hotkeyOptions);
   const settingsData = useAppSettingsData();
-  const draft = useSettingDraft(settingsData.get("theme"));
+  const draft = useSettingDraft(null);
   const createSetting = useAction((key: string) => settingsData.create(key), {
     success: (created) => `Created ${created.key}`,
     errorTitle: "Create failed",
     fallback: "Unable to create setting",
   });
   void confirm;
-  void storageFiles;
   void draft.isDirty;
   void createSetting.run;
-  return <KitConsumerPage>consumer fixture compiled</KitConsumerPage>;
+  return (
+    <KitConsumerPage>
+      <QueryView
+        query={storageFiles}
+        loading={<p>Loading</p>}
+        subject="files"
+        empty={<p>No files</p>}
+      >
+        {(files) => files.map((file) => file.name).join(", ")}
+      </QueryView>
+    </KitConsumerPage>
+  );
 }

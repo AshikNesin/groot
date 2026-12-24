@@ -29,6 +29,11 @@ export function stateLabel(state: string): string {
   return STATE_TABS.find((t) => t.value === state)?.label ?? state;
 }
 
+/** The jobs list's heading for a state filter ("all" for none). */
+export function jobsTitle(state: string): string {
+  return state === "all" ? "All jobs" : `${stateLabel(state)} jobs`;
+}
+
 /** Label, icon and tone for each lifecycle action button / menu item. */
 export const JOB_ACTION_UI: Record<
   JobAction,

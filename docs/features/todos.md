@@ -133,7 +133,8 @@ Queue one with `todoCleanup.enqueue({ daysToKeep: 45 })` or
 ## Client
 
 - `apps/web/src/client/pages/todo/` — the `Todos` page and `hooks/useTodos.ts`:
-  `useTodos()` (the `TODOS_KEY` query) and `todosApi`, one function per
+  `useTodos()` (the `TODOS_KEY` query, shown with
+  [`QueryView`](./client.md#data-fetching)) and `todosApi`, one function per
   endpoint of `todosContract`. The create form validates with
   `createTodoSchema`, the schema the server parses the body with.
 - The page runs each call through `useAction` (`@groot/shell/lib/feedback`):

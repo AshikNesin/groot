@@ -1,6 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import { contractClient } from "@groot/shell/lib/contract-client";
+import { usePageQuery } from "@groot/shell/lib/query-view";
 import { type AppSetting, appSettingsContract } from "@groot/core/settings/app-settings.schema";
 
 export type { AppSetting };
@@ -17,24 +18,20 @@ const settingBody = (value: unknown, description?: string) => ({
 });
 
 /**
- * The app settings (`/api/v1/settings`) as data: the list and the calls that
- * change it. Each call refreshes the list before it resolves and rejects on
- * failure, so wrap it in `useAction` (`@groot/shell/lib/feedback`) for
- * toasts. Editor state (selection, drafts) is not here; see
- * `useSettingDraft`.
+ * The app settings (`/api/v1/settings`) as data: the list, to show with
+ * `QueryView`, and the calls that change it. Each call refreshes the list
+ * before it resolves and rejects on failure, so wrap it in `useAction`
+ * (`@groot/shell/lib/feedback`) for toasts. Editor state (selection, drafts)
+ * is not here; see `useSettingDraft`.
  */
 export function useAppSettingsData() {
   const queryClient = useQueryClient();
-  const query = useQuery({
+  const settings = usePageQuery({
     queryKey: APP_SETTINGS_KEY,
     queryFn: () => appSettingsApi.list(),
   });
-  const settings = query.data ?? [];
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: APP_SETTINGS_KEY });
-
-  /** The setting stored under `key`, or null. */
-  const get = (key: string): AppSetting | null => settings.find((s) => s.key === key) ?? null;
 
   /** Write `value` (and the description) under `key`, creating or overwriting it. */
   const save = async (key: string, value: unknown, description?: string): Promise<AppSetting> => {
@@ -58,8 +55,8 @@ export function useAppSettingsData() {
   ): Promise<AppSetting> => {
     const trimmed = key.trim();
     if (!trimmed) throw new Error("Key is required");
-    const known = queryClient.getQueryData<AppSetting[]>(APP_SETTINGS_KEY) ?? settings;
-    if (known.some((s) => s.key === trimmed)) {
+    const known = queryClient.getQueryData<AppSetting[]>(APP_SETTINGS_KEY);
+    if (known?.some((s) => s.key === trimmed)) {
       throw new Error(`A setting named “${trimmed}” already exists.`);
     }
     const created = await appSettingsApi.create({
@@ -75,14 +72,5 @@ export function useAppSettingsData() {
     await refresh();
   };
 
-  return {
-    settings,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    refresh,
-    get,
-    save,
-    create,
-    remove,
-  };
+  return { settings, refresh, save, create, remove };
 }

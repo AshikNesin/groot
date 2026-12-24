@@ -658,7 +658,7 @@ const FIXTURES: Record<string, Fixture> = {
   "packages/jobs/src/client/r12-namespace-fail.ts": {
     source:
       'import * as query from "@tanstack/react-query";\nexport const useSave = () => query.useMutation({});\n',
-    rules: ["R12"],
+    rules: ["R12", "R16"],
   },
   "packages/shell/src/pages/r12-reexport-fail.ts": {
     source: 'export { useMutation as useWrite } from "@tanstack/react-query";\n',
@@ -680,7 +680,29 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "packages/jobs/src/client/r12-pass.ts": {
     source:
-      'import { useQuery, useQueryClient } from "@tanstack/react-query";\nexport const hooks = [useQuery, useQueryClient];\n',
+      'import { useIsFetching, useQueryClient } from "@tanstack/react-query";\nexport const hooks = [useIsFetching, useQueryClient];\n',
+    rules: [],
+  },
+  // The Storage page's hook as it was before afee3b2, when a failed listing read "No files found".
+  "packages/shell/src/pages/r16-fail.ts": {
+    source:
+      'import { useQuery } from "@tanstack/react-query";\nexport function useFiles() {\n  const listing = useQuery({ queryKey: ["files"], queryFn: () => fetch("/files") });\n  return { files: listing.data ?? [], isLoading: listing.isLoading };\n}\n',
+    rules: ["R16"],
+    mentions: "`<QueryView>`",
+  },
+  "apps/web/src/client/pages/r16-observer-fail.ts": {
+    source:
+      'import { QueryClient, QueryObserver } from "@tanstack/react-query";\nexport const files = new QueryObserver(new QueryClient(), { queryKey: ["files"] });\n',
+    rules: ["R16"],
+  },
+  "packages/jobs/src/client/r12-r16-fail.ts": {
+    source:
+      'import { useInfiniteQuery, useMutation } from "@tanstack/react-query";\nexport const hooks = [useInfiniteQuery, useMutation];\n',
+    rules: ["R12", "R16"],
+  },
+  "packages/shell/src/lib/query-view.tsx": {
+    source:
+      'import { useQuery } from "@tanstack/react-query";\nexport const usePageQuery = useQuery;\n',
     rules: [],
   },
   // The passkey challenge as c1fdac9 rewrote it: two verifies could both see the key.
