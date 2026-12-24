@@ -39,7 +39,11 @@ that reads a field the response lacks all fail `pnpm typecheck`.
   `z.looseObject()` and `z.custom<T>()` drop nothing.
 - **An answer that does not match its schema is a `500`.** In a list, one bad
   row fails the whole list, so a response schema describes what the table can
-  hold, not what a form accepts: `z.string()`, not `z.string().min(1)`.
+  hold, not what a form accepts: `z.string()`, not `z.string().min(1)`. Where
+  other code can write a row in any shape, such as JSON in the `kv` table, the
+  service skips a bad row and logs its key, as `getAll()` in
+  [`app-settings.service.ts`](../../packages/core/src/settings/app-settings.service.ts)
+  does.
 - **In an answer, use `z.string()` and `z.number()`, not `z.coerce.*`.** A
   coerced response field turns a handler's `null` into `"null"` or `0`.
 - **Return a choice of shapes with `z.discriminatedUnion()`.** A plain `z.union`
