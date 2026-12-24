@@ -139,6 +139,7 @@ pnpm groot:resolve
    - **Binary conflict**: A binary file changed on both sides → listed for manual reconciliation
    - **Deleted**: Removed upstream and unmodified locally → deleted locally; locally-modified files are kept and listed under **Deletion review** instead
    - **Kept local deletion**: Deleted in this repo (committed) but still upstream → left deleted
+   - **Unconfirmed**: Differs from groot, and the last sync may have ignored it → kept and listed (see [Unconfirmed files](#unconfirmed-files))
    - **Drift**: Changed in groot but matches no sync pattern (new boilerplate surface) → listed only
    - **Skipped**: Immutable (security) or app-specific paths → reported as counts only
 4. Extracts the changelog between the last synced version and the latest `v*`
@@ -149,9 +150,9 @@ pnpm groot:resolve
 6. Writes a machine-readable `.groot/sync-report.json` (git-ignored, also
    written by `groot:check`) for CI consumption
 
-Only **Conflict** and **Binary conflict** files need attention. Clean
-three-way merges are applied automatically, so non-overlapping upstream changes
-no longer pile up in a manual review list.
+Only **Conflict**, **Binary conflict** and **Unconfirmed** files need attention.
+Clean three-way merges are applied automatically, so non-overlapping upstream
+changes no longer pile up in a manual review list.
 
 The root `package.json` is merged deterministically rather than line by line:
 `scripts`, `dependencies` and `devDependencies` are merged per key (a key you
@@ -233,13 +234,13 @@ upstream classify with it. In summary:
   `scripts/**`, `.groot/**` (the tool's code), `.agents/skills/**`, `docs/**`,
   `.env.example`, the tests that exercise synced source (declared in
   `TEST_AREA_OWNERSHIP`, plus the setup, fixtures and `tests/kit-consumers/**`
-  they need), and what else the synced gates read (`knip.json`,
-  `tests/e2e/tsconfig.json`).
+  they need), and `tests/e2e/tsconfig.json`, which a synced gate reads.
 - **Always three-way merged**: `package.json`, `.gitignore`,
   `pnpm-workspace.yaml`.
 - **App-owned, never synced**: `apps/web/src/**`, `apps/web/drizzle/**`,
-  `apps/web/index.html`, `tests/server/app/**`, `tests/e2e/**/*.ts`,
-  `README.md`, `pnpm-lock.yaml`, and anything in `additional_exclusions`.
+  `apps/web/index.html`, `tests/server/app/**`, `tests/client-app/**`,
+  `tests/e2e/**/*.ts`, `README.md`, `pnpm-lock.yaml`, and anything in
+  `additional_exclusions`.
 - **Immutable, cannot be overridden**: `.env` files, `wrangler.jsonc`,
   `apps/web/drizzle/**`, keys and `secrets/**`, and the sync state
   (`.groot/boilerplate-sync.json`, `.groot/sync-report.json`,
@@ -248,18 +249,26 @@ upstream classify with it. In summary:
   child keeps its own.
 
 A child classifies with its own copy of `patterns.ts`, the one it last synced.
-A path added there arrives on the child's second sync, so never import from it
-in the same change. Put a file that a synced test needs now in a folder that
-already syncs.
+A path added there arrives on the child's second sync, so put a file that a
+synced test needs now in a folder that already syncs. A path removed there keeps
+arriving for one sync too: a test of groot's own pages must go in
+`tests/client-app`, not in a skipped folder under `tests/client`.
+
+The second sync notices a path that it now covers in two ways. A copy that groot
+shipped at any time has no local changes, so it is updated. Any other copy
+conflicts when the local `refs/groot/baseline` shows that it never synced, and is
+[unconfirmed](#unconfirmed-files) in a clone without that ref.
 
 ### Checking a change against a child project
 
 The "Child project" gate in `scripts/gates.mjs` runs
 `scripts/check-child-project.ts`. It builds a child in a temp folder, from the
 files groot synced at its last `X.0.0` release and a small app that shares
-nothing with the todo demo. It then syncs the working tree in with `groot:sync`
-and runs the child's static gates and every synced test. Rerun it alone and look
-inside the child with:
+nothing with the todo demo. It then upgrades the child the way `groot-sync.yml`
+does, with two syncs that each run in a fresh clone: the first with the
+release's sync tool, the second with the working tree's. Last, it runs the
+child's static gates and every synced test. Rerun it alone and look inside the
+child with:
 
 ```bash
 pnpm exec tsx scripts/check-child-project.ts --keep
@@ -278,11 +287,15 @@ The sync state is tracked in `.groot/boilerplate-sync.json`:
   "last_sync": {
     "version": "3.0.0",
     "commit": "abc1234",
-    "date": "2026-06-15T00:00:00Z"
+    "date": "2026-06-15T00:00:00Z",
+    "rules": "0123456789ab"
   },
   "additional_exclusions": []
 }
 ```
+
+`rules` names the sync rules (the lists in `patterns.ts` and your exclusions)
+that the last sync ran, so the next one can tell when they have changed.
 
 ### Adding Project-Specific Exclusions
 
@@ -305,7 +318,8 @@ The `.github/workflows/groot-sync.yml` workflow:
   - Version diff (e.g., v2.6.2 → v3.0.0)
   - Changelog entries
   - Breaking change warnings
-  - Lists of auto-applied, auto-merged, deleted, deletion-review, conflict and drift files
+  - Lists of auto-applied, auto-merged, deleted, deletion-review, conflict,
+    unconfirmed and drift files
 - Conflicts are listed for local resolution via `pnpm groot:resolve`
 
 ---
@@ -385,6 +399,20 @@ lines, so the three-way merge could not resolve it automatically. Options:
    delete the relevant entry from `.groot/needs-review/manifest.json`.
 4. **Keep local version**: Add the file to `additional_exclusions` so future
    syncs leave it untouched.
+
+### Unconfirmed files
+
+An unconfirmed file differs from every version that groot shipped, on a path
+that the last sync may have ignored because the sync rules changed after it.
+Either you changed the file, or it is an old copy that you changed and that never
+synced. The sync keeps it and lists it once. Compare it with groot's copy, and
+take that one if yours is old:
+
+```bash
+git fetch --no-tags https://github.com/AshikNesin/groot main
+git diff FETCH_HEAD -- path/to/file      # groot's copy is the old side
+git checkout FETCH_HEAD -- path/to/file  # take groot's copy
+```
 
 ### `pi` or `gh` CLI not found
 

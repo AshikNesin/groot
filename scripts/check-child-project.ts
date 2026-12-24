@@ -4,13 +4,14 @@
  *
  * It builds a child in a temp dir: the files that groot's last X.0.0 release
  * synced, plus a small app of its own that shares nothing with groot's todo
- * demo. The real sync command then brings the working tree into it, and the
- * child runs its own static gates and the synced tests. A failure here means
- * that a synced file needs one that does not sync, or assumes that it runs in
- * groot.
+ * demo. The child then upgrades to the working tree and runs its own static
+ * gates and the synced tests. A failure here means that a synced file needs one
+ * that does not sync, or assumes that it runs in groot.
  *
- * It uses this tree's sync engine. A child uses the one from its last sync, so
- * a path that is new in SYNC_PATTERNS reaches it one sync later than here.
+ * The upgrade is the one that groot-sync.yml makes: two syncs, each with the
+ * engine the child has and in a fresh clone of it. The first runs the release's
+ * engine, which ignores a path that is new in SYNC_PATTERNS. The second runs
+ * this tree's, which has to notice what the first left behind.
  *
  * Usage: pnpm exec tsx scripts/check-child-project.ts [--keep]
  * With --keep, the child stays on disk and the last line names it.
@@ -25,6 +26,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,7 +42,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
  * Every file the child owns, besides its manifest, lockfile and sync state. It
  * departs from groot wherever a child may: its config, its schema, and an app
  * that mounts no kit route. `startWebApp()` and `openDatabase()` are the two
- * names that synced files call in a project's own code.
+ * names that synced files call in a project's own code. The test helpers export
+ * what the v3 template's do, and the child's one test uses only some of it.
  */
 const CHILD_FILES: Record<string, string> = {
   "AGENTS.md": `# child agent index
@@ -69,31 +72,38 @@ import "@groot/shell/index.css";
 
 createRoot(document.getElementById("root")!).render(<Text variant="title">Notes</Text>);
 `,
-  "apps/web/src/server/app.ts": `import { createApp } from "@groot/core/app";
+  "apps/web/src/server/app.ts": `import { createApp, type CreateAppOptions } from "@groot/core/app";
 import { bootstrap, type BootstrapOptions } from "@groot/core/bootstrap";
 import { db } from "@groot/core/database";
 import { ok } from "@groot/core/utils/api-response.utils";
+import { appConfig } from "./config";
 import { notes } from "./db/schema";
 
 export function startWebApp(runtime: Omit<BootstrapOptions, "config">) {
-  bootstrap({
-    ...runtime,
-    config: {
-      app: { name: "Child" },
-      auth: { passwordIterations: 50_000 },
-      jobs: { batchSize: 2, keepCompletedDays: 30, retryLimit: 1 },
-      mcp: { path: "/tools" },
-      passkey: { rpName: "Child" },
-      rateLimits: { auth: { max: 5 } },
-      trustedProxies: ["10.0.0.0/8"],
-    },
-  });
+  bootstrap({ ...runtime, config: appConfig });
+  return createWebApp();
+}
+
+export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
   return createApp({
+    ...options,
     routes(app) {
       app.get("/api/v1/notes", async (c) => ok(c, await db.select().from(notes)));
     },
   });
 }
+`,
+  "apps/web/src/server/config.ts": `import { defineConfig } from "@groot/core/config";
+
+export const appConfig = defineConfig({
+  app: { name: "Child" },
+  auth: { passwordIterations: 50_000 },
+  jobs: { batchSize: 2, keepCompletedDays: 30, retryLimit: 1 },
+  mcp: { path: "/tools" },
+  passkey: { rpName: "Child" },
+  rateLimits: { auth: { max: 5 } },
+  trustedProxies: ["10.0.0.0/8"],
+});
 `,
   "apps/web/src/server/db/node.ts": `import path from "node:path";
 import { createSqliteDb } from "@groot/core/database/node";
@@ -122,14 +132,49 @@ const app = startWebApp({ env: process.env, db: (env) => openDatabase(env.DATABA
 serve({ fetch: app.fetch, port: config.app.port });
 `,
   "tests/server/app/notes.test.ts": `import { expect, it } from "vite-plus/test";
-import { startWebApp } from "../../../apps/web/src/server/app";
-import { openDatabase } from "../../../apps/web/src/server/db/node";
+import { api, createTestApp } from "../helpers";
 
 it("lists the child's notes", async () => {
-  const app = startWebApp({ env: process.env, db: openDatabase(":memory:") });
-  const response = await app.request("/api/v1/notes");
-  expect(await response.json()).toEqual({ success: true, data: [] });
+  expect((await api(createTestApp(), "/api/v1/notes")).body).toEqual({ success: true, data: [] });
 });
+`,
+  "tests/server/helpers.ts": `import type { Hono } from "hono";
+import type { CreateAppOptions } from "@groot/core/app";
+import * as authService from "@groot/core/auth/auth.service";
+import { setConfig, type AppConfig, type DeepPartial } from "@groot/core/config";
+import { env } from "@groot/core/env";
+import type { AppEnv } from "@groot/core/types";
+import { createWebApp } from "../../apps/web/src/server/app";
+import { appConfig } from "../../apps/web/src/server/config";
+
+export type TestApp = Hono<AppEnv>;
+
+export function createTestApp(options: Omit<CreateAppOptions, "routes"> = {}): TestApp {
+  return createWebApp(options);
+}
+
+export function setAppConfig(overrides: DeepPartial<AppConfig> = {}): void {
+  setConfig((e) => ({
+    ...(typeof appConfig === "function" ? appConfig(e) : appConfig),
+    ...overrides,
+  }));
+}
+
+export interface JsonResponse<T = unknown> {
+  status: number;
+  body: { success: boolean; data?: T };
+}
+
+export async function api<T = unknown>(app: TestApp, path: string): Promise<JsonResponse<T>> {
+  const response = await app.request(path);
+  return { status: response.status, body: (await response.json()) as JsonResponse<T>["body"] };
+}
+
+export async function signIn(email: string) {
+  return authService.createUser({ email, password: "correct horse battery", name: "Test User" });
+}
+
+export const adminHeaders = () => ({ "x-admin-auth-key": env.ADMIN_AUTH_KEY });
 `,
 };
 
@@ -249,8 +294,28 @@ async function createChild(dir: string, groot: string, base: string): Promise<vo
   // groot's here, so groot's lockfile is that result without the network.
   copyFileSync(path.join(root, "pnpm-lock.yaml"), path.join(dir, "pnpm-lock.yaml"));
   await commitAll(dir, "child at its last sync");
-  // The gates diff against origin/main, which is the child's main before the sync.
-  await must(dir, "git", "update-ref", "refs/remotes/origin/main", "HEAD");
+}
+
+/**
+ * Clones `from` and syncs there, as groot-sync.yml does. A clone has no
+ * `refs/groot/baseline`, so the engine works from committed files alone.
+ */
+async function syncInFreshClone(from: string, dir: string): Promise<void> {
+  await must(root, "git", "clone", "--quiet", from, dir);
+  const tsx = path.join(root, "node_modules/.bin/tsx");
+  await must(dir, tsx, ".groot/sync.ts", "apply", "--skip-conflicts");
+  const report = readFileSync(path.join(dir, ".groot/sync-report.json"), "utf8");
+  // An old engine reports nothing as unconfirmed.
+  const { conflicts, binaryConflicts, unconfirmed = [] } = JSON.parse(report);
+  const open = [
+    ...conflicts.map((c: { file: string }) => c.file),
+    ...binaryConflicts,
+    ...unconfirmed,
+  ];
+  if (open.length > 0) {
+    throw new Error(`the child changed no synced file, but a person must check ${open.join(", ")}`);
+  }
+  await commitAll(dir, "sync groot");
 }
 
 /** The secret scan gate downloads gitleaks once per checkout, so the child takes groot's copy. */
@@ -268,12 +333,19 @@ async function main(): Promise<boolean> {
   const temp = mkdtempSync(path.join(tmpdir(), "groot-child-"));
   const keep = process.argv.includes("--keep");
   const groot = path.join(temp, "groot");
+  const release = path.join(temp, "child-at-release");
+  const once = path.join(temp, "child-synced-once");
   const child = path.join(temp, "child");
-  const tsx = path.join(root, "node_modules/.bin/tsx");
+  // The child's engine imports packages, and an install before each sync is slow.
+  const modules = path.join(temp, "node_modules");
   try {
-    await createChild(child, groot, await createGrootRemote(groot));
-    await must(child, tsx, path.join(root, ".groot/sync.ts"), "apply");
-    await commitAll(child, "sync groot");
+    await createChild(release, groot, await createGrootRemote(groot));
+    symlinkSync(path.join(root, "node_modules"), modules);
+    await syncInFreshClone(release, once);
+    await syncInFreshClone(once, child);
+    rmSync(modules);
+    // The gates diff against origin/main, which is the child's main before the syncs.
+    await must(child, "git", "fetch", "--quiet", release, "+main:refs/remotes/origin/main");
     await must(child, "pnpm", "install", "--frozen-lockfile", "--prefer-offline");
     shareGitleaks(child);
     await must(child, "pnpm", "db:generate", "--name", "init");
