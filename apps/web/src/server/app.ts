@@ -12,6 +12,7 @@ import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
 import { registerJobs } from "@groot/jobs/server";
 import { jobRoutes } from "@groot/jobs/server/routes";
 import todoRoutes from "./api/todo/todo.routes";
+import { todosContract } from "./api/todo/todo.schema";
 import { todoCleanup, todoSummary } from "./api/todo/todo.jobs";
 import { createMcpServer } from "./mcp/server";
 import { appConfig } from "./config";
@@ -53,7 +54,7 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
       // Protected (JWT cookie or bearer token)
       const api = new Hono<AppEnv>();
       api.use(requireSession);
-      api.route("/todos", todoRoutes);
+      api.route(todosContract.base, todoRoutes);
       api.route("/jobs", jobRoutes);
       api.route("/storage", storageRoutes);
       api.route("/settings", appSettingsRoutes);

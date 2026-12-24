@@ -13,6 +13,8 @@ packages/core/src/                 # Boilerplate (synced)
 ├── env.ts · config.ts             # Zod env schema · typed AppConfig + defineConfig()
 ├── context.ts                     # AsyncLocalStorage request context, waitUntil()
 ├── types.ts                       # AppEnv (Hono generics), AuthUser
+├── contract.ts                    # defineContract(): an API slice's paths, request and response schemas
+├── contract-routes.ts             # contractRoutes(): the router that answers a contract
 ├── database/                      # db handle (index.ts), core tables (schema.ts), Node driver (node.ts), D1 migrator (d1.ts)
 ├── auth/ passkey/ settings/       # Reusable feature modules (routes + service + schema); import the module, there is no barrel
 ├── mcp/                           # MCP endpoint, its OAuth 2.1 server and API keys (features/mcp.md)
@@ -43,7 +45,8 @@ HTTP request
   → cors                      config.cors.origins + the app's own ORIGIN, with credentials
   → bodyLimit                 1 MB on /api/*; a route that declares its own (routeBodyLimit) owns its limit
   → router                    new Hono<AppEnv>() mounted by createWebApp() in apps/web/src/server/app.ts
-  → handler                   await parseBody(c, schema) → service → ok(c, data, status?)
+  → contractRoutes            parses the request and the answer with the contract's schemas, adds the envelope
+  → handler                   service call; returns the data
   → service                   Drizzle query builder → SQLite
   → errorHandler              toHttpError(thrown) → { success: false, error: { code, message, details } }
 ```
@@ -55,12 +58,15 @@ runs `requireSession` first. An unknown route gets the same envelope with a
 
 ## Writing a feature module
 
-A feature is one folder, `apps/web/src/server/api/<feature>/`: a Zod schema,
-a service that calls Drizzle directly (there is no model layer), a plain Hono
-router whose handlers parse, call the service and return the envelope, and
-optionally job handlers and MCP tools. [Development workflow](./development.md#adding-a-feature-end-to-end)
-lists the steps; [Todos](../features/todos.md) is the reference module.
-Handlers use these helpers:
+A feature is one folder, `apps/web/src/server/api/<feature>/`: a contract, a
+service that calls Drizzle directly (there is no model layer), the routes that
+answer the contract, and optionally job handlers and MCP tools. The client
+calls the same contract, so the two cannot drift apart
+([ADR 0007](../adr/0007-one-contract-per-api-slice.md)).
+[Development workflow](./development.md#adding-a-feature-end-to-end) lists the
+steps; [Todos](../features/todos.md) is the reference module. The kit's own
+routers (auth, passkey, storage, settings, MCP, jobs) are still plain Hono
+routers, which parse and answer with these helpers:
 
 | Helper (`@groot/core/utils/…`)                    | Does                                                                   |
 | ------------------------------------------------- | ---------------------------------------------------------------------- |

@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { useState } from "react";
 import { Plus, Check, Trash2, Loader2, ListChecks, RotateCcw } from "lucide-react";
 import { Button } from "@groot/ui/button";
@@ -18,15 +17,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@groot/ui/dialog";
+import { createTodoSchema } from "../../../server/api/todo/todo.schema";
 import { TODOS_KEY, todosApi, useTodos } from "./hooks/useTodos";
 import { useAction } from "@groot/shell/lib/feedback";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { cn } from "@groot/ui/lib/utils";
 import { listRowClass } from "@groot/ui/list-row";
 
-const todoSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-});
+const titleSchema = createTodoSchema.pick({ title: true });
 
 export function Todos() {
   const { data: todos, isLoading, isError, refetch } = useTodos();
@@ -68,10 +66,10 @@ export function Todos() {
         </DialogHeader>
         <Form
           key={formKey}
-          schema={todoSchema}
+          schema={titleSchema}
           defaultValues={{ title: "" }}
           onSubmit={async (values) => {
-            await createTodo.run({ title: values.title });
+            await createTodo.run({ body: values });
           }}
           className="space-y-4"
         >
@@ -150,7 +148,10 @@ export function Todos() {
                 <Checkbox
                   checked={todo.completed}
                   onCheckedChange={(checked) =>
-                    void updateTodo.run({ id: todo.id, data: { completed: checked === true } })
+                    void updateTodo.run({
+                      params: { id: todo.id },
+                      body: { completed: checked === true },
+                    })
                   }
                   disabled={updateTodo.isPending}
                   aria-label={`Mark ${todo.title} as ${todo.completed ? "pending" : "done"}`}
@@ -172,7 +173,7 @@ export function Todos() {
                   variant="ghost"
                   size="icon-sm"
                   disabled={deleteTodo.isPending}
-                  onClick={() => void deleteTodo.run(todo.id)}
+                  onClick={() => void deleteTodo.run({ params: { id: todo.id } })}
                   aria-label={`Delete ${todo.title}`}
                   className="text-muted-foreground hover:text-destructive"
                 >

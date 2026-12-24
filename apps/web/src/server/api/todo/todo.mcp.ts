@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import type { Todo } from "../../db/schema";
+import type { Todo as TodoRow } from "../../db/schema";
+import { todoSchema, type Todo } from "./todo.schema";
 import * as todoService from "./todo.service";
 
 /**
@@ -10,16 +11,7 @@ import * as todoService from "./todo.service";
  * (an unknown id is a 404 `Boom`) becomes a tool error the model can read.
  */
 
-const todoShape = z.object({
-  id: z.number(),
-  title: z.string(),
-  completed: z.boolean(),
-  completedAt: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-
-function wire(todo: Todo) {
+function wire(todo: TodoRow): Todo {
   return {
     id: todo.id,
     title: todo.title,
@@ -44,7 +36,7 @@ export function registerTodoTools(server: McpServer): void {
       title: "List todos",
       description: "List every todo, newest first.",
       inputSchema: z.object({}),
-      outputSchema: z.object({ todos: z.array(todoShape) }),
+      outputSchema: z.object({ todos: z.array(todoSchema) }),
       annotations: { readOnlyHint: true },
     },
     async () => result({ todos: (await todoService.findAll()).map(wire) }),
@@ -56,7 +48,7 @@ export function registerTodoTools(server: McpServer): void {
       title: "Create todo",
       description: "Add a todo.",
       inputSchema: z.object({ title: z.string().min(1).describe("What needs doing") }),
-      outputSchema: todoShape,
+      outputSchema: todoSchema,
       annotations: { readOnlyHint: false, idempotentHint: false },
     },
     async ({ title }) =>
@@ -69,7 +61,7 @@ export function registerTodoTools(server: McpServer): void {
       title: "Complete or reopen a todo",
       description: "Mark a todo done, or reopen it.",
       inputSchema: z.object({ id: z.number().int().positive(), completed: z.boolean() }),
-      outputSchema: todoShape,
+      outputSchema: todoSchema,
       annotations: { readOnlyHint: false, idempotentHint: true },
     },
     async ({ id, completed }) =>
