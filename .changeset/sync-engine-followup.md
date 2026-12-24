@@ -8,4 +8,4 @@
 - `groot:upstream` no longer offers a file that is identical to a version groot shipped, nor one that the last sync did not cover.
 - `groot:resolve` shows both sides of a file that had no common version. It could take the file for resolved and drop groot's changes.
 - A checkout with `core.autocrlf=true` no longer turns every file into a local change.
-- `pnpm typecheck` covers `.groot/` and `scripts/`, except your `scripts/seed.ts`. A type error in another script of your own now fails it.
+- `pnpm typecheck` covers `.groot/` and `scripts/`. A type error in a script of your own now fails it. Your `scripts/seed.ts` is covered only through a file that imports it, as `tests/e2e/global-setup.ts` does.

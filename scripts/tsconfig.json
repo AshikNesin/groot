@@ -1,6 +1,7 @@
 // For editors and the type-aware lint rules. The root tsconfig.json typechecks
-// scripts/, but not seed.ts: it is the project's own, and old syncs brought
-// groot's into projects without its tables.
+// scripts/, but leaves out seed.ts: it is the project's own, and old syncs
+// brought groot's into projects without its tables. tests/e2e/tsconfig.json
+// typechecks it, because global-setup.ts imports it.
 {
   "extends": "../tsconfig.json",
   "include": ["./**/*"]

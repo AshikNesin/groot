@@ -23,7 +23,7 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Every feature and MCP tool set that the app loads is in that list.                              | `createApp()` fails the boot               |
 | Each route of a public feature has a guard before it, or is named in the feature's `open`.      | `createApp()` fails the boot               |
 | An API slice's server and client share one `defineContract()`, never raw `apiClient`.           | R17, and `pnpm typecheck`                  |
-| Code, `scripts/` (not `seed.ts`), `.groot/` and every test under `tests/` typecheck.            | `pnpm typecheck`, run by the pre-push hook |
+| Code, `scripts/`, `.groot/` and every test under `tests/` typecheck.                            | `pnpm typecheck`, run by the pre-push hook |
 | No unused file or export.                                                                       | `pnpm check:dead`                          |
 | Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                      |
 | Every GitHub Action is pinned to a commit SHA, never a tag.                                     | `pnpm check:action-pinning`                |
