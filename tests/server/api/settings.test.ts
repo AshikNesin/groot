@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createNamespaceKv } from "@groot/core/kv";
 import { configureLogger, getLoggerSettings, type LogRecord } from "@groot/core/logger";
-import { api, createTestApp, signIn } from "../helpers";
+import { api, signIn } from "./client";
+import { createTestApp } from "./kit-app";
 
 const app = createTestApp();
 

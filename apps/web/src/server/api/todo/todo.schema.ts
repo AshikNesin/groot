@@ -19,7 +19,7 @@ export type UpdateTodoDTO = z.infer<typeof updateTodoSchema>;
 /**
  * A todo as JSON carries it: the `todos` row with its timestamps as ISO
  * strings. The API and the MCP tools both answer with it;
- * `tests/server/api/todos.test.ts` checks it against the table.
+ * `tests/server/app/todos.test.ts` checks it against the table.
  */
 export const todoSchema = z.object({
   id: z.number(),

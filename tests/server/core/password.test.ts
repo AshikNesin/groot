@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { config } from "@groot/core/config";
+import { config, setConfig } from "@groot/core/config";
 import { dummyHash } from "@groot/core/auth/auth.service";
 import { hashPassword, needsRehash, verifyPassword } from "@groot/core/utils/password.utils";
-import { setAppConfig } from "../helpers";
+
+// The setup booted the project's app, which may set its own iteration count.
+setConfig();
 
 describe("password hashing", () => {
   it("round-trips and rejects wrong passwords", async () => {
@@ -16,7 +18,7 @@ describe("password hashing", () => {
     // The count is a tunable: Workers caps PBKDF2 at 100,000, Node does not,
     // so a Node deployment raises it.
     const before = await hashPassword("x");
-    setAppConfig({ auth: { passwordIterations: 1_000 } });
+    setConfig({ auth: { passwordIterations: 1_000 } });
     try {
       const lowered = await hashPassword("x");
       expect(lowered.startsWith("pbkdf2-sha256$1000$")).toBe(true);
@@ -26,7 +28,7 @@ describe("password hashing", () => {
       expect(await verifyPassword("x", before)).toBe(true);
       expect(needsRehash(before)).toBe(true);
     } finally {
-      setAppConfig();
+      setConfig();
     }
     expect(needsRehash(before)).toBe(false);
     expect(needsRehash(await hashPassword("x"))).toBe(false);
@@ -40,14 +42,14 @@ describe("password hashing", () => {
     // difference would say which emails have accounts.
     try {
       for (const passwordIterations of [10_000, 100_000, 600_000]) {
-        setAppConfig({ auth: { passwordIterations } });
+        setConfig({ auth: { passwordIterations } });
         const [, iterations] = dummyHash().split("$");
         expect(Number(iterations)).toBe(passwordIterations);
         // So a hash made now and the dummy are of a kind.
         expect(needsRehash(dummyHash())).toBe(false);
       }
     } finally {
-      setAppConfig();
+      setConfig();
     }
   });
 
