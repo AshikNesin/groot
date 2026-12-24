@@ -71,7 +71,7 @@ export type Endpoints = Record<string, Endpoint>;
 
 export interface Contract<E extends Endpoints = Endpoints> {
   /** Where the router is mounted under `/api/v1`, e.g. `/todos`. */
-  base: string;
+  base: `/${string}`;
   endpoints: E;
 }
 

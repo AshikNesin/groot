@@ -1,16 +1,27 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { config } from "./config";
+import { takeFeatures, type Access, type Feature } from "./feature";
 import { defaultBodyLimit } from "./middlewares/body-limit.middleware";
 import { requestLoggerMiddleware } from "./middlewares/request-logger.middleware";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler.middleware";
 import { cloudflareRateLimitStore } from "./rate-limit/cloudflare";
 import { memoryRateLimitStore, type RateLimitStore } from "./rate-limit/store";
+import { requireAdmin, requireSession } from "./session";
 import type { AppEnv } from "./types";
 import type { ClientAddressResolver } from "./utils/client-ip";
 
 export interface CreateAppOptions {
-  /** Mount feature routers: `app.route("/api/v1/todos", todoRoutes)`. */
+  /**
+   * Every feature of the app, from `defineFeature()`. Each is mounted behind the
+   * guard its `access` names, and `/api/v1` answers an anonymous caller `401`
+   * outside the public ones. Throws when a loaded feature is missing.
+   */
+  features?: readonly Feature[];
+  /**
+   * Mount routers by hand, for an app that has not moved them to `features`.
+   * They get no guard, so each router has to bring its own.
+   */
   routes?: (app: Hono<AppEnv>) => void;
   /**
    * Readiness probe for `/health` and `/ready`. Return a reason string while
@@ -61,14 +72,19 @@ export function markShuttingDown(): void {
 
 /**
  * The shared Hono app: request context + logging, CORS, body limits, health
- * probes, your routes, then the JSON error envelope. Both the Node and Workers
- * entries call this; only the way it is served differs.
+ * probes, your features, then the JSON error envelope. Both the Node and
+ * Workers entries call this; only the way it is served differs.
  */
 export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  const features = options.features ?? [];
+  takeFeatures(features);
   const rateLimitMemory = memoryRateLimitStore();
 
-  const openPaths = options.openCorsPaths ?? [];
+  const openPaths = [
+    ...features.flatMap((feature) => feature.openCorsPaths),
+    ...(options.openCorsPaths ?? []),
+  ];
   const openCors = cors({ origin: "*" });
   // With no allow-list, only the app's own origin is allowed: reflecting
   // whichever origin asked would let any site make credentialed requests.
@@ -111,7 +127,21 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
     );
   });
 
+  const mount = (access: Access) => {
+    for (const feature of features) {
+      if (feature.access !== access || !feature.mount) continue;
+      const router = new Hono<AppEnv>();
+      if (access === "admin") router.use(requireAdmin);
+      app.route(feature.mount.path, router.route("/", feature.mount.routes));
+    }
+  };
+  // Hono runs handlers in the order they were added, so what is mounted before
+  // the session guard is outside it, and what is mounted after is behind it.
+  mount("public");
   options.routes?.(app);
+  if (options.features) app.use("/api/v1/*", requireSession);
+  mount("session");
+  mount("admin");
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);
