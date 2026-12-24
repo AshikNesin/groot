@@ -1,15 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@groot/shell/lib/api";
-// Wire type from the zod-only schema leaf; the service module's graph is
-// server-side (logger, kv) and must not enter the client type graph.
-import type { AppSetting } from "@groot/core/settings/app-settings.schema";
+import type { z } from "zod";
+import { contractClient } from "@groot/shell/lib/contract-client";
+import { type AppSetting, appSettingsContract } from "@groot/core/settings/app-settings.schema";
 
 export type { AppSetting };
 
 /** The React Query key of the settings list. */
 export const APP_SETTINGS_KEY = ["app-settings"] as const;
 
-const settingPath = (key: string) => `/settings/${encodeURIComponent(key)}`;
+const appSettingsApi = contractClient(appSettingsContract);
+
+/** The body of both writes. The caller's `value` has to be one that JSON can carry. */
+const settingBody = (value: unknown, description?: string) => ({
+  value: value as z.JSONType,
+  metadata: { description },
+});
 
 /**
  * The app settings (`/api/v1/settings`) as data: the list and the calls that
@@ -22,7 +27,7 @@ export function useAppSettingsData() {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: APP_SETTINGS_KEY,
-    queryFn: () => apiClient.get<AppSetting[]>("/settings"),
+    queryFn: () => appSettingsApi.list(),
   });
   const settings = query.data ?? [];
 
@@ -33,9 +38,9 @@ export function useAppSettingsData() {
 
   /** Write `value` (and the description) under `key`, creating or overwriting it. */
   const save = async (key: string, value: unknown, description?: string): Promise<AppSetting> => {
-    const saved = await apiClient.put<AppSetting>(settingPath(key), {
-      value,
-      metadata: { description },
+    const saved = await appSettingsApi.upsert({
+      params: { key },
+      body: settingBody(value, description),
     });
     await refresh();
     return saved;
@@ -57,10 +62,8 @@ export function useAppSettingsData() {
     if (known.some((s) => s.key === trimmed)) {
       throw new Error(`A setting named “${trimmed}” already exists.`);
     }
-    const created = await apiClient.post<AppSetting>("/settings", {
-      key: trimmed,
-      value,
-      metadata: { description },
+    const created = await appSettingsApi.create({
+      body: { key: trimmed, ...settingBody(value, description) },
     });
     await refresh();
     return created;
@@ -68,7 +71,7 @@ export function useAppSettingsData() {
 
   /** Delete the setting under `key`. */
   const remove = async (key: string): Promise<void> => {
-    await apiClient.delete(settingPath(key));
+    await appSettingsApi.remove({ params: { key } });
     await refresh();
   };
 
