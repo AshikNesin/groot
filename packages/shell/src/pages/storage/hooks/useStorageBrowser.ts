@@ -5,6 +5,7 @@ import { useAction } from "@groot/shell/lib/feedback";
 import {
   downloadFile,
   downloadFolder,
+  nothingUploaded,
   storageApi,
   storageKeys,
   toastFailedUploads,
@@ -152,11 +153,7 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   const upload = useAction(
     async (list: File[]) => {
       const result = await storageApi.upload(list, path);
-      if (result.uploadedFiles.length === 0) {
-        throw new Error(
-          list.length === 1 ? "Unable to upload file" : `None of the ${list.length} files uploaded`,
-        );
-      }
+      if (result.uploadedFiles.length === 0) throw new Error(nothingUploaded(list.length));
       return result;
     },
     {

@@ -135,15 +135,31 @@ export function useStorageFiles(folder: string) {
   });
 }
 
+/** What an upload of `count` files says when the server stored none of them. */
+export function nothingUploaded(count: number): string {
+  return count === 1 ? "Unable to upload file" : `None of the ${count} files uploaded`;
+}
+
+/** Most failed files a toast names; an upload can hold 50. */
+const MAX_NAMED_FILES = 3;
+
 /**
- * Name the files an upload could not store. The server answers 200 even when
+ * Report the files an upload could not store. The server answers 200 even when
  * some of them, or all of them, failed.
  */
-export function toastFailedUploads({ failedFiles }: UploadResult): void {
-  if (failedFiles.length === 0) return;
-  toast.error(`${failedFiles.length} file${failedFiles.length === 1 ? "" : "s"} failed`, {
-    description: failedFiles.map((f) => `${f.filePath}: ${f.error}`).join("\n"),
-  });
+export function toastFailedUploads({ uploadedFiles, failedFiles }: UploadResult): void {
+  const count = failedFiles.length;
+  if (count === 0) return;
+  if (uploadedFiles.length === 0) {
+    toast.error("Upload failed", { description: nothingUploaded(count) });
+    return;
+  }
+  const names = failedFiles
+    .slice(0, MAX_NAMED_FILES)
+    .map(({ filePath }) => filePath.slice(filePath.lastIndexOf("/") + 1))
+    .join(", ");
+  const more = count > MAX_NAMED_FILES ? ` and ${count - MAX_NAMED_FILES} more` : "";
+  toast.error(`${count} file${count === 1 ? "" : "s"} failed`, { description: names + more });
 }
 
 /** One storage write as a mutation: refetches the listings, toasts a failure. */

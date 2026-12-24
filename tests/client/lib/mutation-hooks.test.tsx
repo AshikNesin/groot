@@ -1,10 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, type UseMutationResult } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { useToastMutation } from "@groot/shell/hooks/useToastMutation";
 import { apiClient } from "@groot/shell/lib/api";
@@ -16,6 +16,7 @@ import {
   useDeleteFolder,
   useRenameFile,
   useUploadFiles,
+  type UploadResult,
 } from "@groot/shell/pages/storage/hooks/useStorage";
 
 const file = () => new File(["hi"], "a.txt", { type: "text/plain" });
@@ -74,6 +75,13 @@ const json = (status: number, body: unknown) =>
     headers: { "content-type": "application/json" },
   });
 
+/** The upload answer's rows for `names`, with a file system error as an older server words it. */
+const failed = (...names: string[]) =>
+  names.map((name) => ({
+    filePath: `docs/${name}`,
+    error: "EEXIST: file already exists, mkdir '/srv/app/uploads/docs'",
+  }));
+
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -115,17 +123,64 @@ describe("a failed mutation says so on screen", () => {
     expect(screen.getByText(OFFLINE_MESSAGE)).toBeInTheDocument();
   });
 
-  it("useUploadFiles names the files the server could not store in a 200", async () => {
-    vi.stubGlobal("fetch", async () =>
-      json(200, {
-        success: true,
-        data: { uploadedFiles: [], failedFiles: [{ filePath: "docs/a.txt", error: "Disk full" }] },
-      }),
-    );
+  it.each<[string, UploadResult, string, string]>([
+    [
+      "none of one",
+      { uploadedFiles: [], failedFiles: failed("a.txt") },
+      "Upload failed",
+      "Unable to upload file",
+    ],
+    [
+      "none of two",
+      { uploadedFiles: [], failedFiles: failed("a.txt", "b.txt") },
+      "Upload failed",
+      "None of the 2 files uploaded",
+    ],
+    [
+      "one of two",
+      { uploadedFiles: ["docs/b.txt"], failedFiles: failed("a.txt") },
+      "1 file failed",
+      "a.txt",
+    ],
+    [
+      "one of six",
+      {
+        uploadedFiles: ["docs/f.txt"],
+        failedFiles: failed("a.txt", "b.txt", "c.txt", "d.txt", "e.txt"),
+      },
+      "5 files failed",
+      "a.txt, b.txt, c.txt and 2 more",
+    ],
+  ])("useUploadFiles says when a 200 stored %s", async (_name, data, title, description) => {
+    vi.stubGlobal("fetch", async () => json(200, { success: true, data }));
 
     await clickWith(useUploadClick);
 
-    expect(await screen.findByText("1 file failed")).toBeInTheDocument();
-    expect(screen.getByText("docs/a.txt: Disk full")).toBeInTheDocument();
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(description)).toBeInTheDocument();
+    expect(screen.queryByText(/EEXIST/)).not.toBeInTheDocument();
+  });
+});
+
+describe("the storage hooks keep returning a React Query mutation", () => {
+  it("with the data and variables they had before they toasted", () => {
+    expectTypeOf(useUploadFiles).returns.toEqualTypeOf<
+      UseMutationResult<UploadResult, Error, { files: File[]; folder: string }>
+    >();
+    expectTypeOf(useDeleteFiles).returns.toEqualTypeOf<UseMutationResult<void, Error, string[]>>();
+    expectTypeOf(useCreateFolder).returns.toEqualTypeOf<
+      UseMutationResult<{ folderPath: string }, Error, string>
+    >();
+    expectTypeOf(useDeleteFolder).returns.toEqualTypeOf<
+      UseMutationResult<{ deletedCount: number }, Error, string>
+    >();
+    expectTypeOf(useRenameFile).returns.toEqualTypeOf<
+      UseMutationResult<{ newPath: string }, Error, { oldPath: string; newPath: string }>
+    >();
+    // The comparison is strict: another variables type does not compile.
+    expectTypeOf(useDeleteFiles).returns.toEqualTypeOf<
+      // @ts-expect-error useDeleteFiles takes an array of paths
+      UseMutationResult<void, Error, string>
+    >();
   });
 });
