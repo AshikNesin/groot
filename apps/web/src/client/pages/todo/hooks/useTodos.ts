@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { contractClient } from "@groot/shell/lib/contract-client";
+import { usePageQuery } from "@groot/shell/lib/query-view";
 import { todosContract } from "../../../../server/api/todo/todo.schema";
 
 /** The React Query key of the todo list; every todo mutation invalidates it. */
@@ -12,8 +12,9 @@ export const TODOS_KEY = ["todos"] as const;
  */
 export const todosApi = contractClient(todosContract);
 
+/** The todo list; show it with `QueryView`. */
 export function useTodos() {
-  return useQuery({
+  return usePageQuery({
     queryKey: TODOS_KEY,
     queryFn: () => todosApi.list(),
   });
