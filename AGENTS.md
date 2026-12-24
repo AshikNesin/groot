@@ -23,6 +23,8 @@ R1 to R11 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Every GitHub Action is pinned to a commit SHA, never a tag.                                     | `pnpm check:action-pinning`                |
 | UI colors come from design tokens.                                                              | `pnpm check:tokens`                        |
 | A new check is one line in `scripts/gates.mjs`.                                                 | `pnpm check:coverage`                      |
+| Add a server path to both `isServerRoute` and `run_worker_first` in `wrangler.jsonc`.           | `scripts/check-server-routes.ts`           |
+| Every key of `envSchema` is in `.env.example`.                                                  | `scripts/check-env-example.ts`             |
 | Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.                                     | Migrations gate in `scripts/gates.mjs`     |
 | Never edit an applied migration.                                                                | `pnpm check:migrations-immutable`          |
 | A managed-path change adds a changeset or `.no-release/` reason.                                | `pnpm check:changesets`                    |
