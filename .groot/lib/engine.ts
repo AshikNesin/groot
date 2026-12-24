@@ -576,6 +576,8 @@ export interface UpstreamItem {
 
 export interface UpstreamPlan {
   baseCommit: string;
+  /** False when a file below may never have synced (see findUnsynced). */
+  baseIsExact: boolean;
   grootCommit: string;
   /** Synced files the child changed since the last sync that groot does not already have. */
   items: UpstreamItem[];
@@ -610,36 +612,44 @@ export async function mergeIntoGroot(
   }
 }
 
-/** Every synced file the child changed since the last sync, merged onto `grootDir` HEAD. */
-export async function planUpstream(projectRoot: string, grootDir: string): Promise<UpstreamPlan> {
+/** Every synced file the child changed since the last sync, merged onto groot HEAD. */
+export async function planUpstream(projectRoot: string, repo: AcquiredRepo): Promise<UpstreamPlan> {
   const config = await loadConfig(projectRoot);
   const [grootCommit, base] = await Promise.all([
-    resolveCommit(grootDir, "HEAD"),
-    openMergeBase(projectRoot, grootDir, config.last_sync),
+    resolveCommit(repo.dir, "HEAD"),
+    openMergeBase(projectRoot, repo.dir, config.last_sync),
   ]);
   console.log(`Base: ${base.description}`);
 
-  const baseEntries = syncedBlobs(await base.entries(), config.additional_exclusions);
-  const items: UpstreamItem[] = [];
+  const changed: { file: string; local: Buffer }[] = [];
   await Promise.all(
-    [...baseEntries.values()].map(async (entry) => {
-      // Local deletions are not upstreamed.
-      const local = await readFile(join(projectRoot, entry.path)).catch(() => null);
-      // Hashing locally skips a git call per unmodified file; a mismatch only
-      // means "compare the bytes".
-      if (local === null || blobSha(local) === entry.sha) return;
-      const baseContent = await base.read(entry.path);
-      if (baseContent === null || local.equals(baseContent)) return;
+    [...syncedBlobs(await base.entries(), config.additional_exclusions).values()].map(
+      async ({ path, sha }) => {
+        // Local deletions are not upstreamed.
+        const local = await readWorkingFile(projectRoot, path);
+        if (local !== null && blobSha(local) !== sha) changed.push({ file: path, local });
+      },
+    ),
+  );
 
-      const groot = await showBlob(grootDir, grootCommit, entry.path);
-      const outcome = await mergeIntoGroot(entry.path, baseContent, local, groot);
+  const items: UpstreamItem[] = [];
+  if (changed.length > 0) await fetchFullHistory(repo);
+  await Promise.all(
+    changed.map(async ({ file, local }) => {
+      // An old groot copy, kept or never synced, would undo what groot did since.
+      if ((await fileVersions(repo.dir, file)).includes(blobSha(local))) return;
+      const baseContent = await base.read(file);
+      if (baseContent === null) return;
+
+      const groot = await showBlob(repo.dir, grootCommit, file);
+      const outcome = await mergeIntoGroot(file, baseContent, local, groot);
       if (outcome.kind === "up-to-date") return;
-      items.push({ file: entry.path, base: baseContent, local, groot, outcome });
+      items.push({ file, base: baseContent, local, groot, outcome });
     }),
   );
   items.sort((a, b) => a.file.localeCompare(b.file));
 
-  return { baseCommit: base.commit, grootCommit, items };
+  return { baseCommit: base.commit, baseIsExact: base.exact, grootCommit, items };
 }
 
 /**

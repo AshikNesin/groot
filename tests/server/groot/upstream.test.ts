@@ -10,6 +10,7 @@ import {
   commitAll,
   coreContent,
   createFixture,
+  editConfig,
   git,
   write,
   type Fixture,
@@ -33,7 +34,10 @@ describe("groot upstream engine (integration)", () => {
 
   const kinds = async (child: string, groot: string) =>
     Object.fromEntries(
-      (await planUpstream(child, groot)).items.map((i) => [i.file, i.outcome.kind]),
+      (await planUpstream(child, { dir: groot, owned: false })).items.map((i) => [
+        i.file,
+        i.outcome.kind,
+      ]),
     );
 
   it(
@@ -43,7 +47,7 @@ describe("groot upstream engine (integration)", () => {
       await write(fx.child, APP_FILE, "export const todo = 'local';\n");
       await commitAll(fx.child, "local changes");
 
-      const plan = await planUpstream(fx.child, fx.bp);
+      const plan = await planUpstream(fx.child, { dir: fx.bp, owned: false });
       expect(plan.baseCommit).toBe(fx.baseCommit);
       expect(plan.items.map((i) => i.file)).toEqual([CORE_FILE]);
 
@@ -63,7 +67,7 @@ describe("groot upstream engine (integration)", () => {
       await write(fx.bp, CORE_FILE, coreContent("42", "2"));
       await commitAll(fx.bp, "groot moves on");
 
-      const plan = await planUpstream(fx.child, fx.bp);
+      const plan = await planUpstream(fx.child, { dir: fx.bp, owned: false });
       expect(plan.items.map((i) => [i.file, i.outcome.kind])).toEqual([[CORE_FILE, "ready"]]);
 
       await applyUpstream(fx.bp, plan.items);
@@ -80,7 +84,7 @@ describe("groot upstream engine (integration)", () => {
       await write(fx.bp, CORE_FILE, coreContent("8", "2"));
       await commitAll(fx.bp, "groot edit on the same line");
 
-      const plan = await planUpstream(fx.child, fx.bp);
+      const plan = await planUpstream(fx.child, { dir: fx.bp, owned: false });
       expect(plan.items.map((i) => [i.file, i.outcome.kind])).toEqual([[CORE_FILE, "conflict"]]);
 
       const { written, unmerged } = await applyUpstream(fx.bp, plan.items);
@@ -107,11 +111,62 @@ describe("groot upstream engine (integration)", () => {
   );
 
   it(
+    "does not offer a copy that groot once shipped, in any line ending",
+    async () => {
+      const old = coreContent("1", "2");
+      for (const [a, b] of [
+        ["8", "2"],
+        ["8", "9"],
+      ]) {
+        await write(fx.bp, CORE_FILE, coreContent(a, b));
+        await commitAll(fx.bp, "upstream change");
+      }
+      await runSync(fx.child, { mode: "apply", skipConflicts: false, force: false });
+      await write(fx.child, DOC_FILE, "# Our guide\r\n");
+
+      for (const copy of [old, old.replaceAll("\n", "\r\n")]) {
+        await write(fx.child, CORE_FILE, copy);
+        const plan = await planUpstream(fx.child, { dir: fx.bp, owned: false });
+        expect(plan.items.map((i) => [i.file, i.outcome])).toEqual([
+          [DOC_FILE, { kind: "ready", content: Buffer.from("# Our guide\n") }],
+        ]);
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "does not offer a file that the last sync did not cover",
+    async () => {
+      const suite = "tests/server/core/kv.test.ts";
+      await write(fx.bp, suite, "// version 1\n");
+      await commitAll(fx.bp, "add the kv suite");
+      await write(fx.child, suite, "// version 1\n// ours\n");
+      await editConfig(fx.child, (config) => (config.additional_exclusions = [suite]));
+      await write(fx.bp, suite, "// version 2\n");
+      await commitAll(fx.bp, "change the kv suite");
+      await runSync(fx.child, { mode: "apply", skipConflicts: false, force: false });
+      await editConfig(fx.child, (config) => (config.additional_exclusions = []));
+
+      const clone = join(fx.root, "clone");
+      await git(fx.root, "clone", "-q", fx.child, clone);
+      expect(await kinds(clone, fx.bp)).toEqual({});
+
+      // Without a record of what it covered, the plan says that it cannot tell.
+      await editConfig(clone, (config) => delete config.last_sync.rules);
+      const plan = await planUpstream(clone, { dir: fx.bp, owned: false });
+      expect(plan.items.map((i) => i.file)).toEqual([suite]);
+      expect(plan.baseIsExact).toBe(false);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "re-merges against the checkout it writes to, refusing when that no longer merges",
     async () => {
       await write(fx.child, CORE_FILE, coreContent("7", "2"));
       await commitAll(fx.child, "local edit");
-      const plan = await planUpstream(fx.child, fx.bp);
+      const plan = await planUpstream(fx.child, { dir: fx.bp, owned: false });
       expect(plan.items.map((i) => i.outcome.kind)).toEqual(["ready"]);
 
       // groot moves after the plan was listed
@@ -151,7 +206,7 @@ describe("groot upstream engine (integration)", () => {
         rewritten,
       );
 
-      const plan = await planUpstream(fx.child, rewritten);
+      const plan = await planUpstream(fx.child, { dir: rewritten, owned: false });
       expect(plan.items.map((i) => [i.file, i.outcome.kind])).toEqual([[CORE_FILE, "ready"]]);
       await applyUpstream(rewritten, plan.items);
       expect(await readFile(join(rewritten, CORE_FILE), "utf-8")).toBe(coreContent("100", "999"));
