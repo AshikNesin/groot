@@ -36,14 +36,14 @@ function executable(file: string, body: string) {
 const stub = (name: string, body: string) => executable(path.join(bin, name), body);
 
 /** Runs the static gates. Every gate but the scan runs through the stubbed `pnpm`. */
-function staticGates({ base, ci }: { base: string; ci: boolean }) {
+function staticGates({ base, ci }: { base: string; ci?: "CI" | "GITHUB_ACTIONS" }) {
   const { CI: _ci, GITHUB_ACTIONS: _actions, ...env } = process.env;
   const run = spawnSync("node", ["scripts/gates.mjs", "--static"], {
     cwd: root,
     encoding: "utf8",
     env: {
       ...env,
-      ...(ci && { CI: "true" }),
+      ...(ci && { [ci]: "true" }),
       PATH: `${bin}:${env.PATH}`,
       SECRET_SCAN_BASE: base,
     },
@@ -81,20 +81,20 @@ describe("the secret scan among the static gates", () => {
     const before = commit(".gitignore", "node_modules\n");
     const leaked = commit("config.ts", "LEAK\n");
     stub("pnpm", "exit 1");
-    const first = staticGates({ base: before, ci: true });
+    const first = staticGates({ base: before, ci: "CI" });
     expect(first.status).toBe(1);
     expect(first.out).toContain(LEAKS_FOUND);
 
     commit("fixed.ts", "\n");
     stub("pnpm", "exit 0");
-    expect(staticGates({ base: leaked, ci: true })).toMatchObject({ status: 0 });
+    expect(staticGates({ base: leaked, ci: "CI" })).toMatchObject({ status: 0 });
   });
 
   it("finds a secret in a file that is not in git yet", () => {
     installGitleaks();
     const base = commit(".gitignore", "node_modules\n");
     writeFileSync(path.join(root, "draft.ts"), "LEAK\n");
-    const { status, out } = staticGates({ base, ci: false });
+    const { status, out } = staticGates({ base });
     expect(status).toBe(1);
     expect(out).toContain(LEAKS_FOUND);
   });
@@ -103,7 +103,7 @@ describe("the secret scan among the static gates", () => {
     stub("curl", "exit 6");
     stub("gh", "exit 1");
     const base = commit(".gitignore", "node_modules\n");
-    const { status, lastLine } = staticGates({ base, ci: false });
+    const { status, lastLine } = staticGates({ base });
     expect(status).toBe(0);
     expect(lastLine).toMatch(
       /^\d+ of \d+ static gates passed .*SKIPPED here, CI runs it: Secret scan \(gitleaks\)\.$/,
@@ -114,12 +114,14 @@ describe("the secret scan among the static gates", () => {
     stub("curl", "exit 6");
     stub("gh", "exit 1");
     const base = commit(".gitignore", "node_modules\n");
-    const { status, out } = staticGates({ base, ci: true });
-    expect(status).toBe(1);
-    expect(out).toContain("Secret scan (gitleaks) failed");
+    for (const ci of ["CI", "GITHUB_ACTIONS"] as const) {
+      const { status, out } = staticGates({ base, ci });
+      expect(status, ci).toBe(1);
+      expect(out, ci).toContain("Secret scan (gitleaks) failed");
+    }
 
     installGitleaks();
     stub("pnpm", "exit 75");
-    expect(staticGates({ base, ci: true }).out).toContain("Typecheck (server) failed");
+    expect(staticGates({ base, ci: "CI" }).out).toContain("Typecheck (server) failed");
   });
 });

@@ -117,6 +117,7 @@ const secondsSince = (started) => ((performance.now() - started) / 1000).toFixed
 
 function runGates(list, label) {
   const inActions = process.env.GITHUB_ACTIONS === "true";
+  const inCi = inActions || process.env.CI === "true";
   const begun = performance.now();
   const skipped = [];
   for (const gate of list) {
@@ -125,7 +126,7 @@ function runGates(list, label) {
     const status = typeof gate.run === "function" ? gate.run() : sh(gate.run);
     const seconds = secondsSince(started);
     if (inActions) console.log("::endgroup::");
-    if (status === CANNOT_RUN && process.env.CI !== "true") {
+    if (status === CANNOT_RUN && !inCi) {
       console.log(`- ${gate.name} SKIPPED. CI runs it.`);
       skipped.push(gate.name);
       continue;

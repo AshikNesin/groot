@@ -212,8 +212,8 @@ that production requires. If your app requires more, list them in your own
 
 The secret scan comes first because it covers only the commits a push adds. It
 downloads gitleaks once per worktree. When the download fails outside CI, the
-scan is skipped, and the last line of the run says so. In CI (`CI=true`) a
-failed download fails the run.
+scan is skipped, and the last line of the run says so. In CI (`CI=true`
+or `GITHUB_ACTIONS=true`) a failed download fails the run.
 
 `pnpm verify` runs the tests with `CI=true`, so a stray `it.only` fails here
 too. Three differences remain:
