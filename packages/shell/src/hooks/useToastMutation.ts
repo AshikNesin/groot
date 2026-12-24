@@ -36,6 +36,9 @@ export function useToastMutation<TData, TVars>(
 ) {
   return useMutation<TData, Error, TVars>({
     mutationFn,
+    // The default pauses a mutation while the browser is offline: nothing on
+    // screen, then a late write on reconnect. Run it, so it fails and says so.
+    networkMode: "always",
     onSuccess: async (data, vars) => {
       if (config.success) {
         const content =

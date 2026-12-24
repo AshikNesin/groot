@@ -1,12 +1,14 @@
 /**
  * @vitest-environment jsdom
  */
+import { onlineManager } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { useToastMutation } from "@groot/shell/hooks/useToastMutation";
 import { apiClient } from "@groot/shell/lib/api";
+import { OFFLINE_MESSAGE } from "@groot/shell/lib/feedback";
 import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import {
   useCreateFolder,
@@ -77,11 +79,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-describe("a refused mutation says so on screen", () => {
+describe("a failed mutation says so on screen", () => {
   it.each<[string, UseClick, string]>([
     ["useUploadFiles", useUploadClick, "Upload failed"],
     ["useDeleteFiles", useDeleteFilesClick, "Delete failed"],
@@ -98,6 +101,18 @@ describe("a refused mutation says so on screen", () => {
 
     expect(await screen.findByText(title)).toBeInTheDocument();
     expect(screen.getByText("Storage is read-only")).toBeInTheDocument();
+  });
+
+  it("fails at once with the network off, instead of waiting to run on reconnect", async () => {
+    onlineManager.setOnline(false);
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    await clickWith(useDeleteFilesClick);
+
+    expect(await screen.findByText("Delete failed")).toBeInTheDocument();
+    expect(screen.getByText(OFFLINE_MESSAGE)).toBeInTheDocument();
   });
 
   it("useUploadFiles names the files the server could not store in a 200", async () => {

@@ -178,7 +178,7 @@ So an action refuses with words by throwing a plain `Error`, and anything it
 did not word itself falls back to the caller's sentence. `useToastMutation`
 (`@groot/shell/hooks/useToastMutation`) and the jobs `withJobToast` are
 deprecated in favour of `useAction`; both word errors with `describeError`,
-and both always toast a failure.
+and both always toast a failure, an offline one included.
 
 ## App settings
 
