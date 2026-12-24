@@ -25,6 +25,38 @@ describe("the web app", () => {
     ).toBe(200);
   });
 
+  // The code says that the session guard refused, not the route itself. Only the
+  // admin check on the job routes answers the same: mounted outside the guard,
+  // they refuse an admin too, and "mounts /api/v1/jobs/stats" fails.
+  it.each([
+    "/api/v1/todos",
+    "/api/v1/jobs/stats",
+    "/api/v1/storage/files",
+    "/api/v1/settings",
+    "/api/v1/mcp/keys",
+  ])("asks for a session on %s", async (path) => {
+    expect(await api(app, path)).toMatchObject({
+      status: 401,
+      body: { error: { code: "SESSION_INVALID" } },
+    });
+  });
+
+  it.each([
+    "/mcp",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/mcp",
+    "/.well-known/oauth-authorization-server",
+    "/oauth/token",
+    "/oauth/register",
+    "/oauth/revoke",
+  ])("lets an MCP client in a browser call %s", async (path) => {
+    const preflight = await app.request(path, {
+      method: "OPTIONS",
+      headers: { origin: "https://client.example", "access-control-request-method": "POST" },
+    });
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
   it("serves the todo tools over MCP", async () => {
     const { token, email } = await signIn(app);
     const created = await api<{ secret: string }>(app, "/api/v1/mcp/keys", {
