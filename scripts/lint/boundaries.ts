@@ -298,6 +298,24 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     ],
     enabled: true,
   },
+  {
+    id: "R13",
+    kind: "import",
+    scope: "**",
+    // The kit owns the deprecated functions, and its tests cover them.
+    except: ["packages/jobs/**", "tests/**"],
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          regex: `(^@groot/jobs|(^|/)jobs/src)/server(/(index|queue|worker))?${JS_EXTENSION}$`,
+          importNames: ["addJob", "scheduleJob", "registerJobHandler"],
+          message:
+            "R13: a job queued by name can be misspelt, and its payload is never checked. Define it with `defineJob(name, schema, handler)` from @groot/jobs/server, list it in the app's `registerJobs()` call, and queue it with its own `enqueue()` or `schedule()`.",
+        },
+      ],
+    },
+  },
 ];
 
 /** The AGENTS.md rule ids the enabled rules enforce. */

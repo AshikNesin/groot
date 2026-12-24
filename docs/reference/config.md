@@ -101,7 +101,7 @@ startWebApp({ env, db, storage, reportError, clientAddress, rateLimitStore })
     setDb(...)               the Drizzle handle (better-sqlite3 or D1)
     setStorageAdapter(...)   StorageAdapter (local, R2 or memory), if given
     setErrorReporter(...)    Sentry or anything else, if given
-  registerJobHandlers()
+  registerJobs([...])        every job the app runs
   createWebApp({ clientAddress, rateLimitStore })   the Hono app; its own rate-limit counters
 ```
 

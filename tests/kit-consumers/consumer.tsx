@@ -15,6 +15,7 @@
  */
 
 import type { ReactNode } from "react";
+import { z } from "zod";
 
 // The seven capabilities restored by 9e5602a on demonstrated child demand.
 import { Alert, AlertTitle, AlertDescription } from "@groot/ui/alert";
@@ -90,6 +91,7 @@ import {
   type JobSchedule as WireJobSchedule,
 } from "@groot/jobs/server/wire-types";
 import { defaultJobOptions } from "@groot/jobs/server/config";
+import { defineJob, type JobDefinition } from "@groot/jobs/server/define";
 import { getJobs } from "@groot/jobs/server/queries";
 import { addJob, scheduleJob, deleteJob } from "@groot/jobs/server/queue";
 import { registerJobHandler, startWorkers, stopWorkers } from "@groot/jobs/server/worker";
@@ -263,6 +265,7 @@ const checks = {
     canApplyJobAction,
     jobsTable,
     defaultJobOptions,
+    defineJob,
     getJobs,
     createJobSchema,
     registerJobHandler,
@@ -392,6 +395,13 @@ const transitions: JobTransitions = runner.transitions;
 const rerunCopy: Promise<JobRow> = transitions.apply("0", { type: "rerun" });
 const tickOutcome: Promise<JobRow | null> = transitions.apply(jobRow, { type: "succeed" });
 void [rerunCopy, tickOutcome];
+const jobPayload = z.strictObject({ userId: z.number(), dryRun: z.boolean().default(false) });
+export const kitJob: JobDefinition<typeof jobPayload> = defineJob(
+  "kit-job",
+  jobPayload,
+  (job) => job.data.dryRun,
+);
+export const queueKitJob = (): Promise<string> => kitJob.enqueue({ userId: 1 }, { priority: 1 });
 const stats: JobStats = {
   active: 0,
   created: 1,

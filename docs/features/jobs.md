@@ -1,16 +1,17 @@
 # Background jobs
 
-The `jobs` table is the queue. There is no broker and no adapter: `addJob()`
-inserts a row, `runTick()` claims due rows with a single `UPDATE … RETURNING`
-and runs them in-process. On Node a poller calls `runTick()` every few seconds;
-on Cloudflare Workers a cron trigger calls it once a minute; and any write
-that leaves a job `created` and due (`addJob()`, a retry, a resume...) kicks off
-an inline tick so it runs right after the response.
+The `jobs` table is the queue. There is no broker and no adapter: a job's
+`enqueue()` inserts a row, `runTick()` claims due rows with a single
+`UPDATE … RETURNING` and runs them in-process. On Node a poller calls
+`runTick()` every few seconds; on Cloudflare Workers a cron trigger calls it
+once a minute; and any write that leaves a job `created` and due (`enqueue()`,
+a retry, a resume...) kicks off an inline tick so it runs right after the
+response.
 
 Everything lives in `@groot/jobs`: `@groot/jobs/lifecycle` (the state machine),
-`@groot/jobs/server` (queue, transitions, tick, worker, routes, logger, schema) and
-`@groot/jobs/client` (the dashboard). Handlers are app-owned
-(`apps/web/src/server/api/<feature>/<feature>.jobs.ts`).
+`@groot/jobs/server` (`defineJob`, queue, transitions, tick, worker, routes,
+logger, schema) and `@groot/jobs/client` (the dashboard). Job definitions are
+app-owned (`apps/web/src/server/api/<feature>/<feature>.jobs.ts`).
 
 ## Tables (`packages/jobs/src/server/schema.ts`)
 
@@ -62,13 +63,14 @@ name, data, priority and retry settings and a `retryCount` of 0.
 Every write to a job row goes through one module, so the rules above live in
 one place:
 
-- `enqueue(spec)` is the only insert into `jobs`: `addJob()`, schedule fires
-  and `rerun` all use it, with the same defaults (`defaultJobOptions()`).
+- `enqueue(spec)` is the only insert into `jobs`: a definition's `enqueue()`,
+  schedule fires and `rerun` all use it, with the same defaults
+  (`defaultJobOptions()`).
 - `apply(job | jobId, event)` runs one event as one compare-and-set
   `UPDATE … RETURNING`. Operator events are the lifecycle actions (`retry`,
   `rerun`, `resume`, `cancel`, `delete`) and throw the `404` / `400` above.
-  Tick events (`succeed`, `fail`, `timeout`) return the updated row, or `null`
-  when the job moved on meanwhile.
+  Tick events (`succeed`, `fail`, `reject`, `timeout`) return the updated row,
+  or `null` when the job moved on meanwhile.
 - `claim(names, limit)` moves due jobs to `active` for the tick.
 
 It also owns the **retry policy**, the same for a handler that throws and for
@@ -78,7 +80,9 @@ goes back to `created` with `runAt = now + retryDelay × 2^retryCount` seconds
 error line goes to `job_logs` ("Job <name> failed" or "Job <name> timed out")
 before the state changes, and the writer that wins the compare-and-set calls
 `reportError()`, so a failure that loses to a cancel, a delete or another
-process is logged but not reported twice.
+process is logged but not reported twice. A payload the schema refuses
+(`reject`) skips the retry policy: the job is `failed` at once, because a retry
+would read the same row.
 
 Whenever an event lands a job in `created` with `runAt ≤ now`, the module
 nudges the [inline tick](#who-calls-the-tick). Use the queue functions, or
@@ -86,31 +90,70 @@ nudges the [inline tick](#who-calls-the-tick). Use the queue functions, or
 `getJobById`, `jobNotFound` and `assertJobName` are what the queue and routes
 use.
 
-## Handlers
+## Defining a job
 
-A handler is an async function of a `JobContext<T>`. Whatever JSON-serialisable
-value it returns is stored as `job.output`. Copy
-[`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts), which has two
-handlers and the `registerTodoJobs()` that registers them.
+`defineJob(name, schema, handler)` holds everything about one job: its name, the
+Zod schema of its payload, and the handler. Copy
+[`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts), which defines
+two.
 
-`JobContext<T>` is `{ id, name, data, attempt, logger }` (`attempt` is 1 for the
-first run, 2 for the first retry).
+The schema describes an object. The queue parses a payload with it twice, when
+the job is queued and again when the worker reads the row, and a missing payload
+is parsed as `{}`. The handler gets the parsed value, with defaults filled in,
+as `job.data`. The row holds JSON, so take a date as an ISO string
+(`z.iso.datetime()`): `enqueue()` refuses a `Date`. Use `z.strictObject()` to
+refuse misspelt fields too.
 
-Call your `register…Jobs()` from `registerJobHandlers()` in
-`apps/web/src/server/app.ts`; `startWebApp()`, the one boot sequence both
-entries run, calls it before the poller or the first cron tick. Registering a
-name again replaces its handler. Any non-empty name works (routes address a job
-by its id, never its name). A job whose name has no registered handler is
-accepted but never claimed, and stays `created` until one is registered.
+The handler is an async function of a `JobContext<T>`:
+`{ id, name, data, attempt, logger }` (`attempt` is 1 for the first run, 2 for
+the first retry). Whatever JSON-serialisable value it returns is stored as
+`job.output`.
+
+### Registering
+
+List the definition in the `registerJobs([...])` call in `startWebApp()`
+(`apps/web/src/server/app.ts`), the one boot sequence both entries run. Call it
+once, with every job. Any non-empty name works (routes address a job by its id,
+never its name), and two jobs cannot share one.
+
+A definition that is not in the list fails:
+
+- `registerJobs()` throws when the app imports a definition it was not given, so
+  the server does not start and no server test runs.
+- `tests/server/jobs/registration.test.ts` finds a definition in a file the app
+  never imports. It loads each `.ts` file under `apps/web/src` and
+  `packages/*/src` that mentions `defineJob`, and fails on a job the app does
+  not register. Keep definitions in those folders.
+
+### Changing a payload
+
+Rows queued by the previous release are parsed with the new schema. One that no
+longer parses is `failed` on its first run, without retries, and its error names
+the field: `Invalid payload for job "digest". data.userId: Invalid input:
+expected number, received undefined`. The handler never sees it. Retry, resume
+and rerun refuse such a job too (`400`, `JOB_PAYLOAD_INVALID`).
+
+A saved schedule keeps its stored payload. When the new schema refuses that
+payload, every fire queues a job that fails, until you call `schedule()` again
+with a valid one.
+
+To keep queued rows and saved schedules valid, add a field with `.optional()` or
+`.default()`. That covers a row without the field. The schema still refuses a
+row that holds `null` or a string such as `"30"` for a number, one outside a new
+limit, and, under `z.strictObject()`, one with an extra field.
+
+### Queueing from a process that runs no jobs
+
+A process that never calls `registerJobs()` can still import a definition and
+call `enqueue()`. The payload is checked, the row is inserted, and the process
+that registers the job runs it. Importing a definition loads what its file
+imports, so load a heavy dependency inside the handler with `await import()`.
 
 ## Queueing and managing
 
 ```ts
-import { addJob, scheduleJob } from "@groot/jobs/server";
-
-await addJob("send-digest", { userId: 1 });
-await addJob(
-  "send-digest",
+await sendDigest.enqueue({ userId: 1 });
+await sendDigest.enqueue(
   { userId: 1 },
   {
     delaySeconds: 60, // or runAt: new Date(...)
@@ -120,16 +163,31 @@ await addJob(
     singletonKey: "user:1", // at most one created/active job per name + key; returns the existing id
   },
 );
-await scheduleJob("todo-cleanup", { daysToKeep: 30 }, "0 3 * * *", { timezone: "Asia/Kolkata" });
+await todoCleanup.schedule({ daysToKeep: 30 }, "0 3 * * *", { timezone: "Asia/Kolkata" });
 ```
 
-| Function                                                                                                                 | Does                                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `addJob(name, data, options?)` → id                                                                                      | Insert a `created` row; triggers an [inline tick](#who-calls-the-tick) when it is due                                               |
-| `scheduleJob(name, data, cron, { timezone? })`                                                                           | Create or replace the one schedule for `name`; replacing keeps `lastRunAt`. A bad cron is a `400` (`JOB_SCHEDULE_VALIDATION_ERROR`) |
-| `cancelScheduledJob(name)`                                                                                               | Delete a schedule; `404` when there is none                                                                                         |
-| `retryJob(id)`, `cancelJob(id)`, `resumeJob(id)`, `rerunJob(id)` → new id, `deleteJob(id)`, `rerunJobs(ids)`             | The [lifecycle](#lifecycle-grootjobslifecycle) actions                                                                              |
-| `getJobs`, `getJobById(id)`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                                              |
+`sendDigest` and `todoCleanup` are definitions. A wrong payload is a type error,
+and a `400` (`JOB_PAYLOAD_INVALID`) at run time.
+
+| Function                                                                                                                 | Does                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `definition.enqueue(data, options?)` → id                                                                                | Insert a `created` row; triggers an [inline tick](#who-calls-the-tick) when it is due                                          |
+| `definition.schedule(data, cron, { timezone? })`                                                                         | Create or replace the job's one schedule; replacing keeps `lastRunAt`. A bad cron is a `400` (`JOB_SCHEDULE_VALIDATION_ERROR`) |
+| `cancelScheduledJob(name)`                                                                                               | Delete a schedule; `404` when there is none                                                                                    |
+| `retryJob(id)`, `cancelJob(id)`, `resumeJob(id)`, `rerunJob(id)` → new id, `deleteJob(id)`, `rerunJobs(ids)`             | The [lifecycle](#lifecycle-grootjobslifecycle) actions                                                                         |
+| `getJobs`, `getJobById(id)`, `getQueueStats`, `getAvailableQueues`, `getScheduledJobs`, `getJobLogs`, `purgeJobsByState` | Queries (`queries.ts`)                                                                                                         |
+
+A process that runs jobs refuses to queue, retry, resume or rerun a job whose
+name it does not register (`400`, `JOB_NOT_REGISTERED`), because the row would
+wait forever. A row that is already `created` under such a name stays there:
+cancel it, or purge the state. Delete the schedule of a job you remove, because
+its fires keep queueing rows.
+
+`addJob(name, data)`, `scheduleJob(name, data, cron)` and
+`registerJobHandler(name, handler)` are the older API by name. They are
+deprecated and unchanged: they check neither the name nor the payload. The
+worker still parses a payload that `addJob()` queued for a defined job. Lint R13
+refuses the three outside `packages/jobs`.
 
 Cron expressions are evaluated by croner. Without a `timezone` they use the
 process's local time zone: UTC on Workers, the host's `TZ` on Node. Pass
@@ -137,12 +195,13 @@ process's local time zone: UTC on Workers, the host's `TZ` on Node. Pass
 
 ## The tick (`packages/jobs/src/server/tick.ts`)
 
-`JobRunner` owns all runner state: the handler registry, the in-flight tick and
-its re-run request, the Node poll timer, and the transitions wired to nudge it.
-`jobRunner` is the process-wide instance; `runTick()`, `tickInFlight()`,
-`registerJobHandler()`, `startWorkers()` and `stopWorkers()` are functions over
-it. `jobRunner.reset()` gives a test fresh state (no handlers, no poller, no
-pending re-run, no housekeeping schedule).
+`JobRunner` owns all runner state: the defined and registered jobs, the
+in-flight tick and its re-run request, the Node poll timer, and the transitions
+wired to nudge it. `jobRunner` is the process-wide instance; `runTick()`,
+`tickInFlight()`, `registerJobs()`, `startWorkers()` and `stopWorkers()` are
+functions over it. `jobRunner.reset()` gives a test of the queue itself fresh
+state (no jobs, no poller, no pending re-run, no housekeeping schedule). A test
+of an app's job leaves the app's registration in place.
 
 One `runTick()` pass:
 
@@ -156,9 +215,11 @@ One `runTick()` pass:
    [retry policy](#transitions-packagesjobssrcservertransitionsts), with its
    backoff, log line and report, as if its handler had thrown.
 3. **Claim** — up to `config.jobs.batchSize` `created` jobs with
-   `runAt ≤ now` and a registered handler, ordered by priority desc, `runAt`,
+   `runAt ≤ now` and a registered name, ordered by priority desc, `runAt`,
    `createdAt`, moved to `active` in one `UPDATE … WHERE id IN (subquery) RETURNING`.
-4. **Run** each claimed job sequentially. Success → `completed` with `output`.
+4. **Run** each claimed job sequentially. The payload is parsed with the job's
+   schema first: one it refuses → `failed`, without retries and without calling
+   the handler. Success → `completed` with `output`.
    A throw → the retry policy: `created` again after a backoff while retries
    remain, otherwise `failed` with the error message.
 5. **Housekeeping**, at most every 10 minutes across every process and
@@ -179,10 +240,10 @@ schedules or housekeeping). `tickInFlight()` waits for both.
 
 | Runtime | Driver                                                                                                                                                                                                                                                                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node    | `startWorkers()` in `entry.node.ts` when `config.jobs.enabled`: one tick immediately, then every `config.jobs.pollIntervalSeconds`; `stopWorkers()` on shutdown waits for the in-flight tick. With no handlers registered it logs an error and does not poll                                                                                            |
+| Node    | `startWorkers()` in `entry.node.ts` when `config.jobs.enabled`: one tick immediately, then every `config.jobs.pollIntervalSeconds`; `stopWorkers()` on shutdown waits for the in-flight tick. With no jobs registered it logs an error and does not poll                                                                                                |
 | Workers | the `scheduled` handler (cron `* * * * *` in `wrangler.jsonc`) → `ctx.waitUntil(runTick())`. It does not read `config.jobs.enabled`; remove the trigger to stop it                                                                                                                                                                                      |
-| Both    | every transition that lands a job in `created`, due, with a handler registered (`addJob()`, `retryJob()`, `resumeJob()`, `rerunJob()`, a schedule fire, a zero-delay retry) runs an inline tick, with schedules and housekeeping skipped, when `config.jobs.enabled` and `config.jobs.runInline` are true; on Workers through the request's `waitUntil` |
-| Tests   | jobs are disabled, so nothing ticks on its own; call `await runTick()` yourself, and `jobRunner.reset()` in `beforeEach`                                                                                                                                                                                                                                |
+| Both    | every transition that lands a job in `created`, due, with its name registered (`enqueue()`, `retryJob()`, `resumeJob()`, `rerunJob()`, a schedule fire, a zero-delay retry) runs an inline tick, with schedules and housekeeping skipped, when `config.jobs.enabled` and `config.jobs.runInline` are true; on Workers through the request's `waitUntil` |
+| Tests   | jobs are disabled, so nothing ticks on its own; call `await runTick()` yourself                                                                                                                                                                                                                                                                         |
 
 Every `config.jobs` key and its default is listed in
 [Config](../reference/config.md#settings); override them in
@@ -204,10 +265,9 @@ tick finishes it.
 
 ## HTTP API (`/api/v1/jobs`, admin session)
 
-**Every route is admin-only.** The API creates jobs with any registered handler
-and payload, replaces schedules and purges the queue, so it answers `403` to a
-session whose account is not an admin (`requireAdmin`). The first account is an
-admin; the dashboard is hidden from, and closed to, everyone else.
+**Every route is admin-only.** The API creates any registered job, replaces
+schedules and purges the queue, so it answers `403` to a session whose account
+is not an admin (`requireAdmin`). The first account is an admin; the dashboard is hidden from, and closed to, everyone else.
 
 | Method | Path                                    | Body / query                                        | Returns                                                         |
 | ------ | --------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
@@ -228,11 +288,16 @@ admin; the dashboard is hidden from, and closed to, everyone else.
 
 `search` on `GET /` matches a substring of the job's name or id,
 case-insensitively, and `total` counts every match. `:jobId` is the job's
-uuid. `options` on `POST /` takes the `addJob()` options except `runAt`, each
+uuid. `POST /` and `POST /schedule` answer `400` for a name nobody registered
+(`JOB_NOT_REGISTERED`; the message lists the registered names) and for `data` the
+job's schema refuses (`JOB_PAYLOAD_INVALID`; `details` names each field, as in
+`data.daysToKeep`). A process that serves this API registers the jobs even when
+`config.jobs.enabled` is false and another process runs them. `options` on
+`POST /` takes the `enqueue()` options except `runAt`, each
 with an upper bound: `retryLimit` at most 100, `retryDelaySeconds` and
 `delaySeconds` at most a year, `priority` within ±1,000,000. One `POST
-/bulk-rerun` names at most 500 jobs. (`addJob()` itself is unchanged: it is
-application code, and the bounds are the route's.) An unknown state is a
+/bulk-rerun` names at most 500 jobs. (`enqueue()` has no such bounds: it is
+application code.) An unknown state is a
 `400`, an unknown job a `404` (`JOB_NOT_FOUND`), an action the job's state does
 not allow a `400`, and a non-admin session a `403`. curl examples are in
 [API requests](../reference/api-requests.md#jobs-admin-session).
@@ -287,7 +352,7 @@ them are separate subpaths (`@groot/jobs/client/useJobActions`,
   2 s while the job is `created` or `active`; polling stops once it finishes.
 
 The todo feature's `todo-cleanup` and `todo-summary` are the reference
-handlers; see [Todos](./todos.md#background-jobs).
+jobs; see [Todos](./todos.md#background-jobs).
 
 ## Good practice
 

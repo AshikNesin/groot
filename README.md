@@ -64,10 +64,10 @@ Request → createApp()                    packages/core/src/app.ts
             └─ service → Drizzle query builder → SQLite
           thrown error → { success: false, error: { code, message, details } }
 
-Jobs      addJob(name, data) → row in `jobs`
+Jobs      defineJob(name, schema, handler).enqueue(data) → row in `jobs`
           runTick(): due schedules → recover stuck → claim batch → run → retry | complete
           Node: startWorkers() polls every 5 s · Workers: cron trigger `* * * * *`
-          addJob() also runs an inline tick (via ctx.waitUntil on Workers)
+          enqueue() also runs an inline tick (via ctx.waitUntil on Workers)
 ```
 
 ### Workspace layout

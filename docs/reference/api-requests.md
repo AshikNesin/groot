@@ -120,8 +120,9 @@ curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs/bulk-rerun \
 curl -H "Authorization: Bearer $TOKEN" -X DELETE $BASE/api/v1/jobs/state/cancelled
 ```
 
-Unknown job names are accepted: the job stays `created` until a handler with
-that name is registered. A bad cron expression → `400`. Which action is
+A job name nobody registered → `400` `JOB_NOT_REGISTERED`, and `data` the job's
+schema refuses → `400` `JOB_PAYLOAD_INVALID` with `details` such as
+`{ "data.daysToKeep": ["…"] }`. A bad cron expression → `400`. Which action is
 allowed from which state is listed in
 [Background jobs](../features/jobs.md#lifecycle-grootjobslifecycle).
 

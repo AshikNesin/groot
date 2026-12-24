@@ -5,6 +5,7 @@ import { ok } from "@groot/core/utils/api-response.utils";
 import { parseBody, parseQuery, parseStringParam } from "@groot/core/utils/controller.utils";
 import * as queue from "./queue";
 import * as queries from "./queries";
+import { jobRunner } from "./tick";
 import { jobNotFound } from "./transitions";
 import {
   bulkRerunSchema,
@@ -15,10 +16,9 @@ import {
 } from "./validation";
 
 /**
- * The jobs dashboard's API, `/api/v1/jobs`: admin-only. It creates jobs with
- * any registered handler and payload, rewrites schedules and purges the queue,
- * so a session that is merely signed in is refused here (`403`), whichever app
- * mounts this router.
+ * The jobs dashboard's API, `/api/v1/jobs`: admin-only. It creates any
+ * registered job, rewrites schedules and purges the queue, so a session that is
+ * merely signed in is refused here (`403`), whichever app mounts this router.
  */
 export const jobRoutes = new Hono<AppEnv>();
 
@@ -26,7 +26,8 @@ jobRoutes.use(requireAdmin);
 
 jobRoutes.post("/", async (c) => {
   const { jobName, data, options } = await parseBody(c, createJobSchema);
-  const jobId = await queue.addJob(jobName, data, options);
+  await jobRunner.assertAccepts(jobName, data);
+  const { id: jobId } = await jobRunner.transitions.enqueue({ ...options, name: jobName, data });
   return ok(c, { jobId, jobName, data }, 201);
 });
 
@@ -40,6 +41,7 @@ jobRoutes.get("/schedule", async (c) => ok(c, await queries.getScheduledJobs()))
 
 jobRoutes.post("/schedule", async (c) => {
   const { jobName, data, cron, options } = await parseBody(c, scheduleJobSchema);
+  await jobRunner.assertAccepts(jobName, data);
   return ok(c, await queue.scheduleJob(jobName, data, cron, options), 201);
 });
 

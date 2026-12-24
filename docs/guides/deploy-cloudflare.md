@@ -12,7 +12,7 @@ entry is `apps/web/src/server/entry.worker.ts`.
 | Database | `better-sqlite3` file                | D1 binding `DB` (`drizzle(env.DB)`)                                                                                     |
 | Uploads  | `./local/uploads`                    | R2 binding `STORAGE` (`r2Storage(env.STORAGE)`)                                                                         |
 | Client   | `dist/client` served by Hono         | Static Assets from `dist/client`, SPA fallback; the paths in `run_worker_first` (`wrangler.jsonc`) hit the Worker first |
-| Jobs     | poller every 5 s                     | cron `* * * * *` → `scheduled` → `runTick()`; `addJob()` also runs a tick through `ctx.waitUntil`                       |
+| Jobs     | poller every 5 s                     | cron `* * * * *` → `scheduled` → `runTick()`; queueing a job also runs a tick through `ctx.waitUntil`                   |
 | Env      | `.env` / platform vars               | `vars` in `wrangler.jsonc` + `wrangler secret put`                                                                      |
 | Errors   | `@sentry/node`, from `config.sentry` | `@sentry/cloudflare` (`withSentry`), from `config.sentry`                                                               |
 | Logs     | stdout                               | Workers Logs (`observability.enabled`)                                                                                  |

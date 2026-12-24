@@ -2,6 +2,7 @@ export * from "../lifecycle";
 export * from "./schema";
 export * from "./types";
 export * from "./config";
+export * from "./define";
 export * from "./queue";
 export * from "./queries";
 export * from "./worker";

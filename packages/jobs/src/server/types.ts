@@ -1,3 +1,4 @@
+import type { ZodType } from "zod";
 import type { Logger } from "@groot/core/logger";
 
 export type { Job, NewJob, JobSchedule, JobLog } from "./schema";
@@ -17,6 +18,16 @@ export interface JobContext<T = unknown> {
 
 /** A handler may return a JSON-serialisable value; it is stored as the job's `output`. */
 export type JobHandler<T = unknown, R = unknown> = (job: JobContext<T>) => Promise<R> | R;
+
+/** A payload is an object, so a later version can add a field to it. */
+export type JobPayloadSchema = ZodType<object, object>;
+
+/** What the runner needs of a job. `registerJobHandler()` leaves out the schema. */
+export interface RegisteredJob {
+  readonly name: string;
+  readonly schema?: JobPayloadSchema;
+  readonly handler: JobHandler<never>;
+}
 
 export interface SendJobOptions {
   /** Retries after the first failure. Defaults to `config.jobs.retryLimit`. */

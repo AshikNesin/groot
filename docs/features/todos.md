@@ -14,12 +14,11 @@ build a new feature the same way, follow
 | [`todo.service.ts`](../../apps/web/src/server/api/todo/todo.service.ts) | Drizzle queries, `Boom` errors, and the one place that completes a todo |
 | [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts)   | The Hono router, mounted at `/api/v1/todos`                             |
 | [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts)         | The `list_todos`, `create_todo` and `set_todo_completed` tools          |
-| [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts)       | The `todo-cleanup` and `todo-summary` handlers                          |
+| [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts)       | The `todo-cleanup` and `todo-summary` jobs                              |
 
 [`app.ts`](../../apps/web/src/server/app.ts) mounts the router on the protected
-sub-app, which runs `requireSession`, and calls `registerTodoJobs()` before the
-first tick. [`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts) registers
-the tools.
+sub-app, which runs `requireSession`, and passes both jobs to `registerJobs()`.
+[`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts) registers the tools.
 
 ## API
 
@@ -55,19 +54,19 @@ with status `400`; an id that is not a positive integer (`abc`, `0`) is also
 
 ## Background jobs
 
-| Job            | Data                             | Does                                                                                                            |
-| -------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `todo-cleanup` | `{ daysToKeep?: number }`        | Deletes todos completed (`completedAt`) more than `daysToKeep` days ago (30); returns `{ deleted, daysToKeep }` |
-| `todo-summary` | `{ includeCompleted?: boolean }` | Counts todos; returns `{ total, completed, pending }`. `includeCompleted` is only logged                        |
+| Job            | Data                             | Does                                                                                                                                |
+| -------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `todo-cleanup` | `{ daysToKeep?: number }`        | Deletes todos completed (`completedAt`) more than `daysToKeep` days ago (0 to 36500, default 30); returns `{ deleted, daysToKeep }` |
+| `todo-summary` | `{ includeCompleted?: boolean }` | Counts todos; returns `{ total, completed, pending }`. `includeCompleted` is only logged                                            |
 
-Queue one with `addJob("todo-cleanup", { daysToKeep: 45 })` or
+Queue one with `todoCleanup.enqueue({ daysToKeep: 45 })` or
 `POST /api/v1/jobs`; see [Background jobs](./jobs.md).
 
 ## Tests
 
 - `tests/server/api/todos.test.ts`: the CRUD cycle, the update and delete race, and validation, through `app.request()`
 - `tests/server/api/mcp.test.ts`: the todo tools through the SDK's client
-- `tests/server/app/todo.jobs.test.ts`: the job handlers via `addJob()` + `runTick()`
+- `tests/server/app/todo.jobs.test.ts`: the jobs through `enqueue()`, the jobs API and `runTick()`, as the app registers them
 
 ## Client
 

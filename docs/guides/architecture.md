@@ -26,7 +26,7 @@ packages/core/src/                 # Boilerplate (synced)
 packages/jobs/src/server/          # queue, transitions, tick (runner), worker, dashboard API — see features/jobs.md
 
 apps/web/src/server/               # App-owned (not synced)
-├── app.ts                         # startWebApp(): bootstrap + register job handlers + createWebApp()
+├── app.ts                         # startWebApp(): bootstrap + registerJobs() + createWebApp()
 ├── config.ts                      # defineConfig() overrides
 ├── entry.node.ts · entry.worker.ts
 ├── db/schema.ts                   # app tables; drizzle-kit entry (re-exports core + jobs tables)
@@ -105,7 +105,7 @@ config → logger → db → storage → error reporter (see
 [boot order](../reference/config.md#boot-order)). Nothing calls it directly:
 both entries, `scripts/seed.ts` and the test setup go through
 `startWebApp(runtime)` in `apps/web/src/server/app.ts`, which adds the app
-config, registers the job handlers and builds the app. A runtime supplies only
+config, registers the jobs and builds the app. A runtime supplies only
 its env source and adapters:
 
 |                | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                                       |
@@ -199,10 +199,11 @@ works but is deprecated.
 
 ## Background jobs
 
-The `jobs` table is the queue. `addJob()` inserts a row; `runTick()` claims and
-runs due rows; the Node poller or the Workers cron trigger calls it. Handlers
-are registered by `startWebApp()`: add a feature's registration to
-`registerJobHandlers()` in `apps/web/src/server/app.ts`. Details in [Background jobs](../features/jobs.md).
+The `jobs` table is the queue. `defineJob()` holds a job's name, payload schema
+and handler. Its `enqueue()` inserts a row; `runTick()` claims due rows, parses
+each payload and runs the handler; the Node poller or the Workers cron trigger
+calls it. Add a feature's jobs to the `registerJobs()` call in
+`apps/web/src/server/app.ts`. Details in [Background jobs](../features/jobs.md).
 
 ## Logging and request context
 

@@ -5,7 +5,7 @@ import { Boom } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { jobSchedules, type JobSchedule } from "./schema";
 import { jobRunner } from "./tick";
-import { assertJobName } from "./transitions";
+import { assertJobName, getJobById } from "./transitions";
 import type { BulkRerunResult, ScheduleJobOptions, SendJobOptions } from "./types";
 
 /**
@@ -14,7 +14,11 @@ import type { BulkRerunResult, ScheduleJobOptions, SendJobOptions } from "./type
  * wrong-state errors, and its inline-tick nudge.
  */
 
-/** Queue a job. Returns its id (the existing one for a pending `singletonKey`). */
+/**
+ * Queue a job by name. Returns its id (the existing one for a pending `singletonKey`).
+ * @deprecated Use the `enqueue()` of a `defineJob()` definition: this checks neither
+ * the name nor the payload.
+ */
 export async function addJob<T = unknown>(
   name: string,
   data: T,
@@ -38,6 +42,8 @@ function assertCron(cron: string, timezone?: string): void {
 /**
  * Create or replace the recurring schedule for `name`. Replacing keeps
  * `lastRunAt`, so editing a schedule does not re-fire a run it already made.
+ * @deprecated Use the `schedule()` of a `defineJob()` definition: this checks neither
+ * the name nor the payload.
  */
 export async function scheduleJob(
   name: string,
@@ -67,8 +73,20 @@ export async function deleteJob(jobId: string): Promise<void> {
   await jobRunner.transitions.apply(jobId, { type: "delete" });
 }
 
+/**
+ * Refuse to put a job back on the queue when no job is registered under its
+ * name, or when that job's schema refuses the stored payload. A process that
+ * registers no jobs cannot tell, so it refuses nothing.
+ */
+async function assertRunnable(jobId: string): Promise<void> {
+  if (jobRunner.handlerNames().length === 0) return;
+  const job = await getJobById(jobId);
+  if (job) await jobRunner.assertAccepts(job.name, job.data);
+}
+
 /** Put a failed or cancelled job back on the queue. */
 export async function retryJob(jobId: string): Promise<void> {
+  await assertRunnable(jobId);
   await jobRunner.transitions.apply(jobId, { type: "retry" });
 }
 
@@ -77,11 +95,13 @@ export async function cancelJob(jobId: string): Promise<void> {
 }
 
 export async function resumeJob(jobId: string): Promise<void> {
+  await assertRunnable(jobId);
   await jobRunner.transitions.apply(jobId, { type: "resume" });
 }
 
 /** Queue a fresh copy of a finished job. Returns the new job's id. */
 export async function rerunJob(jobId: string): Promise<string> {
+  await assertRunnable(jobId);
   return (await jobRunner.transitions.apply(jobId, { type: "rerun" })).id;
 }
 

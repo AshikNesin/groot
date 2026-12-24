@@ -5,7 +5,7 @@ import { formatJobId } from "./utils";
 import type { Job, JobAction } from "./types";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { useAction } from "@groot/shell/lib/feedback";
+import { toastError, toastSuccess, useAction } from "@groot/shell/lib/feedback";
 
 type JobRef = Pick<Job, "id" | "name">;
 
@@ -83,13 +83,24 @@ export function useJobActions({ onDeleted }: { onDeleted?: () => void } = {}) {
       description: "Each job will be enqueued again as a new job.",
       confirmLabel: "Re-run",
     }),
-    success: (results) => ({
-      title: "Bulk Action Completed",
-      description: `Successfully triggered re-run for ${results.filter((r) => r.success).length} of ${results.length} jobs.`,
-    }),
     errorTitle: "Error",
     fallback: "Failed to re-run jobs",
     invalidate: lists,
+    // The request succeeds even when it refuses some of the jobs, or all of them.
+    onSuccess: (results) => {
+      const refused = results.filter((result) => !result.success);
+      if (refused.length > 0) {
+        toastError(new Error(refused[0]!.error), {
+          title: `Could not re-run ${refused.length} of ${results.length} jobs`,
+          fallback: "Failed to re-run jobs",
+        });
+        return;
+      }
+      toastSuccess({
+        title: "Bulk Action Completed",
+        description: `Successfully triggered re-run for ${results.length} of ${results.length} jobs.`,
+      });
+    },
   });
 
   const purgeState = useAction((state: string) => jobsApi.purgeJobsByState(state), {
