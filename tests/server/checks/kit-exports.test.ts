@@ -15,7 +15,8 @@ import { withRepoCopy } from "./repo-copy";
 
 const repoRoot = process.cwd();
 const SCRIPT = path.join("scripts", "check-kit-exports.ts");
-const TIMEOUT = 60_000;
+// The guard has taken 66 s on a loaded machine.
+const TIMEOUT = 300_000;
 const GIT_IDENTITY = [
   ["-c", "user.name=Dev"],
   ["-c", "user.email=dev@example.com"],

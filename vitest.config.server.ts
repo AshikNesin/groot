@@ -5,6 +5,8 @@ import path from "node:path";
 const rootDir = path.resolve();
 // Most server test files wait on timers and child processes, not the CPU.
 const WORKERS_PER_CORE = 2;
+// Vitest's own 5 s and 10 s fail correct tests while other agents load the machine.
+const LOADED_MACHINE_TIMEOUT_MS = 60_000;
 
 // Never reach real services from tests, whatever the shell exports: with real
 // Pushover keys in the environment, notification tests can send actual
@@ -38,6 +40,8 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./tests/server/setup.ts"],
     maxWorkers: availableParallelism() * WORKERS_PER_CORE,
+    testTimeout: LOADED_MACHINE_TIMEOUT_MS,
+    hookTimeout: LOADED_MACHINE_TIMEOUT_MS,
   },
   resolve: {
     alias: {

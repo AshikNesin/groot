@@ -17,7 +17,8 @@ import { withRepoCopy } from "./repo-copy";
 
 const repoRoot = process.cwd();
 const SCRIPT = path.join("scripts", "check-typecheck-coverage.ts");
-const TIMEOUT = 120_000;
+// The guard has taken 131 s on a loaded machine, and one test runs it twice.
+const TIMEOUT = 600_000;
 
 function runCoverageScript(checkedRepo = repoRoot): {
   status: number | null;
