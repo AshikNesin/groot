@@ -64,9 +64,9 @@ answer the contract, and optionally job handlers and MCP tools. The client
 calls the same contract, so the two cannot drift apart
 ([ADR 0007](../adr/0007-one-contract-per-api-slice.md)).
 [Development workflow](./development.md#adding-a-feature-end-to-end) lists the
-steps; [Todos](../features/todos.md) is the reference module. The kit's auth,
-passkey and jobs routers are still plain Hono routers, which parse and answer
-with these helpers:
+steps; [Todos](../features/todos.md) is the reference module. The kit's auth
+and passkey routers are still plain Hono routers, which parse and answer with
+these helpers:
 
 | Helper (`@groot/core/utils/…`)                    | Does                                                                   |
 | ------------------------------------------------- | ---------------------------------------------------------------------- |
