@@ -28,7 +28,7 @@ R1 to R13 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.                                     | Migrations gate in `scripts/gates.mjs`     |
 | Never edit an applied migration.                                                                | `pnpm check:migrations-immutable`          |
 | A managed-path change adds a changeset or `.no-release/` reason.                                | `pnpm check:changesets`                    |
-| Remove a kit export only in a major, after a deprecation.                                       | `scripts/check-kit-exports.ts`             |
+| Remove or rename a kit export only in a major, after a deprecation.                             | `scripts/check-kit-exports.ts`             |
 | No transactions in `packages/` or server code; D1 has none.                                     | R7                                         |
 | Only `bootstrap()` sets `db`; never open a driver.                                              | R8a, R8b                                   |
 | Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.                                    | `tests/server/setup.ts` freezes `Date`     |

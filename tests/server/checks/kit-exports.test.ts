@@ -7,11 +7,9 @@ import { withRepoCopy } from "./repo-copy";
 /**
  * Kit export guard (scripts/check-kit-exports.ts).
  *
- * The script keeps the explicit exports maps of @groot/ui and @groot/jobs in
- * agreement with their source files and with the imports of the compiled
- * consumer fixture. A new module, a removed subpath, or a fixture that stops
- * exercising a subpath must fail a check, because the fixture is what forces
- * the removal deliberation recorded in AGENTS.md.
+ * A name or an entrypoint that any kit package loses against the merge base
+ * must fail until a changeset ships it in a major. The explicit exports maps of
+ * @groot/ui and @groot/jobs must agree with their source files.
  */
 
 const repoRoot = process.cwd();
@@ -40,35 +38,33 @@ function runGuard(
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 
+/** Commits everything in the copy, so `--base HEAD` compares later edits with it. */
+function commitAll(root: string): void {
+  const git = (...args: string[]) => execFileSync("git", [...GIT_IDENTITY, ...args], { cwd: root });
+  if (!fs.existsSync(path.join(root, ".git"))) {
+    fs.writeFileSync(path.join(root, ".gitignore"), "node_modules\n");
+    git("init", "-q", "-b", "main");
+  }
+  git("add", "-A");
+  git("commit", "-q", "-m", "work");
+}
+
+function edit(root: string, file: string, from: string, to: string): void {
+  const absolute = path.join(root, file);
+  const original = fs.readFileSync(absolute, "utf8");
+  expect(original).toContain(from);
+  fs.writeFileSync(absolute, original.replace(from, to));
+}
+
 describe("kit exports guard", () => {
   it(
-    "agrees with the fixture at head",
+    "passes at head",
     () => {
       const run = runGuard();
       expect(run.stderr).toBe("");
       expect(run.status).toBe(0);
-      expect(run.stdout).toContain("kit exports and consumer fixture agree");
+      expect(run.stdout).toContain("kit exports: no break without a major");
     },
-    TIMEOUT,
-  );
-
-  it(
-    "fails when an exports entry loses its fixture import",
-    () =>
-      withRepoCopy((root) => {
-        const fixture = path.join(root, "tests/kit-consumers/consumer.tsx");
-        const original = fs.readFileSync(fixture, "utf8");
-        // Drop one barrel import so the "." entry stops being exercised.
-        const withoutBarrelImport = original.replace(
-          /import \{ Button as ButtonFromBarrel[^\n]*\n/,
-          "",
-        );
-        expect(withoutBarrelImport).not.toBe(original);
-        fs.writeFileSync(fixture, withoutBarrelImport);
-        const run = runGuard(root);
-        expect(run.status).toBe(1);
-        expect(run.stderr).toContain("public but the kit fixture never imports it");
-      }),
     TIMEOUT,
   );
 
@@ -91,17 +87,8 @@ describe("kit exports guard", () => {
     "fails when a named export on the merge base is removed, unless the removal is approved",
     () =>
       withRepoCopy((root) => {
-        const git = (...args: string[]) =>
-          execFileSync("git", [...GIT_IDENTITY, ...args], { cwd: root, encoding: "utf8" });
-        fs.writeFileSync(path.join(root, ".gitignore"), "node_modules\n");
-        git("init", "-q");
-        git("add", "-A");
-        git("commit", "-q", "-m", "main");
-        const breadcrumb = path.join(root, "packages/ui/src/breadcrumb.tsx");
-        const original = fs.readFileSync(breadcrumb, "utf8");
-        const removed = original.replace(/^ {2}BreadcrumbEllipsis,\n/m, "");
-        expect(removed).not.toBe(original);
-        fs.writeFileSync(breadcrumb, removed);
+        commitAll(root);
+        edit(root, "packages/ui/src/breadcrumb.tsx", "\n  BreadcrumbEllipsis,\n", "\n");
 
         const run = runGuard(root, ["--base", "HEAD"]);
         expect(run.status).toBe(1);
@@ -130,7 +117,8 @@ describe("kit exports guard", () => {
 
         const barrelOnly = approve(barrel);
         expect(barrelOnly.status).toBe(1);
-        expect(barrelOnly.stderr).toContain('"subpath": "@groot/ui/breadcrumb"');
+        expect(barrelOnly.stderr).toContain('@groot/ui/breadcrumb: export "BreadcrumbEllipsis"');
+        expect(barrelOnly.stderr).not.toContain('@groot/ui: export "BreadcrumbEllipsis"');
 
         const packageKeyed = approve(barrel, { package: "@groot/ui" });
         expect(packageKeyed.status).toBe(1);
@@ -163,6 +151,68 @@ describe("kit exports guard", () => {
         );
       }),
     TIMEOUT * 4,
+  );
+
+  it(
+    "fails for a name, a value or a module any package loses, until a changeset ships it in a major",
+    () =>
+      withRepoCopy((root) => {
+        commitAll(root);
+        execFileSync("git", ["checkout", "-q", "-b", "work"], { cwd: root });
+        const utils = "packages/shell/src/lib/utils.ts";
+        edit(root, utils, "export function formatBytes(", "export function formatByteSize(");
+        edit(root, utils, "export { cn }", "export type { cn }");
+        edit(root, "packages/ai/src/index.ts", 'export * from "./prompt";\n', "");
+        fs.rmSync(path.join(root, "packages/core/src/rate-limit/store.ts"));
+        const jwt = "packages/core/src/utils/jwt.utils.ts";
+        edit(root, jwt, "export const generateToken =", "export const makeToken =");
+
+        // Still imported as @groot/shell/lib/feedback, so not a removal.
+        const feedback = path.join(root, "packages/shell/src/lib/feedback");
+        fs.mkdirSync(feedback);
+        fs.renameSync(`${feedback}.ts`, path.join(feedback, "index.ts"));
+
+        const changeset = (releases: Record<string, string>) => {
+          fs.mkdirSync(path.join(root, ".changeset"), { recursive: true });
+          const lines = Object.entries(releases).map(([name, type]) => `"${name}": ${type}\n`);
+          fs.writeFileSync(
+            path.join(root, ".changeset/removals.md"),
+            `---\n${lines.join("")}---\n\nRemovals.\n`,
+          );
+          commitAll(root);
+        };
+        const gone = (output: string) =>
+          [...output.matchAll(/^(.+?)(?: \(.*\))? is on \w{7} but gone now\.$/gm)].map(
+            ([, what]) => what,
+          );
+        const shell = [
+          '@groot/shell/lib/utils: export "cn" as a value',
+          '@groot/shell/lib/utils: export "formatBytes"',
+        ];
+        const ai = ['@groot/ai: export "definePrompt"', '@groot/ai: export "PromptDefinition"'];
+        const core = ["@groot/core/rate-limit/store: entrypoint"];
+        const deprecated = ['@groot/core/utils/jwt.utils: export "generateToken"'];
+
+        const uncommitted = runGuard(root, ["--base", "main"]);
+        expect(uncommitted.status).toBe(1);
+        expect(gone(uncommitted.stderr).sort()).toEqual(
+          [...ai, ...core, ...shell, ...deprecated].sort(),
+        );
+
+        changeset({ "@groot/shell": "major", "@groot/core": "major", "@groot/ai": "minor" });
+        const aiMinor = runGuard(root, ["--base", "main"]);
+        expect(aiMinor.status).toBe(1);
+        expect(gone(aiMinor.stderr).sort()).toEqual(ai.sort());
+        expect(aiMinor.stderr).toContain('a changeset with "@groot/ai": major');
+
+        changeset({ "@groot/shell": "major", "@groot/core": "major", "@groot/ai": "major" });
+        const major = runGuard(root, ["--base", "main"]);
+        expect(major.stderr).toBe("");
+        expect(major.status).toBe(0);
+        expect(major.stdout).toContain("no release deprecated them first");
+        expect(gone(major.stdout).sort()).toEqual([...ai, ...core, ...shell].sort());
+      }),
+    TIMEOUT * 2,
   );
 
   it(
