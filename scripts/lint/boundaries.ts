@@ -251,12 +251,8 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     kind: "plugin",
     scope: "**",
     rule: "repo/no-raw-api-client",
-    except: [
-      "packages/shell/src/lib/api.ts",
-      // The one caller, which takes the path and the types from a contract.
-      "packages/shell/src/lib/contract-client.ts",
-      "tests/**",
-    ],
+    // The one caller, which takes the path and the types from a contract.
+    except: ["packages/shell/src/lib/contract-client.ts", "tests/**"],
     enabled: true,
     // Drop this in the next major of the root package, so the rule is an error there too.
     warnInChild: true,

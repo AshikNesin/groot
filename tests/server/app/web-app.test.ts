@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { todos } from "../../../apps/web/src/server/db/schema";
 import { api, createTestApp, signIn } from "../helpers";
@@ -32,6 +32,24 @@ const OPEN = [
   // It takes an OAuth access token or an API key.
   "ALL /mcp",
 ];
+
+/** An MCP client of groot's own server, signed in with an API key. */
+async function connectMcp() {
+  const { token, email } = await signIn(app);
+  const created = await api<{ secret: string }>(app, "/api/v1/mcp/keys", {
+    method: "POST",
+    token,
+    json: { name: "Laptop" },
+  });
+  const client = new Client({ name: "test-client", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL("http://localhost:3000/mcp"), {
+      fetch: async (url, init) => app.request(url.toString(), init),
+      requestInit: { headers: { authorization: `Bearer ${created.body.data!.secret}` } },
+    }),
+  );
+  return { client, email };
+}
 
 /** The kit's own suites mount the kit in an app of their own, so only this one sees groot's. */
 describe("the web app", () => {
@@ -84,19 +102,7 @@ describe("the web app", () => {
   });
 
   it("serves the todo tools over MCP", async () => {
-    const { token, email } = await signIn(app);
-    const created = await api<{ secret: string }>(app, "/api/v1/mcp/keys", {
-      method: "POST",
-      token,
-      json: { name: "Laptop" },
-    });
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL("http://localhost:3000/mcp"), {
-        fetch: async (url, init) => app.request(url.toString(), init),
-        requestInit: { headers: { authorization: `Bearer ${created.body.data!.secret}` } },
-      }),
-    );
+    const { client, email } = await connectMcp();
     expect(client.getServerVersion()?.name).toBe("groot");
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual([
       "whoami",
@@ -111,5 +117,24 @@ describe("the web app", () => {
     const { id } = added.structuredContent as { id: number };
     const [row] = await db.select().from(todos).where(eq(todos.id, id));
     expect(row?.title).toBe("From MCP");
+  });
+
+  it("answers a todo tool with null for a date that cannot be read, as the API does", async () => {
+    const { client } = await connectMcp();
+    const [{ id }] = await db
+      .insert(todos)
+      .values({ title: "Imported", createdAt: sql`'soon'`, updatedAt: sql`'soon'` })
+      .returning({ id: todos.id });
+    const imported = { id, title: "Imported", completed: false, completedAt: null };
+
+    const list = await client.callTool({ name: "list_todos", arguments: {} });
+    expect(list.structuredContent).toEqual({
+      todos: expect.arrayContaining([{ ...imported, createdAt: null, updatedAt: null }]),
+    });
+    const done = await client.callTool({
+      name: "set_todo_completed",
+      arguments: { id, completed: true },
+    });
+    expect(done.structuredContent).toMatchObject({ id, completed: true, createdAt: null });
   });
 });

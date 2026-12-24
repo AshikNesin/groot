@@ -145,5 +145,20 @@ describe("todos API", () => {
     const invalid = await api(app, "/api/v1/todos", { method: "POST", json: { title: "" }, token });
     expect(invalid.status).toBe(400);
     expect(invalid.body.error?.details).toMatchObject({ title: [expect.any(String)] });
+
+    const { body } = await api<Todo>(app, "/api/v1/todos", {
+      method: "POST",
+      json: { title: "Unchanged" },
+      token,
+    });
+    for (const json of [{}, { done: true }]) {
+      const nothing = await api(app, `/api/v1/todos/${body.data!.id}`, {
+        method: "PUT",
+        json,
+        token,
+      });
+      expect(nothing.status).toBe(400);
+      expect(nothing.body.error?.code).toBe("VALIDATION_ERROR");
+    }
   });
 });

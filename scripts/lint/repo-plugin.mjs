@@ -69,7 +69,7 @@ const SESSION_INVALID_MESSAGE =
 
 const API_CLIENT_MODULE = /(^@groot\/shell|(^|\/)shell\/src)\/lib\/api(\.[cm]?[jt]s)?$/;
 const API_CLIENT_MESSAGE =
-  "R17: a call through `apiClient` states its path and its response type by hand, so the client and the server can drift apart (ADR 0007). Declare the endpoint in the slice's `defineContract()`, answer it with `contractRoutes()`, and call it with `contractClient(contract)` from @groot/shell/lib/contract-client. Only `apiClient.onUnauthorized` is used directly.";
+  "R17: a call through `apiClient` states its path and its response type by hand, so the client and the server can drift apart (ADR 0007). Declare the endpoint in the slice's `defineContract()`, answer it with `contractRoutes()`, and call it with `contractClient(contract)` from @groot/shell/lib/contract-client. Only `apiClient.onUnauthorized` is used directly. Import anything else the module exports by its name.";
 
 const APP_BUILDERS = new Set(["createApp", "createWebApp", "startWebApp"]);
 const MOUNT_METHODS = new Set(
@@ -657,44 +657,66 @@ export default {
     },
     /**
      * Any use of `apiClient` but `onUnauthorized`, so a new verb, a destructured
-     * one and an alias are caught too. It must come straight from the api module.
+     * one and an alias are caught too. A re-export of the module is caught where
+     * it is written, so a barrel cannot hand the client on.
      */
     "no-raw-api-client": {
       create(context) {
-        const isApiClient = ({ source }) =>
-          source &&
-          API_CLIENT_MODULE.test(
-            source.value.startsWith(".")
-              ? resolve(context.filename, "..", source.value)
-              : source.value,
+        const isApi = (source) => {
+          const from = source && staticString(source, () => null);
+          return (
+            typeof from === "string" &&
+            API_CLIENT_MODULE.test(
+              from.startsWith(".") ? resolve(context.filename, "..", from) : from,
+            )
           );
+        };
         const report = (node) => context.report({ node, message: API_CLIENT_MESSAGE });
-        const memberOf = (node, name) =>
-          node.parent.type === "MemberExpression" &&
-          node.parent.object === node &&
-          (!name || memberName(node.parent) === name)
-            ? node.parent
-            : null;
-        const checkUse = (client) => {
-          if (!memberOf(client, "onUnauthorized")) report(client);
+        const isType = (node) => node.importKind === "type" || node.exportKind === "type";
+        // `import { "apiClient" as http }` names it with a string.
+        const isClient = (name) => (name?.name ?? name?.value) === "apiClient";
+        const isMember = (node) =>
+          node.parent.type === "MemberExpression" && node.parent.object === node;
+        const isAllowedUse = (client) =>
+          client.parent.type === "TSTypeQuery" ||
+          (isMember(client) && memberName(client.parent) === "onUnauthorized");
+        // Of the whole module, only reading an export by name: `api.ApiError`.
+        const isAllowedApiUse = (api) => {
+          const { parent } = api;
+          if (isMember(api)) {
+            const name = memberName(parent);
+            return name === "apiClient" ? isAllowedUse(parent) : name !== null;
+          }
+          if (parent.type === "VariableDeclarator" && parent.id.type === "ObjectPattern") {
+            return parent.id.properties.every(
+              ({ key, computed }) => key && !computed && !isClient(key),
+            );
+          }
+          return parent.type === "TSTypeQuery" || parent.type === "TSQualifiedName";
         };
         return {
           ImportDeclaration(node) {
-            if (node.importKind === "type" || !isApiClient(node)) return;
+            if (isType(node) || !isApi(node.source)) return;
             for (const specifier of node.specifiers) {
               const isNamespace = specifier.type === "ImportNamespaceSpecifier";
-              if (!isNamespace && specifier.imported?.name !== "apiClient") continue;
+              if (isType(specifier) || !(isNamespace || isClient(specifier.imported))) continue;
+              const isAllowed = isNamespace ? isAllowedApiUse : isAllowedUse;
               const [variable] = context.sourceCode.getDeclaredVariables(specifier);
               for (const { identifier } of variable.references) {
-                const client = isNamespace ? memberOf(identifier, "apiClient") : identifier;
-                if (client) checkUse(client);
+                if (!isAllowed(identifier)) report(identifier);
               }
             }
           },
+          ImportExpression(node) {
+            if (isApi(node.source)) report(node);
+          },
+          ExportAllDeclaration(node) {
+            if (!isType(node) && isApi(node.source)) report(node);
+          },
           ExportNamedDeclaration(node) {
-            if (!isApiClient(node)) return;
+            if (isType(node) || !isApi(node.source)) return;
             for (const specifier of node.specifiers) {
-              if (specifier.local.name === "apiClient") report(specifier);
+              if (!isType(specifier) && isClient(specifier.local)) report(specifier);
             }
           },
         };

@@ -90,13 +90,13 @@ reads `"false"` as true, and the check cannot see it in
 
 Mounted under `/api/v1/todos`, for signed-in callers.
 
-| Method   | Path   | Body                     | Returns                               |
-| -------- | ------ | ------------------------ | ------------------------------------- |
-| `GET`    | `/`    |                          | `200` todos, newest first             |
-| `POST`   | `/`    | `{ title, completed? }`  | `201` the todo                        |
-| `GET`    | `/:id` |                          | `200` the todo, `404` if none         |
-| `PUT`    | `/:id` | `{ title?, completed? }` | `200` the updated todo, `404` if none |
-| `DELETE` | `/:id` |                          | `204`, `404` if none                  |
+| Method   | Path   | Body                     | Returns                                                         |
+| -------- | ------ | ------------------------ | --------------------------------------------------------------- |
+| `GET`    | `/`    |                          | `200` todos, newest first                                       |
+| `POST`   | `/`    | `{ title, completed? }`  | `201` the todo                                                  |
+| `GET`    | `/:id` |                          | `200` the todo, `404` if none                                   |
+| `PUT`    | `/:id` | `{ title?, completed? }` | `200` the updated todo, `404` if none, `400` with neither field |
+| `DELETE` | `/:id` |                          | `204`, `404` if none                                            |
 
 Validation errors come back as
 `{ success: false, error: { code: "VALIDATION_ERROR", message, details: { title: ["Title is required"] } } }`

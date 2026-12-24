@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { createApp } from "@groot/core/app";
 import { requireSession } from "@groot/core/session";
+import { sql } from "drizzle-orm";
+import { db } from "@groot/core/database";
 import {
   addJob,
   createJobLogger,
   flushJobLogs,
   jobRoutes,
   jobRunner,
+  jobs,
   registerJobHandler,
   runTick,
 } from "@groot/jobs/server";
@@ -301,6 +304,25 @@ describe("jobs API", () => {
     expect(one.status).toBe(200);
     // JSON has no `Infinity`.
     expect(one.body.data).toMatchObject({ retryLimit: null, retryDelay: null, priority: null });
+  });
+
+  it("lists a job whose data is not JSON as the text it holds, and the jobs beside it", async () => {
+    const beside = await addJob("report", {});
+    await db.insert(jobs).values({
+      id: "broken",
+      name: "report",
+      data: sql`'{"half": '`,
+      runAt: new Date(0),
+    });
+
+    const list = await api<{ jobs: { id: string }[] }>(app, "/api/v1/jobs", { token });
+    expect(list.status).toBe(200);
+    expect(list.body.data!.jobs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: beside, data: {} }),
+        expect.objectContaining({ id: "broken", data: '{"half": ' }),
+      ]),
+    );
   });
 
   it("caps how many logs one request returns", async () => {

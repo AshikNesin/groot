@@ -8,10 +8,14 @@ export const createTodoSchema = z.object({
 
 // Not `createTodoSchema.partial()`: that keeps `completed`'s default, so a
 // title-only update would silently reopen a done todo. Omitted means unchanged.
-const updateTodoSchema = z.object({
-  title: z.string().min(1, "Title is required").optional(),
-  completed: z.boolean().optional(),
-});
+const updateTodoSchema = z
+  .object({
+    title: z.string().min(1, "Title is required").optional(),
+    completed: z.boolean().optional(),
+  })
+  .refine(({ title, completed }) => title !== undefined || completed !== undefined, {
+    message: "Send a title, completed or both",
+  });
 
 export type CreateTodoDTO = z.infer<typeof createTodoSchema>;
 export type UpdateTodoDTO = z.infer<typeof updateTodoSchema>;
