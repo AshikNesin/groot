@@ -171,9 +171,10 @@ function useStorageMutation<TData, TVars>(
   const queryClient = useQueryClient();
   return useToastMutation(write, {
     error,
-    onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: storageKeys.root });
+    onSuccess: async (data) => {
+      const refetched = queryClient.invalidateQueries({ queryKey: storageKeys.root });
       onSuccess?.(data);
+      await refetched;
     },
   });
 }

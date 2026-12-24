@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -9,7 +9,12 @@ import { MemoryRouter } from "react-router-dom";
 import { GrootUIProvider } from "@groot/ui/provider";
 import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import { Storage } from "@groot/shell/pages/storage/Storage";
-import type { StorageFile as FileInfo } from "@groot/shell/pages/storage/hooks/useStorage";
+import {
+  storageKeys,
+  useDeleteFiles,
+  useStorageFiles,
+  type StorageFile as FileInfo,
+} from "@groot/shell/pages/storage/hooks/useStorage";
 import { FIXED_NOW } from "../../test-clock";
 
 /** The fake server's objects: key → bytes. Folders are key prefixes, as on an object store. */
@@ -322,6 +327,27 @@ describe("Storage browser", () => {
     expect(requests.filter((r) => r.startsWith("DELETE"))).toEqual([]);
     expect(objects.has("root.txt")).toBe(true);
   });
+});
+
+it("settles a storage write only once the listing shows it", async () => {
+  const client = createShellQueryClient({ queries: { retry: false } });
+  const { result } = renderHook(
+    () => ({ files: useStorageFiles("a/"), deleteFiles: useDeleteFiles() }),
+    {
+      wrapper: ({ children }) => (
+        <ShellQueryProvider client={client}>{children}</ShellQueryProvider>
+      ),
+    },
+  );
+  await waitFor(() => expect(result.current.files.isSuccess).toBe(true));
+
+  let listed: FileInfo[] | undefined;
+  await act(async () => {
+    await result.current.deleteFiles.mutateAsync(["a/one.txt"]);
+    listed = client.getQueryData(storageKeys.files("a/"));
+  });
+
+  expect(listed?.map((file) => file.name)).toEqual(["three.txt", "two.txt"]);
 });
 
 describe("Storage folder download", () => {
