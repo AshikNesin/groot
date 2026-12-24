@@ -56,6 +56,19 @@ child projects; a release that bumps only kit packages creates no new tag.
 | `minor` | New features, non-breaking additions | `feat(ui): add DatePicker component`      |
 | `major` | Breaking changes requiring migration | `feat!: change the logger sink API`       |
 
+### Removing a kit export
+
+`scripts/check-kit-exports.ts` fails a branch that removes or renames a name or
+an entrypoint of a kit package, or turns a value into a type. A removal takes
+two releases:
+
+1. A minor marks the export `@deprecated` and names what replaces it.
+2. A later branch removes it and adds a changeset that names the package `major`.
+
+`scripts/kit-export-removals.json` approves a removal without either step. It is
+only for an export that never shipped in a release, and every entry needs a
+`reason`.
+
 ### Which packages a changeset must name
 
 `pnpm check:changesets` (run in CI against the base branch) fails a branch that

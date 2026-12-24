@@ -214,12 +214,14 @@ export function collect(state) {
     if (name) managedPackages.add(name);
   }
   const coveredPackages = new Set();
+  const majorPackages = new Set();
   const unknownReleases = [];
   for (const entry of state.changesetFiles) {
     if (entry.added) {
       for (const name of parseChangesetReleases(entry.body)) coveredPackages.add(name);
     }
-    for (const [name] of parseChangesetFrontmatter(entry.body)) {
+    for (const [name, type] of parseChangesetFrontmatter(entry.body)) {
+      if (entry.added && type === "major") majorPackages.add(name);
       if (!state.workspacePackages.includes(name)) {
         unknownReleases.push(`.changeset/${entry.name} names unknown package "${name}"`);
       }
@@ -228,6 +230,7 @@ export function collect(state) {
   return {
     managedPackages: [...managedPackages].sort(),
     coveredPackages: [...coveredPackages].sort(),
+    majorPackages: [...majorPackages].sort(),
     reason: state.noReleaseReason ?? null,
     changedManagedFiles: changedManagedFiles.sort(),
     unknownReleases,
