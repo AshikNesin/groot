@@ -82,6 +82,21 @@ describe("kv", () => {
     expect(await ns.take("k")).toBe("v");
   });
 
+  it("loses no update when updates of one key race", async () => {
+    const increment = () => kv.update<number>("count", (n) => (n ?? 0) + 1);
+    await Promise.all([increment(), increment(), increment()]);
+    expect(await kv.get("count")).toBe(3);
+    expect(await increment()).toBe(4);
+  });
+
+  it("updates an expired entry as a missing one", async () => {
+    await kv.set("lapsed", 7, 1);
+    vi.setSystemTime(Date.now() + 5);
+    expect(await kv.update<number>("lapsed", (n) => (n ?? 0) + 1, 1)).toBe(1);
+    vi.setSystemTime(Date.now() + 5);
+    expect(await kv.get("lapsed")).toBeUndefined();
+  });
+
   it("does not take an expired entry", async () => {
     await kv.set("stale", "old", 1);
     vi.setSystemTime(Date.now() + 5);
