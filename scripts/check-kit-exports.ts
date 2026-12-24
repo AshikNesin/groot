@@ -5,8 +5,9 @@
  * ("./*") makes each file under src public.
  *
  * - Removing or renaming an entrypoint or an exported name, or turning a value
- *   into a type, breaks the code that imports it. It needs a changeset, added
- *   by this branch, that names the package `major`.
+ *   into a type, breaks the code that imports it. The export must already be
+ *   `@deprecated` on the merge base, and this branch must add a changeset that
+ *   names the package `major`.
  *   Groot answers for that when it releases the kit. A child project gets the
  *   kit by `pnpm groot:sync`, so its copy is not checked for removals: a sync
  *   across a major would list every one groot already approved.
@@ -79,12 +80,13 @@ function surfaceAt(commit: string): KitSurface {
 }
 
 /**
- * One removal approved without a major: export `name` of `subpath` (such as
+ * A removal that skips the deprecation and the major, because the export never
+ * shipped in a release: export `name` of `subpath` (such as
  * "@groot/ui/breadcrumb"), or "*" for the whole subpath. `until` is the package
  * version ("2.0.0") or the date ("2027-01-31") from which the entry fails, so
  * it is deleted once the removal has shipped.
  */
-type ApprovedRemoval = { subpath: string; name: string; reason: string; until?: string };
+type ApprovedRemoval = { subpath: string; name: string; reason?: string; until?: string };
 
 const VERSION = /^\d+\.\d+\.\d+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -111,6 +113,9 @@ function readApprovedRemovals(packages: KitPackage[]): ApprovedRemoval[] {
         `${label} names no kit subpath. Key it by the public subpath that lost the export, such as "@groot/ui/breadcrumb".`,
       );
       continue;
+    }
+    if (!entry.reason?.trim()) {
+      fail(`${label} has no "reason". Say how you know that no release shipped the export.`);
     }
     const { until } = entry;
     if (until === undefined) continue;
@@ -159,23 +164,18 @@ function findRemovals(base: KitSurface, head: KitSurface): Removal[] {
 }
 
 function checkRemovals(removals: Removal[], base: string, majors: string[]): void {
-  const lines = (list: Removal[]) =>
-    list.map((r) => `${r.subpath}: ${r.what} is on ${base.slice(0, 7)} but gone now.`).join("\n");
-  const inMajor = (r: Removal) => majors.includes(packageOf(r.subpath));
-
-  const rushed = removals.filter((r) => inMajor(r) && !r.deprecated);
-  if (rushed.length > 0) {
-    console.log(
-      `${lines(rushed)}\nA changeset ships these in a major, but no release deprecated them first, so a child project gets no warning.`,
-    );
-  }
-
-  const unapproved = removals.filter((r) => !inMajor(r));
-  if (unapproved.length === 0) return;
-  const packages = [...new Set(unapproved.map((r) => packageOf(r.subpath)))];
-  const releases = packages.map((name) => `"${name}": major`).join(", ");
+  const blocked = removals.flatMap(({ subpath, what, deprecated }) => {
+    const kitPackage = packageOf(subpath);
+    const missing = [
+      ...(deprecated ? [] : ["a release that deprecates it"]),
+      ...(majors.includes(kitPackage) ? [] : [`a changeset with "${kitPackage}": major`]),
+    ];
+    if (missing.length === 0) return [];
+    return `${subpath}: ${what} is on ${base.slice(0, 7)} but gone now. It needs ${missing.join(" and ")}.`;
+  });
+  if (blocked.length === 0) return;
   fail(
-    `${lines(unapproved)}\nRemoving or renaming a kit export breaks the code that imports it. Keep the old name and deprecate it in a minor release, or ship the removal in a major: add a changeset with ${releases}. An export that never shipped in a release can go in ${REMOVALS_FILE} instead, as {"subpath": "...", "name": "<the export, or * for a whole entrypoint>", "reason": "...", "until": "<the next version>"}.`,
+    `${blocked.join("\n")}\nRemoving or renaming a kit export breaks the code that imports it. Keep the old name, deprecate it in a minor release and remove it in the next major. A changeset counts once it is committed. Only an export that never shipped in a release can go in ${REMOVALS_FILE} instead, as {"subpath": "...", "name": "<the export, or * for a whole entrypoint>", "reason": "...", "until": "<the next version>"}.`,
   );
 }
 

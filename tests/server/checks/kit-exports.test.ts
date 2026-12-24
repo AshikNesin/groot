@@ -8,8 +8,9 @@ import { withRepoCopy } from "./repo-copy";
  * Kit export guard (scripts/check-kit-exports.ts).
  *
  * A name or an entrypoint that any kit package loses against the merge base
- * must fail until a changeset ships it in a major. The explicit exports maps of
- * @groot/ui and @groot/jobs must agree with their source files.
+ * must fail, unless main deprecated it and a changeset ships the removal in a
+ * major. The explicit exports maps of @groot/ui and @groot/jobs must agree with
+ * their source files.
  */
 
 const repoRoot = process.cwd();
@@ -124,6 +125,12 @@ describe("kit exports guard", () => {
         expect(packageKeyed.status).toBe(1);
         expect(packageKeyed.stderr).toContain("names no kit subpath");
 
+        const unexplained = approve(barrel, { subpath: "@groot/ui/breadcrumb", reason: " " });
+        expect(unexplained.status).toBe(1);
+        expect(unexplained.stderr).toContain(
+          'entry "BreadcrumbEllipsis" of @groot/ui/breadcrumb has no "reason"',
+        );
+
         expect(approve(barrel, { subpath: "@groot/ui/breadcrumb" }).status).toBe(0);
         expect(approve(barrel, { subpath: "@groot/ui/breadcrumb", until: "99.0.0" }).status).toBe(
           0,
@@ -154,7 +161,7 @@ describe("kit exports guard", () => {
   );
 
   it(
-    "fails for a name, a value or a module any package loses, until a changeset ships it in a major",
+    "fails for a name, a value or a module any package loses, unless main deprecated it and a changeset ships a major",
     () =>
       withRepoCopy((root) => {
         commitAll(root);
@@ -172,45 +179,58 @@ describe("kit exports guard", () => {
         fs.mkdirSync(feedback);
         fs.renameSync(`${feedback}.ts`, path.join(feedback, "index.ts"));
 
-        const changeset = (releases: Record<string, string>) => {
-          fs.mkdirSync(path.join(root, ".changeset"), { recursive: true });
-          const lines = Object.entries(releases).map(([name, type]) => `"${name}": ${type}\n`);
-          fs.writeFileSync(
-            path.join(root, ".changeset/removals.md"),
-            `---\n${lines.join("")}---\n\nRemovals.\n`,
-          );
-          commitAll(root);
-        };
-        const gone = (output: string) =>
-          [...output.matchAll(/^(.+?)(?: \(.*\))? is on \w{7} but gone now\.$/gm)].map(
-            ([, what]) => what,
-          );
-        const shell = [
-          '@groot/shell/lib/utils: export "cn" as a value',
-          '@groot/shell/lib/utils: export "formatBytes"',
+        const undeprecated = [
+          ["@groot/ai", 'export "definePrompt"'],
+          ["@groot/ai", 'export "PromptDefinition"'],
+          ["@groot/core/rate-limit/store", "entrypoint"],
+          ["@groot/shell/lib/utils", 'export "cn" as a value'],
+          ["@groot/shell/lib/utils", 'export "formatBytes"'],
         ];
-        const ai = ['@groot/ai: export "definePrompt"', '@groot/ai: export "PromptDefinition"'];
-        const core = ["@groot/core/rate-limit/store: entrypoint"];
-        const deprecated = ['@groot/core/utils/jwt.utils: export "generateToken"'];
+        const release = "a release that deprecates it";
+        const major = (subpath: string) =>
+          `a changeset with "${subpath.split("/").slice(0, 2).join("/")}": major`;
+        const blocked = (stderr: string) =>
+          [...stderr.matchAll(/^(.+?)(?: \(.*\))? is on \w{7} but gone now\. It needs (.+)\.$/gm)]
+            .map(([, what, needs]) => `${what} needs ${needs}`)
+            .sort();
 
-        const uncommitted = runGuard(root, ["--base", "main"]);
-        expect(uncommitted.status).toBe(1);
-        expect(gone(uncommitted.stderr).sort()).toEqual(
-          [...ai, ...core, ...shell, ...deprecated].sort(),
+        const noChangeset = runGuard(root, ["--base", "main"]);
+        expect(noChangeset.status).toBe(1);
+        expect(blocked(noChangeset.stderr)).toEqual(
+          [
+            ...undeprecated.map(
+              ([subpath, what]) => `${subpath}: ${what} needs ${release} and ${major(subpath)}`,
+            ),
+            `@groot/core/utils/jwt.utils: export "generateToken" needs ${major("@groot/core")}`,
+          ].sort(),
         );
 
-        changeset({ "@groot/shell": "major", "@groot/core": "major", "@groot/ai": "minor" });
-        const aiMinor = runGuard(root, ["--base", "main"]);
-        expect(aiMinor.status).toBe(1);
-        expect(gone(aiMinor.stderr).sort()).toEqual(ai.sort());
-        expect(aiMinor.stderr).toContain('a changeset with "@groot/ai": major');
+        fs.mkdirSync(path.join(root, ".changeset"));
+        fs.writeFileSync(
+          path.join(root, ".changeset/removals.md"),
+          '---\n"@groot/ai": major\n"@groot/core": major\n"@groot/shell": major\n---\n\nRemovals.\n',
+        );
+        commitAll(root);
+        const inMajor = runGuard(root, ["--base", "main"]);
+        expect(inMajor.status).toBe(1);
+        expect(blocked(inMajor.stderr)).toEqual(
+          undeprecated.map(([subpath, what]) => `${subpath}: ${what} needs ${release}`).sort(),
+        );
 
-        changeset({ "@groot/shell": "major", "@groot/core": "major", "@groot/ai": "major" });
-        const major = runGuard(root, ["--base", "main"]);
-        expect(major.stderr).toBe("");
-        expect(major.status).toBe(0);
-        expect(major.stdout).toContain("no release deprecated them first");
-        expect(gone(major.stdout).sort()).toEqual([...ai, ...core, ...shell].sort());
+        // `generateToken` needs no entry: main deprecated it and the major ships it.
+        fs.writeFileSync(
+          path.join(root, "scripts/kit-export-removals.json"),
+          JSON.stringify(
+            undeprecated.map(([subpath, what]) => ({
+              subpath,
+              name: /"(.+)"/.exec(what)?.[1] ?? "*",
+              reason: "Added after the last release.",
+            })),
+          ),
+        );
+        const approved = runGuard(root, ["--base", "main"]);
+        expect(approved.stderr).toBe("");
+        expect(approved.status).toBe(0);
       }),
     TIMEOUT * 2,
   );
