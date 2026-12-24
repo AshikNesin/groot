@@ -7,6 +7,11 @@
  *
  * Everything runs in a temporary directory on a free port, so a server you
  * already run and your data directory are left alone.
+ *
+ * Usage: node scripts/check-pruned-boot.mjs [KEY=value ...]
+ * Each KEY=value is a variable the server also gets. A child project whose
+ * server refuses to start without more of them lists them in its own
+ * `check:boot` package script, which a sync keeps.
  */
 
 import { spawn } from "node:child_process";
@@ -89,6 +94,7 @@ await run("pnpm", ["rebuild"], production);
 const port = await freePort();
 const origin = `http://localhost:${port}`;
 const log = openSync(logFile, "w");
+const extraEnv = Object.fromEntries(process.argv.slice(2).map((arg) => arg.split(/=(.*)/s, 2)));
 // Only these variables: a key from your shell would reach a real service, such
 // as the startup notification, and a setting from it would hide a missing one.
 const server = start(process.execPath, [BUNDLE], {
@@ -102,6 +108,7 @@ const server = start(process.execPath, [BUNDLE], {
     ORIGIN: origin,
     PORT: String(port),
     DATABASE_URL: "file:./tmp/boot.db",
+    ...extraEnv,
   },
   stdio: ["ignore", log, log],
 });

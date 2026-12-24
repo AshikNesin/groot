@@ -29,10 +29,10 @@ function write(file: string, body: string) {
   writeFileSync(path.join(repo, file), body);
 }
 
-function check() {
+function check(...args: string[]) {
   const scratch = path.join(dir, "tmp");
   mkdirSync(scratch, { recursive: true });
-  const run = spawnSync("node", [SCRIPT], {
+  const run = spawnSync("node", [SCRIPT, ...args], {
     cwd: repo,
     encoding: "utf8",
     env: { ...process.env, TMPDIR: scratch },
@@ -83,6 +83,20 @@ describe("check-pruned-boot", () => {
       expect(stderr).toContain("server exited before answering /health");
       expect(stderr).toContain("ENOENT: no such file or directory, open '.env'");
       expect(leftovers).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "gives the server the variables listed as arguments, which a child project's own needs",
+    () => {
+      write("settings.json", "{}");
+      const required =
+        'if (process.env.BILLING_URL !== "https://billing.test/?a=b") throw "unset";';
+      write("dist/server/bundle.js", `${SERVER}${required}`);
+
+      expect(check().status).toBe(1);
+      expect(check("BILLING_URL=https://billing.test/?a=b").status).toBe(0);
     },
     TIMEOUT,
   );
