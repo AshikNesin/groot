@@ -7,8 +7,10 @@ import authRoutes from "@groot/core/auth/auth.routes";
 import passkeyRoutes from "@groot/core/passkey/passkey.routes";
 import storageRoutes from "@groot/core/storage/storage.routes";
 import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
+import { appSettingsContract } from "@groot/core/settings/app-settings.schema";
 import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
 import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
+import { mcpAccountContract } from "@groot/core/mcp/mcp.schema";
 import { registerJobs } from "@groot/jobs/server";
 import { jobRoutes } from "@groot/jobs/server/routes";
 import todoRoutes from "./api/todo/todo.routes";
@@ -57,8 +59,8 @@ export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
       api.route(todosContract.base, todoRoutes);
       api.route("/jobs", jobRoutes);
       api.route("/storage", storageRoutes);
-      api.route("/settings", appSettingsRoutes);
-      api.route("/mcp", mcpAccountRoutes);
+      api.route(appSettingsContract.base, appSettingsRoutes);
+      api.route(mcpAccountContract.base, mcpAccountRoutes);
       app.route("/api/v1", api);
     },
   });

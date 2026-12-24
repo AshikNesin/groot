@@ -14,7 +14,7 @@ made in **Settings → MCP**. Both runtimes serve it: Node and Cloudflare Worker
 | Authorization server      | `packages/core/src/mcp/oauth.service.ts`, `oauth-clients.ts`                    |
 | API keys                  | `packages/core/src/mcp/api-keys.service.ts`                                     |
 | Signed-in management API  | `packages/core/src/mcp/mcp-account.routes.ts` at `/api/v1/mcp`                  |
-| Wire types                | `packages/core/src/mcp/mcp.schema.ts`                                           |
+| Its contract              | `mcpAccountContract` in `packages/core/src/mcp/mcp.schema.ts`                   |
 | Tables                    | `api_keys`, `oauth_clients`, `oauth_grants` in `@groot/core` schema             |
 | Settings → MCP            | `packages/shell/src/components/McpSettings.tsx`                                 |
 | Consent page (`/connect`) | `packages/shell/src/pages/oauth/Consent.tsx`                                    |
