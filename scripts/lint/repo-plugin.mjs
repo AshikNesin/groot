@@ -67,6 +67,10 @@ const SESSION_INVALID_NAMES = new Set(["sessionInvalid", "SESSION_INVALID"]);
 const SESSION_INVALID_MESSAGE =
   "R9: only the session guard (packages/core/src/session/index.ts) throws sessionInvalid() or sets the SESSION_INVALID code, because the client signs the owner out on it. For a wrong password, passkey or other credential failure, throw a plain Boom.unauthorized.";
 
+const API_CLIENT_MODULE = /(^@groot\/shell|(^|\/)shell\/src)\/lib\/api(\.[cm]?[jt]s)?$/;
+const API_CLIENT_MESSAGE =
+  "R17: a call through `apiClient` states its path and its response type by hand, so the client and the server can drift apart (ADR 0007). Declare the endpoint in the slice's `defineContract()`, answer it with `contractRoutes()`, and call it with `contractClient(contract)` from @groot/shell/lib/contract-client. Only `apiClient.onUnauthorized` is used directly.";
+
 const DATE_MUTATORS = new Set([
   "setFullYear",
   "setYear",
@@ -601,6 +605,51 @@ export default {
             sources.forEach(check);
           },
           ImportExpression: check,
+        };
+      },
+    },
+    /**
+     * Any use of `apiClient` but `onUnauthorized`, so a new verb, a destructured
+     * one and an alias are caught too. It must come straight from the api module.
+     */
+    "no-raw-api-client": {
+      create(context) {
+        const isApiClient = ({ source }) =>
+          source &&
+          API_CLIENT_MODULE.test(
+            source.value.startsWith(".")
+              ? resolve(context.filename, "..", source.value)
+              : source.value,
+          );
+        const report = (node) => context.report({ node, message: API_CLIENT_MESSAGE });
+        const memberOf = (node, name) =>
+          node.parent.type === "MemberExpression" &&
+          node.parent.object === node &&
+          (!name || memberName(node.parent) === name)
+            ? node.parent
+            : null;
+        const checkUse = (client) => {
+          if (!memberOf(client, "onUnauthorized")) report(client);
+        };
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === "type" || !isApiClient(node)) return;
+            for (const specifier of node.specifiers) {
+              const isNamespace = specifier.type === "ImportNamespaceSpecifier";
+              if (!isNamespace && specifier.imported?.name !== "apiClient") continue;
+              const [variable] = context.sourceCode.getDeclaredVariables(specifier);
+              for (const { identifier } of variable.references) {
+                const client = isNamespace ? memberOf(identifier, "apiClient") : identifier;
+                if (client) checkUse(client);
+              }
+            }
+          },
+          ExportNamedDeclaration(node) {
+            if (!isApiClient(node)) return;
+            for (const specifier of node.specifiers) {
+              if (specifier.local.name === "apiClient") report(specifier);
+            }
+          },
         };
       },
     },

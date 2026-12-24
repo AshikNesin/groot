@@ -19,7 +19,7 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                              | R5a, R5b, R5c                              |
 | UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; pages use `@groot/ui`. | R10                                        |
 | A `*.schema`, `wire-types` or contract module imports only `zod` and others like it.            | R14                                        |
-| An API slice's server and client share one `defineContract()`; copy todos.                      | `pnpm typecheck`, once both sides use it   |
+| An API slice's server and client share one `defineContract()`, never raw `apiClient`.           | R17, and `pnpm typecheck`                  |
 | Code and every test under `tests/` typecheck.                                                   | `pnpm typecheck`, run by the pre-push hook |
 | No unused file or export.                                                                       | `pnpm check:dead`                          |
 | Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                      |

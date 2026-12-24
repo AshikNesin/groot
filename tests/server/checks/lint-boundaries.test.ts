@@ -705,6 +705,53 @@ const FIXTURES: Record<string, Fixture> = {
       'import { useQuery } from "@tanstack/react-query";\nexport const usePageQuery = useQuery;\n',
     rules: [],
   },
+  // The todos hook as it was before its contract (#211).
+  "apps/web/src/client/pages/r17-fail.ts": {
+    source:
+      'import { apiClient } from "@groot/shell/lib/api";\nexport const listTodos = () => apiClient.get<string[]>("/todos");\n',
+    rules: ["R17"],
+    mentions: "`contractClient(contract)`",
+  },
+  "apps/web/src/client/pages/r17-indirect-fail.ts": {
+    source: `
+import { apiClient as http } from "@groot/shell/lib/api.ts";
+import * as shell from "@groot/shell/lib/api";
+export { apiClient } from "@groot/shell/lib/api";
+const { post } = http;
+const client = http;
+export const calls = [post, client, http["request"], shell.apiClient.postForm];
+`,
+    rules: ["R17", "R17", "R17", "R17", "R17"],
+  },
+  "packages/shell/src/pages/r17-relative-fail.ts": {
+    source:
+      'import { apiClient } from "../lib/api";\nexport const download = () => apiClient.getBlob("/files");\n',
+    rules: ["R17"],
+  },
+  "packages/shell/src/store/r17-pass.ts": {
+    source: `
+import { ApiError, apiClient } from "@groot/shell/lib/api";
+import * as shell from "@groot/shell/lib/api";
+export const stop = [apiClient.onUnauthorized(() => {}), shell.apiClient.onUnauthorized(() => {})];
+export const isRefused = (error: unknown) => error instanceof ApiError || error instanceof shell.NetworkError;
+`,
+    rules: [],
+  },
+  "packages/jobs/src/client/r17-other-client-pass.ts": {
+    source:
+      'import { apiClient } from "./api";\nexport const jobs = () => apiClient.get("/jobs");\n',
+    rules: [],
+  },
+  "packages/shell/src/lib/contract-client.ts": {
+    source:
+      'import { apiClient } from "./api";\nexport const send = () => apiClient.request("GET", "/todos");\n',
+    rules: [],
+  },
+  "tests/client/r17-pass.test.ts": {
+    source:
+      'import { apiClient } from "@groot/shell/lib/api";\nexport const list = () => apiClient.get("/todos");\n',
+    rules: [],
+  },
   // The passkey challenge as c1fdac9 rewrote it: two verifies could both see the key.
   "packages/core/src/passkey/r15-kv-fail.ts": {
     source: `
@@ -905,13 +952,17 @@ export const reset = async () => {
   },
 };
 
-type Diagnostic = { filename: string; message: string; help?: string };
+type Diagnostic = { filename: string; message: string; help?: string; severity: string };
 
-function lint(fixtures: Record<string, { source: string }>, onWorkers?: boolean) {
+function lint(
+  fixtures: Record<string, { source: string }>,
+  onWorkers?: boolean,
+  inChild?: boolean,
+) {
   const dir = mkdtempSync(path.join(tmpdir(), "lint-boundaries-"));
   try {
     const plugin = path.join(repoRoot, "scripts/lint/repo-plugin.mjs");
-    const config = { overrides: boundaryOverrides(plugin, onWorkers) };
+    const config = { overrides: boundaryOverrides(plugin, onWorkers, inChild) };
     writeFileSync(path.join(dir, "boundaries.json"), JSON.stringify(config));
     for (const [file, { source }] of Object.entries(fixtures)) {
       mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
@@ -924,7 +975,7 @@ function lint(fixtures: Record<string, { source: string }>, onWorkers?: boolean)
     const { diagnostics } = JSON.parse(run.stdout) as { diagnostics: Diagnostic[] };
     const findings = new Map<string, string[]>();
     for (const d of diagnostics) {
-      const text = `${d.message} ${d.help ?? ""}`;
+      const text = `${d.severity}: ${d.message} ${d.help ?? ""}`;
       findings.set(d.filename, [...(findings.get(d.filename) ?? []), text]);
     }
     return findings;
@@ -945,6 +996,16 @@ describe("boundary lint rules", () => {
     const fired = texts.map((t) => /\b(R\d+[a-z]?): /.exec(t)?.[1]).toSorted();
     expect(fired, texts.join("\n")).toEqual(rules);
     if (mentions) expect(texts.join("\n")).toContain(mentions);
+  });
+
+  it("only warns about a raw apiClient call in a child project", () => {
+    const file = "apps/web/src/client/pages/r17-fail.ts";
+    const severityIn = (inChild: boolean) =>
+      lint({ [file]: FIXTURES[file] }, true, inChild)
+        .get(file)
+        ?.map((text) => /^(\w+): .*\bR17: /.exec(text)?.[1]);
+    expect(severityIn(false)).toEqual(["error"]);
+    expect(severityIn(true)).toEqual(["warning"]);
   });
 
   describe("server code", () => {

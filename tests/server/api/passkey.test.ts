@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { eq, sql } from "drizzle-orm";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { isoCBOR } from "@simplewebauthn/server/helpers";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
-import { api, createTestApp, signIn } from "../helpers";
+import { api, createTestApp, setAppConfig, signIn } from "../helpers";
 import { createSoftPasskey } from "../fixtures/passkey";
 import { db, passkeys } from "@groot/core/database";
 import { deletePasskey, listPasskeys } from "@groot/core/passkey/passkey.service";
@@ -129,6 +129,21 @@ describe("passkey API", () => {
     );
   });
 
+  it.each([
+    { step: "options", status: 200 },
+    { step: "verify", status: 400 },
+  ])("limits the $step step of a passkey sign-in", async ({ step, status }) => {
+    setAppConfig({ rateLimits: { auth: { windowMs: 60_000, max: 2 } } });
+    onTestFinished(() => setAppConfig());
+    const limited = createTestApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const path = `/api/v1/passkey/login/${step}`;
+      statuses.push((await api(limited, path, { method: "POST", json: {} })).status);
+    }
+    expect(statuses).toEqual([status, status, 429]);
+  });
+
   it("does not reveal which emails belong to accounts that use passkeys", async () => {
     // `allowCredentials` used to list a user's passkeys when their email was
     // sent, and to be empty otherwise: an unauthenticated caller could probe
@@ -217,6 +232,21 @@ describe("passkey API", () => {
       },
     });
     expect(malformed.status).toBe(400);
+  });
+
+  it("answers 400 to a sign-in whose credential id is not text", async () => {
+    const options = await api<{ challenge: string }>(app, "/api/v1/passkey/login/options", {
+      method: "POST",
+      json: {},
+    });
+    const clientDataJSON = clientData(options.body.data!.challenge);
+    const response = { id: {}, rawId: "x", type: "public-key", response: { clientDataJSON } };
+    const verify = await api(app, "/api/v1/passkey/login/verify", {
+      method: "POST",
+      json: { response },
+    });
+    expect(verify.status).toBe(400);
+    expect(verify.body.error?.message).toBe("Invalid WebAuthn response: malformed id");
   });
 
   it("signs in with a passkey, once per challenge", async () => {

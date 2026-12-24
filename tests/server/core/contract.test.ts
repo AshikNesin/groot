@@ -1,3 +1,4 @@
+import { setCookie } from "hono/cookie";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 import { createApp } from "@groot/core/app";
@@ -196,6 +197,29 @@ describe("what the server sends", () => {
     );
     expect(response.status).toBe(500);
     expect(await response.json()).toMatchObject({ success: false });
+  });
+
+  it("signs nobody in when a sign-in does not match the contract", async () => {
+    const signIns = defineContract("/sign-in", {
+      signIn: { route: "POST /", returns: json(accountSchema) },
+    });
+    const routes = contractRoutes(signIns, {
+      signIn: [
+        async (c, next) => {
+          setCookie(c, "visit", "1");
+          await next();
+        },
+        async ({ c }) => {
+          setCookie(c, "token", "session");
+          return { id: 1 } as Account;
+        },
+      ],
+    });
+    const app = createApp({ routes: (hono) => hono.route("/api/v1/sign-in", routes) });
+    const response = await app.request("/api/v1/sign-in", { method: "POST" });
+    expect(response.status).toBe(500);
+    // The middleware's own cookie stays: it may have replaced one that no longer works.
+    expect(response.headers.getSetCookie()).toEqual(["visit=1; Path=/"]);
   });
 });
 

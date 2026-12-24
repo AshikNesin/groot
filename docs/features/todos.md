@@ -39,7 +39,9 @@ that reads a field the response lacks all fail `pnpm typecheck`.
   `z.looseObject()` and `z.custom<T>()` drop nothing.
 - **An answer that does not match its schema is a `500`.** In a list, one bad
   row fails the whole list, so a response schema describes what the table can
-  hold, not what a form accepts: `z.string()`, not `z.string().min(1)`. Where
+  hold, not what a form accepts: `z.string()`, not `z.string().min(1)`, and
+  `z.string().nullable()` for a date, because JSON has `null` for one that cannot
+  be read. Where
   other code can write a row in any shape, such as JSON in the `kv` table, the
   service skips a bad row and logs its key, as `getAll()` in
   [`app-settings.service.ts`](../../packages/core/src/settings/app-settings.service.ts)
@@ -148,4 +150,5 @@ Queue one with `todoCleanup.enqueue({ daysToKeep: 45 })` or
 - The page is one entry in the `PAGES` list in `apps/web/src/client/App.tsx`,
   which gives it the `/todos` route and its navigation entries.
 - `contractClient` sends through `apiClient` (`@groot/shell/lib/api`), which
-  unwraps the `{ success, data }` envelope and throws `ApiError`.
+  unwraps the `{ success, data }` envelope and throws `ApiError`. Lint rule R17
+  refuses a call that goes to `apiClient` directly.

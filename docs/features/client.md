@@ -116,6 +116,9 @@ A feature calls its API through `contractClient(contract)`
 response types from the slice's [contract](./todos.md#the-contract), as the
 kit's own slices do. Import a response type (`SessionUser` from
 `@groot/core/auth/auth.schema`) from beside its contract, never a hand copy.
+**Lint R17** refuses any other use of `apiClient` but `onUnauthorized`. For a
+call that no contract can describe, such as one that sends a header of its own,
+disable the rule on that line and say why.
 
 ## Data fetching
 
@@ -204,7 +207,7 @@ Neither the types nor R16 catch these, so look for them in review:
 - a `queryFn` that catches its own failure and returns `[]`;
 - `error={() => <></>}`, or one that draws the empty state;
 - `queryClient.getQueryData(key) ?? []`, which does not know why it has no data;
-- `queryClient.fetchQuery()` or `apiClient` called in an effect;
+- `queryClient.fetchQuery()` or an API call in an effect;
 - `dataUpdatedAt === 0` read as "nothing yet": it is also 0 after a failure;
 - a list inside an object (`{ jobs, total }`), which has no required `empty`;
 - a dynamic `import("@tanstack/react-query")`.

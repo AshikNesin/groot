@@ -52,6 +52,9 @@ export function contractRoutes<E extends Endpoints>(
     for (const middleware of chain.slice(0, -1)) router.on(method, path, middleware as Middleware);
 
     router.on(method, path, async (c) => {
+      const { returns } = endpoint;
+      // Not for a `Response` of the handler's own: reading `c.res` changes its headers.
+      const cookies = returns.kind === "json" ? c.res.headers.getSetCookie() : [];
       const answer = await handler({
         c,
         params: c.req.param(),
@@ -59,9 +62,17 @@ export function contractRoutes<E extends Endpoints>(
         body: endpoint.body && (await parseBody(c, endpoint.body)),
         form: endpoint.form && (await parseForm(c, endpoint.form)),
       });
-      const { returns } = endpoint;
-      if (returns.kind === "json") return ok(c, toWire(returns.schema, answer), returns.status);
-      return returns.kind === "empty" ? noContent(c) : (answer as Response);
+      if (returns.kind !== "json") {
+        return returns.kind === "empty" ? noContent(c) : (answer as Response);
+      }
+      try {
+        return ok(c, toWire(returns.schema, answer), returns.status);
+      } catch (error) {
+        // Drop the cookies the handler set: a sign-in that fails here must not leave a session.
+        c.header("Set-Cookie", undefined);
+        for (const cookie of cookies) c.header("Set-Cookie", cookie, { append: true });
+        throw error;
+      }
     });
   }
   return router;
