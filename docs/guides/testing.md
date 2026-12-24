@@ -14,6 +14,23 @@ pnpm test:all       # both
 pnpm test:e2e       # Playwright (starts the dev server itself)
 ```
 
+`pnpm test` and `pnpm test:client` take Vitest's flags and file names:
+
+```bash
+pnpm test tests/server/until.test.ts   # one file
+pnpm test --since-last-run             # files whose imports changed since they last ran
+pnpm test --changed                    # files that import uncommitted changes
+pnpm test --changed origin/main        # files that import changes on the branch
+```
+
+Do not put `--` before them. The runner ignores everything after it, so
+`pnpm test -- --changed` runs the whole suite.
+
+The last three follow imports. A change to a module the app loads at boot, such
+as most of `packages/core/src`, selects every server test, because
+`tests/server/setup.ts` boots the app. A change to a script that a test starts
+as a child process selects nothing, so name the test file.
+
 ## Server test setup
 
 `tests/server/setup.ts` runs once per test file and boots the app through the
@@ -164,10 +181,43 @@ CI does not run Playwright.
 
 ## Continuous integration
 
-`.github/workflows/test.yml` runs, in order: a gitleaks scan of the commits
-the PR or push adds (`scripts/secret-scan.sh`), the static gates through
-`pnpm verify:static` (typechecks, lint, and the repo checks listed in
-`scripts/gates.mjs`), server and client tests, `pnpm build`, the runtime dependency closure check, a wrangler dry run, and a pruned
-production boot (tracked files plus `dist` copied to a fresh directory,
-`pnpm install --prod`, `node dist/server/bundle.js`, `/health` answers,
-`SIGTERM` exits within 15 s).
+`.github/workflows/test.yml` prepares the runner and runs `pnpm verify`. Run
+`pnpm verify` before you push, and you run the same checks. The list lives in
+`scripts/gates.mjs`, and the first failure stops the run and prints the command
+that reruns that check alone.
+
+| Order | Checks                                                                                            | Alone                                                                           |
+| ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1     | Static gates: a gitleaks scan (`scripts/secret-scan.sh`), typechecks, lint and the repo checks    | `pnpm verify:static`                                                            |
+| 2     | Server and client tests                                                                           | `pnpm test:all`                                                                 |
+| 3     | The production build, its runtime dependencies, a wrangler dry run and the pruned production boot | `pnpm build`, then `pnpm check:closure`, `pnpm check:worker`, `pnpm check:boot` |
+
+The checks read the working tree, so they judge staged, unstaged and untracked
+files as if you had committed them. A gate that needs a commit gets one from
+`workingTreeCommit()` in `scripts/lib/working-tree.mjs`, which leaves your
+branch and index alone.
+
+The build replaces `dist`, so stop a `pnpm start` that serves from it first.
+
+The pruned production boot copies that commit and `dist` to a temporary
+directory, runs `pnpm install --prod`, and starts `node dist/server/bundle.js`
+on a free port. It passes when `/health` answers, `/` serves the client, and
+the server exits within 15 s of `SIGTERM`. The server gets only the variables
+that production requires. If your app requires more, list them in your own
+`package.json`, which a groot sync keeps:
+
+```json
+"check:boot": "node scripts/check-pruned-boot.mjs BILLING_URL=https://billing.test"
+```
+
+The secret scan comes first because it covers only the commits a push adds. It
+downloads gitleaks once per worktree. When the download fails outside CI, the
+scan is skipped, and the last line of the run says so. In CI (`CI=true`
+or `GITHUB_ACTIONS=true`) a failed download fails the run.
+
+`pnpm verify` runs the tests with `CI=true`, so a stray `it.only` fails here
+too. Three differences remain:
+
+- CI runs Node 24, whatever version you have installed.
+- On a pull request, CI tests your branch merged into the base.
+- CI has no ignored files, so an import of one resolves only on your machine.

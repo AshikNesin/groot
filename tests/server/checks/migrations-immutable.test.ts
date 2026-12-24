@@ -37,7 +37,14 @@ function write(dir: string, files: Files) {
   }
 }
 
-function runGate(branch: Files, { commit = true, base }: { commit?: boolean; base?: string } = {}) {
+function runGate(
+  branch: Files,
+  {
+    commit = true,
+    uncommitted = {},
+    base,
+  }: { commit?: boolean; uncommitted?: Files; base?: string } = {},
+) {
   const dir = mkdtempSync(path.join(tmpdir(), "migrations-immutable-"));
   const git = (...args: string[]) =>
     execFileSync("git", [...GIT_IDENTITY, ...args], { cwd: dir, encoding: "utf8" }).trim();
@@ -52,6 +59,7 @@ function runGate(branch: Files, { commit = true, base }: { commit?: boolean; bas
       git("add", "-A");
       git("commit", "-q", "-m", "branch");
     }
+    write(dir, uncommitted);
     const run = spawnSync("node", [SCRIPT, "--root", dir, "--base", base ?? main], {
       encoding: "utf8",
     });
@@ -93,6 +101,12 @@ describe("check-migrations-immutable", () => {
   it("fails an uncommitted edit, so a local run catches it before commit", () => {
     const { status } = runGate({ [`${DIR}/0000_init.sql`]: "-- edited\n" }, { commit: false });
     expect(status).toBe(1);
+  });
+
+  it("passes once a deleted migration is back on disk, before `git add`", () => {
+    const init = `${DIR}/0000_init.sql`;
+    const { status } = runGate({ [init]: null }, { uncommitted: { [init]: APPLIED[init] } });
+    expect(status).toBe(0);
   });
 
   it("fails a deleted snapshot", () => {

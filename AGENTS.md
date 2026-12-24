@@ -2,8 +2,9 @@
 
 Use **pnpm**, never npm, yarn or a bare `vp`. Run `pnpm install` in each new
 worktree, or its git hooks never run. Pre-commit runs gitleaks and staged lint,
-pre-push runs `pnpm typecheck`, and `pnpm verify:static` runs the gates CI
-runs. Guides start at [`docs/README.md`](./docs/README.md).
+and pre-push runs `pnpm typecheck`. `pnpm verify` runs every check the Tests
+workflow runs, on your working tree with its uncommitted and untracked files.
+Guides start at [`docs/README.md`](./docs/README.md).
 
 ## Rules and their enforcers
 
@@ -24,7 +25,8 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                      |
 | Every GitHub Action is pinned to a commit SHA, never a tag.                                     | `pnpm check:action-pinning`                |
 | UI colors come from design tokens.                                                              | `pnpm check:tokens`                        |
-| A new check is one line in `scripts/gates.mjs`.                                                 | `pnpm check:coverage`                      |
+| A new check is one line in `scripts/gates.mjs`, never a step in `test.yml`.                     | `pnpm check:coverage`                      |
+| The server bundle starts with only production dependencies installed.                           | `pnpm check:boot`, after `pnpm build`      |
 | Add a server path to both `isServerRoute` and `run_worker_first` in `wrangler.jsonc`.           | `scripts/check-server-routes.ts`           |
 | Every key of `envSchema` is in `.env.example`.                                                  | `scripts/check-env-example.ts`             |
 | Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.                                     | Migrations gate in `scripts/gates.mjs`     |
@@ -41,6 +43,7 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Define a job with `defineJob`, list it in `registerJobs()`, queue it with its `enqueue()`.      | R13, and `registerJobs()` fails the boot   |
 | Await or return every promise, Drizzle ones too; `void` only one that reports its own failure.  | `pnpm check`, set in `vite.config.ts`      |
 | A new test fails on the old code and checks an observable result.                               | Testing, below                             |
+| Once authorized, merge when `pnpm verify` passes with nothing SKIPPED. Do not wait for CI.      | `pnpm verify`, `pnpm check:coverage`       |
 | Turn each operator correction into a row here.                                                  | Judgment, see below                        |
 
 Wire types are R1's one exception: `import type` from `@groot/core` or
@@ -66,13 +69,15 @@ layout, and helpers are in [Testing](./docs/guides/testing.md). Run `pnpm test`
 for the server, `pnpm test:client` for the client, and `pnpm test:all` for
 both.
 
-After a change, prefer `pnpm test -- --since-last-run` and
-`pnpm test:client -- --since-last-run` to run only tests whose loaded
+After a change, prefer `pnpm test --since-last-run` and
+`pnpm test:client --since-last-run` to run only tests whose loaded
 files changed since their last run (no Git needed; the first such run
-is a full suite that records those files). Use `pnpm test -- --changed`
-for uncommitted work, or `pnpm test -- --changed origin/main` for
+is a full suite that records those files). Use `pnpm test --changed`
+for uncommitted work, or `pnpm test --changed origin/main` for
 everything on the branch since main (same flags on `pnpm test:client`).
-Before you finish, run `pnpm test:all` once for the whole suite.
+Never put `--` before a flag or a file name: the runner ignores what
+follows it and runs the whole suite.
+Before you finish, run `pnpm verify` once. It runs what CI runs.
 
 Add a test only when the change needs one.
 

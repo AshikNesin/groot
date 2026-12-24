@@ -55,7 +55,7 @@ entry is `apps/web/src/server/entry.worker.ts`.
 ```bash
 pnpm dev:worker                                       # builds the client, runs wrangler dev on http://localhost:8787
                                                       # (local D1 is migrated on the first request)
-pnpm check:worker                                     # dry-run bundle into tmp/worker-build (CI runs this)
+pnpm check:worker                                     # dry-run bundle into tmp/worker-build (`pnpm verify` runs this)
 ```
 
 `wrangler dev` uses `vars` from `wrangler.jsonc`, which set `NODE_ENV=production`,

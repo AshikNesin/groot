@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { DEV_DEFAULTS, defaultDatabaseUrl, parseEnv } from "@groot/core/env";
 
@@ -62,24 +61,6 @@ describe("env", () => {
         }),
       ).toThrow(/ADMIN_AUTH_KEY/);
     }
-  });
-
-  it("boots in production with the keys the CI workflow ships for it", () => {
-    // The step that starts the built bundle carries its own secrets. They are
-    // read from the file itself, so a key that stops clearing the minimum fails here.
-    const workflow = readFileSync(".github/workflows/test.yml", "utf8");
-    const step = workflow.slice(workflow.indexOf("name: Pruned production boot"));
-    const ci = Object.fromEntries(
-      [
-        ...step
-          .slice(step.indexOf("env:"), step.indexOf("run:"))
-          .matchAll(/^\s+([A-Z_]+): (.+)$/gm),
-      ].map(([, key, value]) => [key!, value!]),
-    );
-    expect(Object.keys(ci)).toEqual(
-      expect.arrayContaining(["NODE_ENV", "JWT_SECRET_KEY", "ADMIN_AUTH_KEY", "ORIGIN"]),
-    );
-    expect(() => parseEnv(ci)).not.toThrow();
   });
 
   it("keeps an explicit DATABASE_URL in every environment", () => {

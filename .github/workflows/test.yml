@@ -21,8 +21,6 @@ jobs:
     name: Tests
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: instabox-medium
-    env:
-      NODE_ENV: test
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -39,80 +37,11 @@ jobs:
         # The instabox CI image, unlike ubuntu-latest, ships without ripgrep,
         # which scripts/check-design-tokens.ts shells out to.
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
-      - name: Secret scan (gitleaks)
-        # The pre-commit hook skips gitleaks where it isn't installed.
+      - name: Verify
+        # Every check lives in scripts/gates.mjs, so `pnpm verify` runs the same
+        # ones locally. A step here only prepares the runner.
+        run: pnpm verify
         env:
-          GITLEAKS_VERSION: 8.30.1
-          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-          # gh, the download fallback, needs a token even for a public release.
+          SECRET_SCAN_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          # gh, the secret scan's download fallback, needs a token even for a public release.
           GH_TOKEN: ${{ github.token }}
-        run: |
-          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${asset}"
-          # github.com release-asset downloads 504 at the CDN edge at times
-          # (seen repeatedly 2026-11-08); gh (api.github.com) reaches the same
-          # asset over different routing. Either way the sha256 pin still gates
-          # what runs, so the fallback cannot serve tampered bits.
-          if ! curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 -o "$RUNNER_TEMP/gitleaks.tgz" "$url"; then
-            echo "curl failed for $url, falling back to gh release download"
-            gh release download "v$GITLEAKS_VERSION" -R gitleaks/gitleaks -p "$asset" -O "$RUNNER_TEMP/gitleaks.tgz"
-          fi
-          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
-          bash scripts/secret-scan.sh "$RUNNER_TEMP/gitleaks" "$BASE"
-
-      - name: Static gates (scripts/gates.mjs)
-        run: pnpm verify:static
-
-      - name: Server tests
-        run: pnpm test
-      - name: Client tests
-        run: pnpm test:client
-
-      - name: Build (client + Node server)
-        run: pnpm build
-      - name: Runtime dependency closure
-        run: pnpm check:closure
-      - name: Workers bundle (wrangler dry run)
-        run: pnpm check:worker
-
-      - name: Pruned production boot
-        env:
-          NODE_ENV: production
-          JWT_SECRET_KEY: ci-boot-secret-key-0123456789abcdef0123456789
-          ADMIN_AUTH_KEY: ci-admin-key-0123456789abcdef0123456789
-          RP_ID: localhost
-          ORIGIN: http://localhost:3999
-        run: |
-          set -euo pipefail
-          rm -rf ../pruned-boot && mkdir -p ../pruned-boot
-          tar cf - $(git ls-files) dist | tar xf - -C ../pruned-boot
-          cd ../pruned-boot
-          pnpm install --frozen-lockfile --prod --ignore-scripts
-          pnpm rebuild
-          DATABASE_URL=file:./tmp/boot.db PORT=3999 \
-            node dist/server/bundle.js > boot.log 2>&1 < /dev/null &
-          server_pid=$!
-          for i in $(seq 1 60); do
-            if curl -fsS -m 5 http://localhost:3999/health; then
-              echo "health endpoint answered"
-              curl -fsS -m 5 http://localhost:3999/ | grep -q '<div id="root">' && echo "client served"
-              kill -TERM "$server_pid"
-              for j in $(seq 1 15); do
-                kill -0 "$server_pid" 2>/dev/null || exit 0
-                sleep 1
-              done
-              echo "server still up after 15s of TERM"
-              exit 1
-            fi
-            if ! kill -0 "$server_pid" 2>/dev/null; then
-              echo "server exited before answering /health"
-              cat boot.log
-              exit 1
-            fi
-            sleep 1
-          done
-          echo "server did not answer /health within 60s"
-          cat boot.log
-          exit 1

@@ -60,6 +60,18 @@ describe("check-doc-refs", () => {
     ]);
   });
 
+  it("reads docs that are not in git yet", () => {
+    const draft = path.join(root, "docs/draft.md");
+    writeFileSync(draft, "See [the plan](./plan.md).\n");
+    try {
+      expect(runChecker().lines).toContain(
+        "docs/draft.md:1  missing link docs/plan.md. Fix the path or delete the sentence.",
+      );
+    } finally {
+      rmSync(draft);
+    }
+  });
+
   it("passes once the dead references are fixed", () => {
     writeFileSync(
       path.join(root, "docs/guide.md"),

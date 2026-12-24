@@ -175,7 +175,7 @@ function checkRemovals(removals: Removal[], base: string, majors: string[]): voi
   });
   if (blocked.length === 0) return;
   fail(
-    `${blocked.join("\n")}\nRemoving or renaming a kit export breaks the code that imports it. Keep the old name, deprecate it in a minor release and remove it in the next major. A changeset counts once it is committed. Only an export that never shipped in a release can go in ${REMOVALS_FILE} instead, as {"subpath": "...", "name": "<the export, or * for a whole entrypoint>", "reason": "...", "until": "<the next version>"}.`,
+    `${blocked.join("\n")}\nRemoving or renaming a kit export breaks the code that imports it. Keep the old name, deprecate it in a minor release and remove it in the next major. Only an export that never shipped in a release can go in ${REMOVALS_FILE} instead, as {"subpath": "...", "name": "<the export, or * for a whole entrypoint>", "reason": "...", "until": "<the next version>"}.`,
   );
 }
 
