@@ -37,7 +37,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const missing = undocumentedEnvKeys(keys, readFileSync(file, "utf8"));
   for (const key of missing) {
     console.error(
-      `${EXAMPLE} has no ${key}, which envSchema in packages/core/src/env.ts reads. Add \`${key}=\`, or \`# ${key}=\` to leave it unset.`,
+      `${EXAMPLE} has no ${key}, which envSchema in packages/core/src/env.ts reads. Add \`${key}=\`, or \`# ${key}=\` to leave it unset. A child project that keeps its own template lists ${EXAMPLE} in additional_exclusions in .groot/boilerplate-sync.json.`,
     );
   }
   if (missing.length > 0) process.exit(1);

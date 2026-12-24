@@ -30,16 +30,28 @@ function find<T extends ts.Node>(node: ts.Node, test: (n: ts.Node) => n is T): T
   return test(node) ? node : ts.forEachChild(node, (child) => find(child, test));
 }
 
-/** `mcp.path` as the app config sets it, which is what the server passes to `isServerRoute`. */
-function configuredMcpPath(appConfig: string): string | undefined {
-  const property = (node: ts.Node, name: string) =>
-    find(
-      node,
-      (n): n is ts.PropertyAssignment => ts.isPropertyAssignment(n) && n.name.getText() === name,
-    )?.initializer;
-  const mcp = property(parse(APP_CONFIG, appConfig), "mcp");
-  const value = mcp && property(mcp, "path");
-  return value && ts.isStringLiteralLike(value) ? value.text : undefined;
+/**
+ * `mcp.path` as the app config sets it, which is what the server passes to
+ * `isServerRoute`: a string literal, or the code when it is anything else.
+ */
+function configuredMcpPath(appConfig: string): { path?: string; unreadable?: string } {
+  const named =
+    (name: string) =>
+    (n: ts.Node): n is ts.PropertyAssignment | ts.ShorthandPropertyAssignment =>
+      (ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) &&
+      (ts.isStringLiteralLike(n.name) ? n.name.text : n.name.getText()) === name;
+  const mcp = find(parse(APP_CONFIG, appConfig), named("mcp"));
+  if (!mcp) return {};
+  if (!ts.isPropertyAssignment(mcp) || !ts.isObjectLiteralExpression(mcp.initializer)) {
+    return { unreadable: mcp.getText() };
+  }
+  const { properties } = mcp.initializer;
+  const value = properties.find(named("path")) ?? properties.find(ts.isSpreadAssignment);
+  if (!value) return {};
+  if (ts.isPropertyAssignment(value) && ts.isStringLiteralLike(value.initializer)) {
+    return { path: value.initializer.text };
+  }
+  return { unreadable: value.getText() };
 }
 
 /**
@@ -119,10 +131,16 @@ export function serverRouteProblems(files: {
   wrangler: string;
   appConfig: string;
 }): string[] | undefined {
-  const server = serverRoutes(files.routes, configuredMcpPath(files.appConfig));
+  const mcp = configuredMcpPath(files.appConfig);
+  const server = serverRoutes(files.routes, mcp.path);
   if (!server || !files.wrangler) return undefined;
   const worker = workerFirstPaths(files.wrangler);
   if (!worker) return [];
+  if (mcp.unreadable) {
+    return [
+      `${APP_CONFIG} sets the MCP path with \`${mcp.unreadable}\`, which this check cannot read. Write it as a string literal, \`mcp: { path: "/x" }\`, so it can be compared with ${WRANGLER}.`,
+    ];
+  }
   return [
     ...server.unreadable.map(
       (code) =>

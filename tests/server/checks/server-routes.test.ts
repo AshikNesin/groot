@@ -44,6 +44,22 @@ describe("server routes guard", () => {
     expect(problems({ appConfig, wrangler: WRANGLER.replace('"/mcp"', '"/ai/mcp"') })).toEqual([]);
   });
 
+  it("fails an MCP path that is not a literal, whichever path wrangler.jsonc lists", () => {
+    for (const mcp of ["mcp: { path: MCP_PATH }", "mcp: { path }", "mcp: { ...shared }", "mcp"]) {
+      const appConfig = `const MCP_PATH = "/ai/mcp";\nexport const appConfig = defineConfig({ ${mcp} });`;
+      for (const wrangler of [WRANGLER, WRANGLER.replace('"/mcp"', '"/ai/mcp"')]) {
+        expect(problems({ appConfig, wrangler })).toEqual([
+          expect.stringContaining("Write it as a string literal"),
+        ]);
+      }
+    }
+  });
+
+  it("keeps the default MCP path when the app config sets other mcp options", () => {
+    const appConfig = `export const appConfig = defineConfig({ mcp: { legacyClients: false } });`;
+    expect(problems({ appConfig })).toEqual([]);
+  });
+
   it("fails a condition it cannot compare instead of skipping it", () => {
     const routes = ROUTES.replace("return ", "return /^\\/v\\d/.test(path) || ");
     expect(problems({ routes })).toEqual([expect.stringContaining("cannot mirror")]);
