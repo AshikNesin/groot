@@ -12,7 +12,7 @@ R1 to R12 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Rule                                                                                            | Enforcer                                   |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | Packages never import from `apps/`.                                                             | R1                                         |
-| `packages/core/src` uses Web APIs, not `node:` modules.                                         | R2                                         |
+| Server code and `packages/` use Web APIs, never `node:` modules; they also run on Workers.      | R2                                         |
 | Read env through core `env`, never `process.env`.                                               | R3                                         |
 | Import `cn` from `@groot/ui/lib/utils`.                                                         | R4                                         |
 | Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                              | R5a, R5b, R5c                              |
@@ -29,7 +29,7 @@ R1 to R12 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Never edit an applied migration.                                                                | `pnpm check:migrations-immutable`          |
 | A managed-path change adds a changeset or `.no-release/` reason.                                | `pnpm check:changesets`                    |
 | Remove a kit export only in a major, after a deprecation.                                       | `scripts/check-kit-exports.ts`             |
-| No transactions in `packages/`; D1 has none.                                                    | R7                                         |
+| No transactions in `packages/` or server code; D1 has none.                                     | R7                                         |
 | Only `bootstrap()` sets `db`; never open a driver.                                              | R8a, R8b                                   |
 | Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.                                    | `tests/server/setup.ts` freezes `Date`     |
 | Only the session guard sets the `SESSION_INVALID` code.                                         | R9                                         |
@@ -43,9 +43,10 @@ Wire types are R1's one exception: `import type` from `@groot/core` or
 types once in a web-neutral leaf module (a `*.schema.ts` or `wire-types.ts`),
 with dates as ISO strings, and import them instead of copying a response type.
 
-An app that runs only on Node may use a sync `db.transaction()` with no `await`
-inside in `apps/`; code that also runs on Workers uses single statements,
-`RETURNING`, compare-and-set updates or idempotent retries.
+D1 has no transactions, so `db.transaction()` does not compile. Use single
+statements, `RETURNING`, compare-and-set updates or idempotent retries. An app
+that runs only on Node, with its Workers entry deleted, calls `nodeDb()` from
+`@groot/core/database/node` for a sync `transaction()` with no `await` inside.
 
 When the operator corrects an agent, fix the mistake and add its row. If the
 row was already here with no enforcer, fix it higher (structure, type, lint,

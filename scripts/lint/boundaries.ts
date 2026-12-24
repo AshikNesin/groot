@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { builtinModules } from "node:module";
 
 /**
@@ -19,6 +20,8 @@ type BoundaryRule = {
   id: string;
   except?: string[];
   enabled: boolean;
+  /** Applies only when the app has a Workers entry. */
+  workersOnly?: boolean;
 } & (
   | { kind: "import"; scope: Scope; restrict: ImportRestriction }
   | { kind: "plugin"; scope: string; rule: `repo/${string}`; options?: Record<string, string> }
@@ -29,8 +32,15 @@ const bareBuiltins = [
   ...new Set(builtinModules.filter((m) => !m.startsWith("node:")).map((m) => m.split("/")[0])),
 ].filter((m) => !R2_ALLOWED.includes(m));
 
-const R2_MESSAGE =
-  "R2: packages/core/src stays runtime-neutral (AGENTS.md). Use Web APIs (crypto.subtle, fetch, TextEncoder), or move Node-only code to packages/core/src/database/node.ts, packages/core/src/storage/node.ts or apps/web/src/server/entry.node.ts.";
+const WORKER_ENTRY = "apps/web/src/server/entry.worker.ts";
+
+/** The files that run only on Node: exempt from R2 and R7, and R2 stops other code importing them. */
+const NODE_FILES = [
+  "packages/core/src/database/node.ts",
+  "packages/core/src/storage/node.ts",
+  "apps/web/src/server/db/node.ts",
+  "apps/web/src/server/entry.node.ts",
+];
 
 const DRIZZLE_DRIVERS = [
   "better-sqlite3",
@@ -43,6 +53,19 @@ const DRIZZLE_DRIVERS = [
 ].join("|");
 
 const JS_EXTENSION = "(\\.[cm]?[jt]sx?)?";
+
+const R2_MESSAGE = `R2: this code also runs on Cloudflare Workers or in the browser (AGENTS.md). Use Web APIs (crypto.subtle, fetch, TextEncoder), or move Node-only code to one of ${NODE_FILES.join(", ")} and pass it in from the Node entry.`;
+const RUNTIME_NEUTRAL: ImportRestriction = {
+  patterns: [
+    {
+      group: ["node:*", "node:*/**", ...R2_ALLOWED.map((m) => `!node:${m}`)],
+      message: R2_MESSAGE,
+    },
+    { regex: `^(${bareBuiltins.join("|")})(/|$)`, message: R2_MESSAGE },
+    { regex: `(^|/)(entry\\.)?node${JS_EXTENSION}$`, message: R2_MESSAGE },
+  ],
+};
+
 const DRIVER_SPECIFIER = `^(better-sqlite3|node:sqlite|@libsql/.*|drizzle-orm/(${DRIZZLE_DRIVERS}))(/|$)`;
 const DRIVER_MESSAGE =
   "R8a: open no second database driver. Import `db` from @groot/core/database; bootstrap() sets it.";
@@ -51,7 +74,7 @@ const DRIVER_HOMES = [
   "packages/core/src/database/d1.ts",
   "apps/web/src/server/db/**",
   // Workers: the D1 binding only exists per request, so the entry opens it.
-  "apps/web/src/server/entry.worker.ts",
+  WORKER_ENTRY,
   "tests/**",
 ];
 
@@ -74,18 +97,19 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R2",
     kind: "import",
-    scope: "packages/core/src/**",
-    except: ["packages/core/src/database/node.ts", "packages/core/src/storage/node.ts"],
+    scope: "packages/**",
+    except: NODE_FILES,
     enabled: true,
-    restrict: {
-      patterns: [
-        {
-          group: ["node:*", "node:*/**", ...R2_ALLOWED.map((m) => `!node:${m}`)],
-          message: R2_MESSAGE,
-        },
-        { regex: `^(${bareBuiltins.join("|")})(/|$)`, message: R2_MESSAGE },
-      ],
-    },
+    restrict: RUNTIME_NEUTRAL,
+  },
+  {
+    id: "R2",
+    kind: "import",
+    scope: "apps/web/src/server/**",
+    except: NODE_FILES,
+    enabled: true,
+    workersOnly: true,
+    restrict: RUNTIME_NEUTRAL,
   },
   {
     id: "R3",
@@ -189,9 +213,19 @@ const BOUNDARY_RULES: BoundaryRule[] = [
   {
     id: "R7",
     kind: "plugin",
-    scope: "packages/*/src/**",
+    scope: "packages/**",
     rule: "repo/no-package-transaction",
+    except: NODE_FILES,
     enabled: true,
+  },
+  {
+    id: "R7",
+    kind: "plugin",
+    scope: "apps/web/src/server/**",
+    rule: "repo/no-package-transaction",
+    except: NODE_FILES,
+    enabled: true,
+    workersOnly: true,
   },
   {
     id: "R8a",
@@ -281,8 +315,11 @@ type Override = {
   rules: Record<string, unknown>;
 };
 
-export function boundaryOverrides(pluginPath: string): Override[] {
-  const enabled = BOUNDARY_RULES.filter((r) => r.enabled);
+/** An app without a Workers entry runs only on Node, so R2 and R7 skip its server code. */
+const hasWorkerEntry = existsSync(new URL(`../../${WORKER_ENTRY}`, import.meta.url));
+
+export function boundaryOverrides(pluginPath: string, onWorkers = hasWorkerEntry): Override[] {
+  const enabled = BOUNDARY_RULES.filter((r) => r.enabled && (onWorkers || !r.workersOnly));
   const importRules = enabled.filter((r) => r.kind === "import");
   const zones = [...new Set(importRules.flatMap((r) => [r.scope, ...(r.except ?? [])]))];
   for (const zone of zones) {

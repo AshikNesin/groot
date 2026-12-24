@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { boundaryOverrides } from "../../../scripts/lint/boundaries";
 
 const repoRoot = process.cwd();
@@ -134,6 +134,32 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { join } from "node:path/posix";\n',
     rules: ["R2"],
   },
+  "packages/jobs/src/server/r2-jobs-fail.ts": {
+    source: 'export { readFileSync } from "node:fs";\n',
+    rules: ["R2"],
+  },
+  "apps/web/src/server/api/todo/r2-feature-fail.ts": {
+    source: 'export { readFileSync } from "node:fs";\n',
+    rules: ["R2"],
+    mentions: "Cloudflare Workers",
+  },
+  "apps/web/src/server/mcp/r2-dynamic-fail.ts": {
+    source: 'export const load = () => import("node:child_process");\n',
+    rules: ["R2"],
+  },
+  "apps/web/src/server/api/todo/r2-node-db-fail.ts": {
+    source: 'export { nodeDb } from "@groot/core/database/node";\n',
+    rules: ["R2"],
+  },
+  "apps/web/src/server/api/todo/r2-node-file-fail.ts": {
+    source: 'export { openDatabase } from "../../db/node";\n',
+    rules: ["R2"],
+  },
+  "apps/web/src/server/db/node.ts": {
+    source:
+      'export { readFileSync } from "node:fs";\nexport { nodeDb } from "@groot/core/database/node";\n',
+    rules: [],
+  },
   "packages/core/src/auth/r2-allowed-pass.ts": {
     source:
       'export { AsyncLocalStorage } from "node:async_hooks";\nexport { Buffer } from "node:buffer";\n',
@@ -172,7 +198,7 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "packages/jobs/src/r3-import-fail.ts": {
     source: 'import { env } from "node:process";\nexport const url = env.APP_URL;\n',
-    rules: ["R3"],
+    rules: ["R2", "R3"],
   },
   "apps/web/src/server/r3-pass.ts": {
     source:
@@ -329,9 +355,31 @@ const FIXTURES: Record<string, Fixture> = {
       "type Store = { transaction<T>(f: () => T): T };\nexport const run = (store: Store) => store.transaction(() => 1);\n",
     rules: [],
   },
-  "apps/web/src/server/r7-app-pass.ts": {
-    source: 'import { db } from "./db";\nexport const run = () => db.transaction(() => 1);\n',
-    rules: [],
+  "apps/web/src/server/api/todo/r7-feature-fail.ts": {
+    source:
+      'import { db } from "@groot/core/database";\nexport const run = () => db.transaction(() => 1);\n',
+    rules: ["R7"],
+    mentions: "nodeDb()",
+  },
+  // These four narrow or widen `db` to a type that has transaction(), so they compile.
+  "apps/web/src/server/api/todo/r7-typeof-guard-fail.ts": {
+    source:
+      'import { db } from "@groot/core/database";\nexport const run = () => {\n  if (typeof db.transaction === "function") db.transaction(() => 1);\n};\n',
+    rules: ["R7"],
+  },
+  "packages/jobs/src/server/r7-is-guard-fail.ts": {
+    source:
+      'import { is } from "drizzle-orm";\nimport { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";\nimport { db } from "@groot/core/database";\nexport const run = () => {\n  if (is(db, BaseSQLiteDatabase)) db.transaction(() => 1);\n};\n',
+    rules: ["R7"],
+  },
+  "apps/web/src/server/mcp/r7-instanceof-guard-fail.ts": {
+    source:
+      'import { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";\nimport { db } from "@groot/core/database";\nexport const run = () => {\n  if (db instanceof BaseSQLiteDatabase) db.transaction(() => 1);\n};\n',
+    rules: ["R7"],
+  },
+  "apps/web/src/server/api/todo/r7-any-fail.ts": {
+    source: "export const run = (db: any) => db.transaction(() => 1);\n",
+    rules: ["R7"],
   },
   "apps/web/src/server/r8a-fail.ts": {
     source: 'import Database from "better-sqlite3";\nexport const d = new Database(":memory:");\n',
@@ -344,7 +392,7 @@ const FIXTURES: Record<string, Fixture> = {
   },
   "apps/web/src/server/r8a-node-sqlite-fail.ts": {
     source: 'export { DatabaseSync } from "node:sqlite";\n',
-    rules: ["R8a"],
+    rules: ["R2", "R8a"],
   },
   "apps/web/src/server/entry.worker.ts": {
     source: 'export { drizzle } from "drizzle-orm/d1";\n',
@@ -575,31 +623,37 @@ const FIXTURES: Record<string, Fixture> = {
 
 type Diagnostic = { filename: string; message: string; help?: string };
 
-let dir: string;
-let findings: Map<string, string[]>;
+function lint(fixtures: Record<string, { source: string }>, onWorkers?: boolean) {
+  const dir = mkdtempSync(path.join(tmpdir(), "lint-boundaries-"));
+  try {
+    const plugin = path.join(repoRoot, "scripts/lint/repo-plugin.mjs");
+    const config = { overrides: boundaryOverrides(plugin, onWorkers) };
+    writeFileSync(path.join(dir, "boundaries.json"), JSON.stringify(config));
+    for (const [file, { source }] of Object.entries(fixtures)) {
+      mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
+      writeFileSync(path.join(dir, file), source);
+    }
+    const run = spawnSync(oxlint, ["-c", "boundaries.json", "--format", "json", "."], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    const { diagnostics } = JSON.parse(run.stdout) as { diagnostics: Diagnostic[] };
+    const findings = new Map<string, string[]>();
+    for (const d of diagnostics) {
+      const text = `${d.message} ${d.help ?? ""}`;
+      findings.set(d.filename, [...(findings.get(d.filename) ?? []), text]);
+    }
+    return findings;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+let findings: ReturnType<typeof lint>;
 
 beforeAll(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "lint-boundaries-"));
-  const config = {
-    overrides: boundaryOverrides(path.join(repoRoot, "scripts/lint/repo-plugin.mjs")),
-  };
-  writeFileSync(path.join(dir, "boundaries.json"), JSON.stringify(config));
-  for (const [file, { source }] of Object.entries(FIXTURES)) {
-    mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
-    writeFileSync(path.join(dir, file), source);
-  }
-  const run = spawnSync(oxlint, ["-c", "boundaries.json", "--format", "json", "."], {
-    cwd: dir,
-    encoding: "utf8",
-  });
-  const { diagnostics } = JSON.parse(run.stdout) as { diagnostics: Diagnostic[] };
-  findings = new Map();
-  for (const d of diagnostics) {
-    findings.set(d.filename, [...(findings.get(d.filename) ?? []), `${d.message} ${d.help ?? ""}`]);
-  }
+  findings = lint(FIXTURES, true);
 }, 60_000);
-
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("boundary lint rules", () => {
   it.each(Object.entries(FIXTURES))("%s", (file, { rules, mentions }) => {
@@ -607,5 +661,31 @@ describe("boundary lint rules", () => {
     const fired = texts.map((t) => /\b(R\d+[a-z]?): /.exec(t)?.[1]).toSorted();
     expect(fired, texts.join("\n")).toEqual(rules);
     if (mentions) expect(texts.join("\n")).toContain(mentions);
+  });
+
+  describe("server code", () => {
+    const source =
+      'import "node:fs";\nimport { db } from "@groot/core/database";\nexport const run = () => db.transaction(() => 1);\n';
+    const app = "apps/web/src/server/api/todo/both.ts";
+    const kit = "packages/jobs/src/server/both.ts";
+    const rulesByFile = (onWorkers?: boolean) =>
+      Object.fromEntries(
+        [...lint({ [app]: { source }, [kit]: { source } }, onWorkers)].map(([file, texts]) => [
+          file,
+          texts.map((t) => /\b(R\d+): /.exec(t)?.[1]).toSorted(),
+        ]),
+      );
+
+    it("may use Node modules and transactions in an app with no Workers entry", () => {
+      expect(rulesByFile(false)).toEqual({ [kit]: ["R2", "R7"] });
+    });
+
+    it("is covered by default when this repo has a Workers entry", () => {
+      const covered = existsSync("apps/web/src/server/entry.worker.ts");
+      expect(rulesByFile()).toEqual({
+        [kit]: ["R2", "R7"],
+        ...(covered && { [app]: ["R2", "R7"] }),
+      });
+    });
   });
 });

@@ -91,9 +91,11 @@ returns a 500 whose message is only shown in development.
 Drizzle on SQLite, nothing else. `db` from `@groot/core/database` is a live
 binding set by `bootstrap()`: better-sqlite3 (sync driver) on Node, D1 (async
 driver) on Workers. Code that `await`s the query builder works on both. Rules:
-query builder only, no `db.transaction()` (D1 has none), timestamps as
-`integer({ mode: "timestamp_ms" })`, JSON as `text({ mode: "json" })`. Tables
-live in three schema files; `apps/web/src/server/db/schema.ts` re-exports them
+query builder only, timestamps as `integer({ mode: "timestamp_ms" })`, JSON as
+`text({ mode: "json" })`. D1 has no transactions, so calling `db.transaction()`
+is a type error, and lint rule R7 also reports it where `db` is narrowed or
+typed `any`. The exception is [an app that runs only on Node](#an-app-that-runs-only-on-node).
+Tables live in three schema files; `apps/web/src/server/db/schema.ts` re-exports them
 all and is the drizzle-kit entry. See [Database migrations](./database-migrations.md).
 
 ## Bootstrap and the two runtimes
@@ -118,10 +120,32 @@ its env source and adapters:
 | jobs           | `startWorkers()` poller when `config.jobs.enabled`                                                                                                    | `scheduled` handler → `runTick()`                                                       |
 | shutdown       | `SIGTERM` / `SIGINT` → `/health` 503 → stop workers → close                                                                                           | n/a                                                                                     |
 
-Core stays runtime-neutral: Web APIs only (`crypto.subtle`, `fetch`,
-`TextEncoder`), with `node:` imports confined to `database/node.ts`,
-`storage/node.ts`, `node:async_hooks` and `node:buffer` (both provided by
-Workers under `nodejs_compat`).
+`packages/` and `apps/web/src/server/` stay runtime-neutral: Web APIs only
+(`crypto.subtle`, `fetch`, `TextEncoder`), plus `node:async_hooks` and
+`node:buffer`, which Workers provide under `nodejs_compat`. Lint rule R2 allows
+other `node:` imports only in core's `database/node.ts` and `storage/node.ts`
+and the app's `db/node.ts` and `entry.node.ts`, and stops neutral code from
+importing those four files.
+
+### An app that runs only on Node
+
+Delete `apps/web/src/server/entry.worker.ts` and the `check:worker` step in
+`.github/workflows/test.yml`. R2 and R7 then cover only `packages/`, so the
+app's server code may import `node:` modules and Node-only files. If a package
+of your own needs them, add `packages/<name>/**` to `NODE_FILES` in
+`scripts/lint/boundaries.ts`.
+
+`nodeDb()` from `@groot/core/database/node` returns `db` as the better-sqlite3
+handle, with a sync `transaction()` whose callback cannot `await`:
+
+```ts
+nodeDb().transaction((tx) => {
+  tx.insert(posts).values({ title }).run();
+  tx.update(authors).set({ lastPostAt: new Date() }).where(eq(authors.id, authorId)).run();
+});
+```
+
+It throws if `bootstrap()` was given any other database.
 
 ## Storage
 
