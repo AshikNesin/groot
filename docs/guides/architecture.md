@@ -200,8 +200,7 @@ Hono's `bodyLimit`: a declared `Content-Length` over the limit is refused
 before the body is read, and a streamed body is refused once it passes the
 limit. The refusal is a bare 413 unless the route passes
 `routeBodyLimit(bytes, { onError })`, whose handler can throw a worded
-`Boom.entityTooLarge(...)`. The older `uploadPaths` option, which skips the limit by path, still
-works but is deprecated.
+`Boom.entityTooLarge(...)`.
 
 ## Background jobs
 
@@ -276,8 +275,6 @@ bearer token, verifies it, checks the account still exists and that the token
 is of its current `tokenVersion`, and sets
 `c.get("user")`. It alone answers 401 `SESSION_INVALID`, the code the client
 signs out on (R9); a wrong password or passkey is a plain 401 `UNAUTHORIZED`.
-`jwtAuthMiddleware`, `utils/jwt.utils` and `utils/auth-cookie.utils` remain as
-deprecated aliases.
 
 ## Client
 

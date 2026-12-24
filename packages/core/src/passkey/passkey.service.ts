@@ -10,9 +10,7 @@ import { Boom } from "../errors";
 import { logger } from "../logger";
 import { db, passkeys, type Passkey } from "../database";
 import { findUserById, toPublicUser, type PublicUser } from "../auth/auth.service";
-import type { SignInResponse } from "../auth/auth.schema";
 import type { PasskeySummary } from "./passkey.schema";
-import { issueSession } from "../session/token";
 import { fromBase64Url, utf8Decode } from "../utils/encoding.utils";
 import { createNamespaceKv } from "../kv";
 import {
@@ -237,16 +235,6 @@ export async function authenticatePasskey({
 
   logger.info({ userId: user.id, passkeyId: passkey.id }, "User authenticated with passkey");
   return toPublicUser(user);
-}
-
-/**
- * @deprecated Use `authenticatePasskey`, then `startSession` from
- * `@groot/core/session`, which also sets the cookie.
- */
-export async function verifyAuthentication(input: {
-  response: AuthenticationResponseJSON;
-}): Promise<SignInResponse> {
-  return issueSession(await authenticatePasskey(input));
 }
 
 export async function listPasskeys({ userId }: { userId: number }): Promise<PasskeySummary[]> {

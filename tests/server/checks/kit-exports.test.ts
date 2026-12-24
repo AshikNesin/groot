@@ -165,6 +165,9 @@ describe("kit exports guard", () => {
     "fails for a name, a value or a module any package loses, unless main deprecated it and a changeset ships a major",
     () =>
       withRepoCopy((root) => {
+        const encoding = "packages/core/src/utils/encoding.utils.ts";
+        const encode = "export function utf8Encode(";
+        edit(root, encoding, encode, `/** @deprecated Use \`TextEncoder\`. */\n${encode}`);
         commitAll(root);
         execFileSync("git", ["checkout", "-q", "-b", "work"], { cwd: root });
         const utils = "packages/shell/src/lib/utils.ts";
@@ -172,8 +175,7 @@ describe("kit exports guard", () => {
         edit(root, utils, "export { cn }", "export type { cn }");
         edit(root, "packages/ai/src/index.ts", 'export * from "./prompt";\n', "");
         fs.rmSync(path.join(root, "packages/core/src/rate-limit/store.ts"));
-        const jwt = "packages/core/src/utils/jwt.utils.ts";
-        edit(root, jwt, "export const generateToken =", "export const makeToken =");
+        edit(root, encoding, encode, "export function toUtf8(");
 
         // Still imported as @groot/shell/lib/feedback, so not a removal.
         const feedback = path.join(root, "packages/shell/src/lib/feedback");
@@ -202,7 +204,7 @@ describe("kit exports guard", () => {
             ...undeprecated.map(
               ([subpath, what]) => `${subpath}: ${what} needs ${release} and ${major(subpath)}`,
             ),
-            `@groot/core/utils/jwt.utils: export "generateToken" needs ${major("@groot/core")}`,
+            `@groot/core/utils/encoding.utils: export "utf8Encode" needs ${major("@groot/core")}`,
           ].sort(),
         );
 
@@ -217,7 +219,7 @@ describe("kit exports guard", () => {
           undeprecated.map(([subpath, what]) => `${subpath}: ${what} needs ${release}`).sort(),
         );
 
-        // `generateToken` needs no entry: main deprecated it and the major ships it.
+        // `utf8Encode` needs no entry: main deprecated it and the major ships it.
         fs.writeFileSync(
           path.join(root, "scripts/kit-export-removals.json"),
           JSON.stringify(

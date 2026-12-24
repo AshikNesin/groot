@@ -2,9 +2,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, users, type User } from "../database";
 import { config } from "../config";
 import { Boom } from "../errors";
-import { issueSession } from "../session/token";
 import { hashPassword, needsRehash, verifyPassword } from "../utils/password.utils";
-import type { CreateUserDTO, LoginDTO, SignInResponse } from "./auth.schema";
+import type { CreateUserDTO, LoginDTO } from "./auth.schema";
 
 export type PublicUser = Pick<User, "id" | "email" | "name" | "createdAt"> & { isAdmin: boolean };
 
@@ -71,14 +70,6 @@ export async function authenticate(data: LoginDTO): Promise<PublicUser> {
 }
 
 /**
- * @deprecated Use `authenticate`, then `startSession` from
- * `@groot/core/session`, which also sets the cookie.
- */
-export async function login(data: LoginDTO): Promise<SignInResponse> {
-  return issueSession(await authenticate(data));
-}
-
-/**
  * Create an account. `isAdmin` is a parameter of this function and not of
  * `CreateUserDTO`, so no request body can grant it: the first-run setup makes
  * the first account an admin, and callers promote others deliberately.
@@ -132,14 +123,6 @@ export async function setupFirstUser(data: CreateUserDTO): Promise<PublicUser> {
     .returning(publicColumns);
   if (!user) throw closed();
   return user;
-}
-
-/**
- * @deprecated Use `setupFirstUser`, then `startSession` from
- * `@groot/core/session`, which also sets the cookie.
- */
-export async function createFirstUser(data: CreateUserDTO): Promise<SignInResponse> {
-  return issueSession(await setupFirstUser(data));
 }
 
 export async function getUserById({ userId }: { userId: number }): Promise<PublicUser> {
