@@ -23,7 +23,13 @@
     },
     "types": ["vite/client", "@testing-library/jest-dom/vitest"]
   },
-  "include": ["src", "../../packages/shell/src", "../../tests/client", "../../tests/test-clock.ts"],
+  "include": [
+    "src",
+    "../../packages/shell/src",
+    "../../tests/client",
+    "../../tests/client-app",
+    "../../tests/test-clock.ts"
+  ],
   "exclude": ["src/server"],
   "references": []
 }

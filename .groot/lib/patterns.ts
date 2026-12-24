@@ -174,8 +174,9 @@ export const SKIP_PATTERNS: readonly string[] = [
   // todos), so a synced copy breaks `pnpm dev` in any child without those tables.
   "scripts/seed.ts",
 
-  // Project-local tests (app routes, end-to-end).
+  // Project-local tests (app routes, app pages, end-to-end).
   "tests/server/app/**",
+  "tests/client-app/**",
   "tests/e2e/**/*.ts",
 
   // Other (project-owned docs and lockfile)

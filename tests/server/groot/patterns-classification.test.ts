@@ -63,6 +63,7 @@ describe("categorizeFile — child-owned paths stay out", () => {
     expect(categorizeFile("tests/e2e/todos.spec.ts", []).action).toBe("skip-app");
     expect(categorizeFile("tests/server/app/thing.test.ts", []).action).toBe("skip-app");
     expect(categorizeFile("tests/server/app/app.test.ts", []).action).toBe("skip-app");
+    expect(categorizeFile("tests/client-app/todos.test.tsx", []).action).toBe("skip-app");
   });
 
   it("the helpers that build the project's own app stay project-local", () => {

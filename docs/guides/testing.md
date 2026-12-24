@@ -81,21 +81,22 @@ tests/
 │   ├── groot/     # sync tooling
 │   ├── ai/        # @groot/ai
 │   └── scripts/   # build scripts (runtime closure)
-├── client/        # jsdom + testing-library (configured in vite.config.ts)
+├── client/        # jsdom + testing-library (configured in vite.config.ts): the kit's pages and components
+├── client-app/    # app-owned: the same for the app's own pages (project-local, not synced)
 ├── e2e/           # Playwright specs + global-setup.ts
 └── kit-consumers/ # a child's code, compiled with every kit file by pnpm typecheck:kit (never executed)
 ```
 
 `.groot/lib/patterns.ts` decides which tests sync. The folders in its
 `TEST_AREA_OWNERSHIP` sync with the source they exercise, and `SYNC_PATTERNS`
-adds the shared setup files. `tests/server/app` and the specs in `tests/e2e`
-stay project-local. The "Child project" gate runs every synced test in a
-generated child project (`scripts/check-child-project.ts`).
+adds the shared setup files. `tests/server/app`, `tests/client-app` and the
+specs in `tests/e2e` stay project-local. The "Child project" gate runs every
+synced test in a generated child project (`scripts/check-child-project.ts`).
 
 `pnpm typecheck` compiles every test with the code it tests: `tsconfig.json`
-includes `tests/server`, `apps/web/tsconfig.json` includes `tests/client`, and
-`tests/e2e/tsconfig.json` covers the Playwright specs. A wrong import or a
-missing argument in a test fails there, before the suite runs.
+includes `tests/server`, `apps/web/tsconfig.json` includes `tests/client` and
+`tests/client-app`, and `tests/e2e/tsconfig.json` covers the Playwright specs. A
+wrong import or a missing argument in a test fails there, before the suite runs.
 
 ## Patterns
 
