@@ -43,7 +43,7 @@ describe("groot resolve marker regeneration (integration)", () => {
 
       const state = await ensureMarkers(CORE_FILE, fx.child, manifest, {
         dir: async () => fx.bp,
-        base: () => openMergeBase(fx.child, fx.bp, manifest.fromCommit),
+        base: () => openMergeBase(fx.child, fx.bp, { commit: manifest.fromCommit }),
       });
       expect(state).toBe("ready");
 

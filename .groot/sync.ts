@@ -55,8 +55,9 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
 
   printSection(
     "Auto-Apply — clean",
-    result.autoApply.map((f) => f.file),
+    result.autoApply.map((f) => f.file).filter((file) => !result.outdated.includes(file)),
   );
+  printSection("Old Copies — older groot versions, replaced", result.outdated);
   printSection(
     "Auto-Merged — 3-way",
     result.autoMerged.map((f) => f.file),
@@ -75,7 +76,7 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
   printSection("Deleted — removed upstream, unmodified locally", result.deleted);
   printSection("Deletion Review — removed upstream but modified locally", result.reviewDeletions);
   printSection("Kept Local Deletions — deleted locally, still upstream", result.keptLocalDeletions);
-  printSection("Unconfirmed — may never have synced, compare with groot", result.unconfirmed);
+  printSection("Unconfirmed — your change or an old copy, compare with groot", result.unconfirmed);
   printSection("Drift — new in groot, not synced", result.drift);
 
   const immCount = result.skipped.immutable.length;
@@ -86,7 +87,9 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
   }
 
   console.log(`### Summary`);
-  console.log(`  - Auto-apply:    ${result.autoApply.length}`);
+  console.log(
+    `  - Auto-apply:    ${result.autoApply.length} (old copies ${result.outdated.length})`,
+  );
   console.log(`  - Auto-merged:   ${result.autoMerged.length}`);
   console.log(`  - Conflicts:     ${result.conflicts.length + result.binaryConflicts.length}`);
   console.log(`  - Deleted:       ${result.deleted.length}`);
@@ -120,10 +123,19 @@ function printResult(result: SyncResult, command: "check" | "apply"): void {
     );
   }
 
+  if (result.outdated.length > 0) {
+    console.log(
+      `\n⚠ ${result.outdated.length} old groot cop${result.outdated.length === 1 ? "y" : "ies"} ` +
+        `on paths that no sync is known to have covered. If you kept one on purpose, restore it ` +
+        `after the sync: see "Old copies" in docs/guides/sync.md.`,
+    );
+  }
+
   if (result.unconfirmed.length > 0) {
     console.log(
-      `\n⚠ ${result.unconfirmed.length} file(s) differ from groot and may never have synced. ` +
-        `Compare each with groot: see "Unconfirmed files" in docs/guides/sync.md.`,
+      `\n⚠ ${result.unconfirmed.length} file(s) differ from groot, and the last sync did not ` +
+        `record whether it covered them. Each is your change or an old copy: ` +
+        `see "Unconfirmed files" in docs/guides/sync.md.`,
     );
   }
 

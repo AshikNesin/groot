@@ -4,7 +4,7 @@
  * Everything here is a thin, typed wrapper over `git` subprocesses. Merge
  * *decisions* live in `reconcile.ts`; this module only executes.
  */
-import { writeFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
@@ -30,6 +30,21 @@ export async function showBlob(dir: string, ref: string, path: string): Promise<
   } catch {
     return null;
   }
+}
+
+/** Same heuristic git uses: a NUL byte in the first 8000 bytes means binary. */
+export function isBinary(buf: Buffer): boolean {
+  return buf.subarray(0, 8000).includes(0);
+}
+
+/**
+ * A working-tree file as git stores it, or null when it does not exist. Groot
+ * ships LF, so the CRLF that `core.autocrlf` checks out is no local change.
+ */
+export async function readWorkingFile(dir: string, path: string): Promise<Buffer | null> {
+  const raw = await readFile(join(dir, path)).catch(() => null);
+  if (raw === null || isBinary(raw) || !raw.includes("\r\n")) return raw;
+  return Buffer.from(raw.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
 }
 
 /** Git's SHA-1 object id for `content` as a blob, computed without spawning git. */
@@ -223,8 +238,8 @@ export async function fileCommits(dir: string, fromRef: string, file: string): P
   }
 }
 
-/** Blob ids of every version of `path` in the history of HEAD. */
-export async function shippedVersions(dir: string, path: string): Promise<Set<string>> {
+/** Blob ids of every version of `path` in the history of HEAD, newest first. */
+export async function fileVersions(dir: string, path: string): Promise<string[]> {
   const log = await git(
     dir,
     "log",
@@ -235,7 +250,11 @@ export async function shippedVersions(dir: string, path: string): Promise<Set<st
     "--",
     path,
   );
-  return new Set(log.match(/\b[a-f0-9]{40}\b/g));
+  // Each line is ":<old mode> <new mode> <old blob> <new blob> <status>\t<path>".
+  return log.split("\n").flatMap((line) => {
+    const [, , before, after] = line.split(" ");
+    return after ? [after, before] : [];
+  });
 }
 
 /** Latest semver tag (v-prefixed) and the commit it points at, if any. */

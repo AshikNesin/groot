@@ -22,7 +22,7 @@
  *     no base                 → conflict (2-way markers)
  *     else                    → 3-way merge → auto-merged | conflict
  */
-import { twoWayConflictMarkers, type MergeFileResult } from "./git";
+import { isBinary, twoWayConflictMarkers, type MergeFileResult } from "./git";
 import { mergePackageJson, PACKAGE_JSON_FILENAME } from "./package-json-merge";
 
 export interface FileSides {
@@ -49,11 +49,6 @@ export type MergeFn = (
   base: string,
   theirs: string,
 ) => Promise<MergeFileResult>;
-
-/** Same heuristic git uses: a NUL byte in the first 8000 bytes means binary. */
-export function isBinary(buf: Buffer): boolean {
-  return buf.subarray(0, 8000).includes(0);
-}
 
 export async function reconcileFile(sides: FileSides, mergeFn: MergeFn): Promise<ReconcileOutcome> {
   const { path, ours, base, theirs } = sides;

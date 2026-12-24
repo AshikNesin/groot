@@ -397,7 +397,7 @@ async function main() {
     base: () =>
       (base ??= sides
         .dir()
-        .then((dir) => openMergeBase(projectRoot, dir, manifest.fromCommit))
+        .then((dir) => openMergeBase(projectRoot, dir, { commit: manifest.fromCommit }))
         .catch(() => null)),
   };
 

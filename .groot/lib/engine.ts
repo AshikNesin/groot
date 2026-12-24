@@ -21,8 +21,9 @@
  */
 import { readFile, writeFile, mkdir, rm, chmod } from "node:fs/promises";
 import { join, dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { loadConfig, saveConfig, type SyncConfig } from "./config";
-import { categorizeFile, syncRulesId, validateFilePath } from "./patterns";
+import { categorizeFile, syncRules, validateFilePath } from "./patterns";
 import {
   git,
   blobSha,
@@ -32,10 +33,11 @@ import {
   resolveDefaultBranch,
   resolveLatestVersion,
   fileCommits,
+  fileVersions,
   gitMergeFile,
   dirtyPaths,
+  readWorkingFile,
   shaMatches,
-  shippedVersions,
   wasEverTracked,
   type TreeEntry,
 } from "./git";
@@ -90,6 +92,8 @@ export interface SyncResult {
   deleted: string[];
   reviewDeletions: string[];
   keptLocalDeletions: string[];
+  /** Old groot copies that this sync replaces, each in `autoApply` too (see findUnsynced). */
+  outdated: string[];
   /** Local versions of files that the last sync may have ignored (see findUnsynced). */
   unconfirmed: string[];
   drift: string[];
@@ -110,14 +114,15 @@ function syncedBlobs(entries: TreeEntry[], exclusions: string[]): Map<string, Tr
 }
 
 /**
- * Files that exist here on a path that the last sync may have ignored, because
- * the sync rules have grown since. Groot's tree at the last sync holds such a
- * path too, so as a base it says "synced, then changed here" about a copy that
- * no sync ever updated.
+ * Files that exist here on a path that the last sync ignored, because the sync
+ * rules have grown since. An older engine did not record its rules. Then every
+ * path may be one, and the base says "synced, then changed here" about a copy
+ * that no sync ever updated.
  *
  * A copy that groot once shipped (`outdated`) has nothing local in it, so it is
- * its own base. Any other copy (`unconfirmed`) is either a local change or an
- * old version with local changes, and only a person can tell.
+ * its own base, unless the child had a newer version and went back. Any other
+ * copy (`unconfirmed`) is either a local change or an old version with local
+ * changes, and only a person can tell.
  */
 async function findUnsynced(
   projectRoot: string,
@@ -125,30 +130,36 @@ async function findUnsynced(
   theirs: Map<string, TreeEntry>,
   base: Map<string, TreeEntry>,
   baseIsExact: boolean,
-): Promise<{ outdated: Set<string>; unconfirmed: string[] }> {
+): Promise<{ outdated: string[]; unconfirmed: string[] }> {
   const suspects: { path: string; sha: string }[] = [];
   await Promise.all(
     [...theirs.values()].map(async ({ path, sha: theirsSha }) => {
       const baseSha = base.get(path)?.sha;
       if (path === PACKAGE_JSON_FILENAME || (baseIsExact && baseSha)) return;
-      const ours = await readFile(join(projectRoot, path)).catch(() => null);
+      const ours = await readWorkingFile(projectRoot, path);
       const sha = ours && blobSha(ours);
       if (sha && sha !== theirsSha && sha !== baseSha) suspects.push({ path, sha });
     }),
   );
-  const outdated = new Set<string>();
+  const outdated: string[] = [];
   const unconfirmed: string[] = [];
   if (suspects.length === 0) return { outdated, unconfirmed };
 
   await fetchFullHistory(repo);
   await Promise.all(
     suspects.map(async ({ path, sha }) => {
-      if ((await shippedVersions(repo.dir, path)).has(sha)) outdated.add(path);
+      const [shipped, held] = await Promise.all([
+        fileVersions(repo.dir, path),
+        fileVersions(projectRoot, path),
+      ]);
+      const at = shipped.indexOf(sha);
+      const wentBack = shipped.slice(0, at).some((version) => held.includes(version));
+      if (at !== -1 && !wentBack) outdated.push(path);
       // Without a base the file conflicts, which says it louder.
       else if (base.has(path)) unconfirmed.push(path);
     }),
   );
-  return { outdated, unconfirmed: unconfirmed.sort() };
+  return { outdated: outdated.sort(), unconfirmed: unconfirmed.sort() };
 }
 
 // ============================================================
@@ -175,7 +186,7 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
     const [targetCommit, latestVersion, base] = await Promise.all([
       resolveCommit(cloneDir, "HEAD"),
       resolveLatestVersion(cloneDir),
-      openMergeBase(projectRoot, cloneDir, config.last_sync.commit),
+      openMergeBase(projectRoot, cloneDir, config.last_sync),
     ]);
     const lastSyncSha = base.commit;
     const lastSyncReachable = base.reachable;
@@ -191,7 +202,7 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
       repo,
       theirsEntries,
       baseEntries,
-      base.snapshot || config.last_sync.rules === syncRulesId(exclusions),
+      base.exact,
     );
 
     const candidates = [...new Set([...theirsEntries.keys(), ...baseEntries.keys()])].sort();
@@ -210,6 +221,7 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
       deleted: [],
       reviewDeletions: [],
       keptLocalDeletions: [],
+      outdated,
       unconfirmed,
       drift: [],
       skipped: { immutable: [], appSpecific: [] },
@@ -258,15 +270,16 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
         // package.json is always merged: older engines appended new
         // dependencies unsorted, and a merge puts them in order.
         const unchangedUpstream = theirsEntry && baseEntry && theirsEntry.sha === baseEntry.sha;
-        if (unchangedUpstream && !outdated.has(path) && path !== PACKAGE_JSON_FILENAME) {
+        const isOutdated = outdated.includes(path);
+        if (unchangedUpstream && !isOutdated && path !== PACKAGE_JSON_FILENAME) {
           const exists = await readFile(localPath)
             .then(() => true)
             .catch(() => false);
           if (exists) return;
         }
 
-        const ours = await readFile(localPath).catch(() => null);
-        const baseContent = outdated.has(path) ? ours : baseEntry ? await base.read(path) : null;
+        const ours = await readWorkingFile(projectRoot, path);
+        const baseContent = isOutdated ? ours : baseEntry ? await base.read(path) : null;
         const theirs = theirsEntry ? await showBlob(cloneDir, targetCommit, path) : null;
 
         const outcome = await reconcileFile(
@@ -448,8 +461,8 @@ async function advanceState(
   },
 ): Promise<void> {
   const baseline = await readBaselineInfo(projectRoot);
-  const rules = syncRulesId(config.additional_exclusions);
-  const rulesChanged = config.last_sync.rules !== rules;
+  const rules = syncRules(config.additional_exclusions);
+  const rulesChanged = !isDeepStrictEqual(config.last_sync.rules, rules);
   if (
     baseline === null ||
     rulesChanged ||
@@ -500,6 +513,7 @@ export interface SyncReport {
   deleted: string[];
   reviewDeletions: string[];
   keptLocalDeletions: string[];
+  outdated: string[];
   unconfirmed: string[];
   drift: string[];
   skipped: { immutable: string[]; appSpecific: string[] };
@@ -524,6 +538,7 @@ async function writeSyncReport(projectRoot: string, result: SyncResult): Promise
     deleted: result.deleted,
     reviewDeletions: result.reviewDeletions,
     keptLocalDeletions: result.keptLocalDeletions,
+    outdated: result.outdated,
     unconfirmed: result.unconfirmed,
     drift: result.drift,
     skipped: result.skipped,
@@ -600,7 +615,7 @@ export async function planUpstream(projectRoot: string, grootDir: string): Promi
   const config = await loadConfig(projectRoot);
   const [grootCommit, base] = await Promise.all([
     resolveCommit(grootDir, "HEAD"),
-    openMergeBase(projectRoot, grootDir, config.last_sync.commit),
+    openMergeBase(projectRoot, grootDir, config.last_sync),
   ]);
   console.log(`Base: ${base.description}`);
 

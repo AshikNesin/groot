@@ -1,9 +1,10 @@
-import { mkdtemp, mkdir, writeFile, access } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { randomBytes } from "node:crypto";
+import { configPath } from "../../../.groot/lib/config";
 
 /**
  * Fixture git repos for the groot tooling suites: a throwaway "boilerplate"
@@ -49,6 +50,14 @@ export async function exists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Edits and commits the raw sync config, so a test can write what an older engine wrote. */
+export async function editConfig(root: string, edit: (config: any) => void): Promise<void> {
+  const config = JSON.parse(await readFile(configPath(root), "utf-8"));
+  edit(config);
+  await writeFile(configPath(root), JSON.stringify(config));
+  await commitAll(root, "edit the sync config");
 }
 
 export const CORE_FILE = "packages/core/src/util.ts";

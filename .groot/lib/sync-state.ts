@@ -12,6 +12,8 @@ import { join, dirname } from "node:path";
 import { z } from "zod";
 import { hasCommit, listTree, resolveCommit, shaMatches, showBlob, type TreeEntry } from "./git";
 import { readBaselineInfo, BASELINE_REF } from "./baseline";
+import type { SyncConfig } from "./config";
+import { isSynced } from "./patterns";
 
 // ============================================================
 // MERGE BASE
@@ -22,22 +24,24 @@ export interface MergeBase {
   commit: string;
   /** Whether `commit` is in the checkout's history (changelog, commit lists). */
   reachable: boolean;
-  /** Whether this is the snapshot the last sync wrote, so its entries are what that sync managed. */
-  snapshot: boolean;
+  /** Whether the entries are the paths that the last sync covered, or groot's whole tree. */
+  exact: boolean;
   description: string;
   entries(): Promise<TreeEntry[]>;
   read(path: string): Promise<Buffer | null>;
 }
 
 /**
- * The base for three-way merges at `lastSyncCommit`. Prefers the local
+ * The base for three-way merges at `lastSync.commit`. Prefers the local
  * baseline snapshot (no network, survives upstream history rewrites) and falls
  * back to the boilerplate checkout at that commit. Throws when neither has it.
+ * The snapshot holds what the last sync covered. `lastSync.rules` say which part
+ * of the checkout that is.
  */
 export async function openMergeBase(
   projectRoot: string,
   cloneDir: string,
-  lastSyncCommit: string,
+  { commit: lastSyncCommit, rules }: Pick<SyncConfig["last_sync"], "commit" | "rules">,
 ): Promise<MergeBase> {
   const reachable = await hasCommit(cloneDir, lastSyncCommit);
   const commit = reachable ? await resolveCommit(cloneDir, lastSyncCommit) : lastSyncCommit;
@@ -47,7 +51,7 @@ export async function openMergeBase(
     return {
       commit,
       reachable,
-      snapshot: true,
+      exact: true,
       description: `local baseline snapshot (${BASELINE_REF})`,
       entries: () => listTree(projectRoot, BASELINE_REF),
       read: (path) => showBlob(projectRoot, BASELINE_REF, path),
@@ -57,9 +61,10 @@ export async function openMergeBase(
     return {
       commit,
       reachable,
-      snapshot: false,
+      exact: rules !== undefined,
       description: `boilerplate checkout at ${commit.slice(0, 7)}`,
-      entries: () => listTree(cloneDir, commit),
+      entries: async () =>
+        (await listTree(cloneDir, commit)).filter(({ path }) => !rules || isSynced(path, rules)),
       read: (path) => showBlob(cloneDir, commit, path),
     };
   }

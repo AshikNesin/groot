@@ -118,18 +118,32 @@ jobs:
             fi
 
             # Auto-applied files (clean)
-            AUTO_COUNT=$(jq '(.autoApply // []) | length' "$REPORT")
+            AUTO_COUNT=$(jq '(.autoApply // []) - (.outdated // []) | length' "$REPORT")
             if [ "$AUTO_COUNT" -gt 0 ]; then
               echo "### ✅ Auto-Applied — clean ($AUTO_COUNT files)"
               echo ""
               echo "<details>"
               echo "<summary>Click to expand</summary>"
               echo ""
-              jq -r '.autoApply[]' "$REPORT" | while read -r f; do
+              jq -r '.autoApply - (.outdated // []) | .[]' "$REPORT" | while read -r f; do
                 echo "- \`$f\`"
               done
               echo ""
               echo "</details>"
+              echo ""
+            fi
+
+            # Old copies (older groot versions on paths that no sync covered)
+            OUTDATED_COUNT=$(jq '(.outdated // []) | length' "$REPORT")
+            if [ "$OUTDATED_COUNT" -gt 0 ]; then
+              echo "### ⚠️ Old copies — older groot versions, replaced ($OUTDATED_COUNT files)"
+              echo ""
+              echo "If you kept one at an older version on purpose, restore it after you merge."
+              echo "See \"Old copies\" in \`docs/guides/sync.md\`."
+              echo ""
+              jq -r '.outdated[]' "$REPORT" | while read -r f; do
+                echo "- \`$f\`"
+              done
               echo ""
             fi
 
@@ -194,12 +208,12 @@ jobs:
               echo ""
             fi
 
-            # Unconfirmed (differs from groot, and the last sync may have ignored it)
+            # Unconfirmed (differs from groot, and the last sync recorded no rules)
             UNCONFIRMED_COUNT=$(jq '(.unconfirmed // []) | length' "$REPORT")
             if [ "$UNCONFIRMED_COUNT" -gt 0 ]; then
               echo "### ⚠️ Unconfirmed — compare with groot ($UNCONFIRMED_COUNT files)"
               echo ""
-              echo "Each may be your change, or a copy that never synced. Listed in this PR only."
+              echo "Each is your change or an old copy that you changed. Listed in this PR only."
               echo "See \"Unconfirmed files\" in \`docs/guides/sync.md\`."
               echo ""
               jq -r '.unconfirmed[]' "$REPORT" | while read -r f; do

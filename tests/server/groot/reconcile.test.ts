@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vite-plus/test";
-import { reconcileFile, isBinary, type FileSides } from "../../../.groot/lib/reconcile";
-import type { MergeFileResult } from "../../../.groot/lib/git";
+import { isBinary, type MergeFileResult } from "../../../.groot/lib/git";
+import { reconcileFile, type FileSides } from "../../../.groot/lib/reconcile";
 
 /**
  * Unit tests for the pure per-file reconciliation decision table used by

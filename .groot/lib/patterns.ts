@@ -4,7 +4,6 @@
  * The sync engine classifies with it in both directions (`groot:sync` and
  * `groot:upstream`), so the two can never disagree about what is synced.
  */
-import { createHash } from "node:crypto";
 import { normalize } from "node:path";
 import micromatch from "micromatch";
 
@@ -86,17 +85,6 @@ export const TEST_AREA_OWNERSHIP: Readonly<Record<string, readonly string[]>> = 
  */
 export function ownedSourceRootsForTests(): string[] {
   return [...new Set(Object.values(TEST_AREA_OWNERSHIP).flat())].sort();
-}
-
-/** Test path is kit-owned when its deepest declared area contains it. */
-function ownedTestPath(filePath: string): boolean {
-  let bestArea = "";
-  for (const area of Object.keys(TEST_AREA_OWNERSHIP)) {
-    if (filePath === area || filePath.startsWith(`${area}/`)) {
-      if (area.length > bestArea.length) bestArea = area;
-    }
-  }
-  return bestArea !== "";
 }
 
 // ============================================================
@@ -235,43 +223,37 @@ export function categorizeFile(
     return { action: "skip-immutable" };
   }
 
-  // 2. App-specific skip patterns (incl. project-local exclusions)
-  const allSkipPatterns = [...SKIP_PATTERNS, ...additionalExclusions];
-  if (micromatch.isMatch(filePath, allSkipPatterns)) {
-    return { action: "skip-app" };
-  }
+  // 2. The rules a sync records decide what syncs, so a record can be replayed.
+  const rules = syncRules(additionalExclusions);
+  if (isSynced(filePath, rules)) return { action: "sync" };
 
-  // 3. Files that always merge (content shared by both repos)
-  if (FORCE_MERGE_FILES.includes(filePath)) {
-    return { action: "sync" };
-  }
-
-  // 4. Sync patterns, then owned test areas (tests for synced source;
-  //    longest-prefix area wins so nested areas cannot be shadowed).
-  if (micromatch.isMatch(filePath, SYNC_PATTERNS as string[])) {
-    return { action: "sync" };
-  }
-  if (filePath.startsWith("tests/") && ownedTestPath(filePath)) {
-    return { action: "sync" };
-  }
-
-  // 5. Changed in groot, matches no sync pattern → drift (new boilerplate
-  //    surface the project may want to adopt manually).
-  return { action: "drift" };
+  // 3. App-specific skip patterns (incl. project-local exclusions), or drift:
+  //    changed in groot but matches no sync pattern (new boilerplate surface
+  //    the project may want to adopt manually).
+  return { action: micromatch.isMatch(filePath, rules.skipped) ? "skip-app" : "drift" };
 }
 
 /**
- * Names the rules that decide what syncs, the project's exclusions included. A
- * sync records it, so that the next one can tell whether they have changed.
+ * The rules that decide what syncs, as data. A sync records the ones it ran, so
+ * that the next one knows which paths it covered.
  */
-export function syncRulesId(additionalExclusions: string[]): string {
-  const rules = [
-    IMMUTABLE_EXCLUSIONS,
-    SKIP_PATTERNS,
-    additionalExclusions,
-    FORCE_MERGE_FILES,
-    SYNC_PATTERNS,
-    TEST_AREA_OWNERSHIP,
-  ];
-  return createHash("sha256").update(JSON.stringify(rules)).digest("hex").slice(0, 12);
+export interface SyncRules {
+  synced: string[];
+  /** Wins over `synced`. */
+  skipped: string[];
+}
+
+export function syncRules(additionalExclusions: string[]): SyncRules {
+  return {
+    synced: [
+      ...FORCE_MERGE_FILES,
+      ...SYNC_PATTERNS,
+      ...Object.keys(TEST_AREA_OWNERSHIP).map((area) => `${area}/**`),
+    ],
+    skipped: [...IMMUTABLE_EXCLUSIONS, ...SKIP_PATTERNS, ...additionalExclusions],
+  };
+}
+
+export function isSynced(filePath: string, { synced, skipped }: SyncRules): boolean {
+  return micromatch.isMatch(filePath, synced) && !micromatch.isMatch(filePath, skipped);
 }
