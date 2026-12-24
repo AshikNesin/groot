@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createUser, setupFirstUser } from "@groot/core/auth/auth.service";
 import { db, users } from "@groot/core/database";
 import { api, createTestApp } from "../helpers";
 
@@ -10,14 +11,21 @@ beforeEach(async () => {
 });
 
 describe("first-run setup", () => {
-  it("creates one account when several setups race", async () => {
-    const results = await Promise.all(
-      [payload.email, payload.email, "intruder@example.com"].map((email) =>
-        api(app, "/api/v1/auth/setup", { method: "POST", json: { ...payload, email } }),
-      ),
+  it("inserts one account when several setups race", async () => {
+    const emails = [payload.email, payload.email, "intruder@example.com"];
+    const results = await Promise.allSettled(
+      emails.map((email) => setupFirstUser({ ...payload, email })),
     );
-    expect(results.map((r) => r.status).toSorted()).toEqual([201, 403, 403]);
-    expect(await db.select().from(users)).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected")).toMatchObject([
+      { reason: { statusCode: 403 } },
+      { reason: { statusCode: 403 } },
+    ]);
+
+    // SQLite never reuses these ids, so a loser that was inserted and then
+    // deleted would leave a gap.
+    const [winner] = await db.select().from(users);
+    const next = await createUser({ ...payload, email: "next@example.com" });
+    expect(next.id).toBe(winner!.id + 1);
   });
 
   it("creates the first user, signs it in, then closes", async () => {
