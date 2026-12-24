@@ -15,8 +15,9 @@ packages/core/src/                 # Boilerplate (synced)
 ├── types.ts                       # AppEnv (Hono generics), AuthUser
 ├── contract.ts                    # defineContract(): an API slice's paths, request and response schemas
 ├── contract-routes.ts             # contractRoutes(): the router that answers a contract
+├── feature.ts                     # defineFeature(): a feature's access, routes, jobs and MCP tools
 ├── database/                      # db handle (index.ts), core tables (schema.ts), Node driver (node.ts), D1 migrator (d1.ts)
-├── auth/ passkey/ settings/       # Reusable feature modules (routes + service + schema); import the module, there is no barrel
+├── auth/ passkey/ settings/       # Reusable features (feature + routes + service + schema); import the module, there is no barrel
 ├── mcp/                           # MCP endpoint, its OAuth 2.1 server and API keys (features/mcp.md)
 ├── storage/                       # StorageAdapter contract, local/R2/memory adapters, routes
 ├── kv/ logger/ errors/            # kv table store · structured logger + breadcrumbs · HttpError, Boom, toHttpError, reporting seam
@@ -28,13 +29,13 @@ packages/core/src/                 # Boilerplate (synced)
 packages/jobs/src/server/          # queue, transitions, tick (runner), worker, dashboard API — see features/jobs.md
 
 apps/web/src/server/               # App-owned (not synced)
-├── app.ts                         # startWebApp(): bootstrap + registerJobs() + createWebApp()
+├── app.ts                         # the app's `features`; startWebApp(): bootstrap + registerJobs() + createWebApp()
 ├── config.ts                      # defineConfig() overrides
 ├── entry.node.ts · entry.worker.ts
 ├── db/schema.ts                   # app tables; drizzle-kit entry (re-exports core + jobs tables)
 ├── db/node.ts                     # openDatabase(url): SQLite with migrations applied (Node entry, scripts, tests)
-├── mcp/server.ts                  # createMcpServer(caller): the app's MCP tools
-└── api/<feature>/                 # feature.routes.ts, .service.ts, .schema.ts, .jobs.ts, .mcp.ts
+├── mcp/server.ts                  # createMcpServer(caller): the MCP server that the features' tools join
+└── api/<feature>/                 # <feature>.feature.ts, .service.ts, .schema.ts, .jobs.ts, .mcp.ts
 ```
 
 ## Request flow
@@ -44,24 +45,34 @@ HTTP request
   → requestLoggerMiddleware   request id (x-request-id), child logger, AsyncLocalStorage context, one log line
   → cors                      config.cors.origins + the app's own ORIGIN, with credentials
   → bodyLimit                 1 MB on /api/*; a route that declares its own (routeBodyLimit) owns its limit
-  → router                    new Hono<AppEnv>() mounted by createWebApp() in apps/web/src/server/app.ts
+  → requireSession            unless the feature is public; an admin feature also runs requireAdmin
+  → router                    the routes of a feature listed in apps/web/src/server/app.ts
   → contractRoutes            parses the request and the answer with the contract's schemas, adds the envelope
   → handler                   service call; returns the data
   → service                   Drizzle query builder → SQLite
   → errorHandler              toHttpError(thrown) → { success: false, error: { code, message, details } }
 ```
 
-`/api/v1/auth` and `/api/v1/passkey` are mounted directly (their login routes
-are public and rate-limited); every other router is mounted on a sub-app that
-runs `requireSession` first. An unknown route gets the same envelope with a
-404 `NOT_FOUND`.
+`createApp({ features })` mounts each feature behind the guard its `access`
+names:
+
+| `access`  | Anonymous | Signed in | Admin | Kit features                   |
+| --------- | --------- | --------- | ----- | ------------------------------ |
+| `public`  | yes       | yes       | yes   | auth, passkey, MCP             |
+| `session` | `401`     | yes       | yes   | storage, settings, MCP account |
+| `admin`   | `401`     | `403`     | yes   | jobs                           |
+
+`public` adds no guard, so each route of a public feature checks its own caller.
+Anything else under `/api/v1` needs a session: an unknown path there answers an
+anonymous caller `401` and a signed-in one `404` `NOT_FOUND`, in the same
+envelope. [ADR 0008](../adr/0008-one-declaration-per-feature.md) has the reasons.
 
 ## Writing a feature module
 
 A feature is one folder, `apps/web/src/server/api/<feature>/`: a contract, a
-service that calls Drizzle directly (there is no model layer), the routes that
-answer the contract, and optionally job handlers and MCP tools. The client
-calls the same contract, so the two cannot drift apart
+service that calls Drizzle directly (there is no model layer), optionally jobs
+and MCP tools, and the `defineFeature()` call that ties them together and says
+who may call them. The client calls the same contract, so the two cannot drift apart
 ([ADR 0007](../adr/0007-one-contract-per-api-slice.md)).
 [Development workflow](./development.md#adding-a-feature-end-to-end) lists the
 steps; [Todos](../features/todos.md) is the reference module. `contractRoutes`
@@ -112,7 +123,7 @@ config → logger → db → storage → error reporter (see
 [boot order](../reference/config.md#boot-order)). Nothing calls it directly:
 both entries, `scripts/seed.ts` and the test setup go through
 `startWebApp(runtime)` in `apps/web/src/server/app.ts`, which adds the app
-config, registers the jobs and builds the app. A runtime supplies only
+config, registers the jobs of every feature and builds the app. A runtime supplies only
 its env source and adapters:
 
 |                | `entry.node.ts`                                                                                                                                       | `entry.worker.ts`                                                                       |
@@ -208,8 +219,8 @@ limit. The refusal is a bare 413 unless the route passes
 The `jobs` table is the queue. `defineJob()` holds a job's name, payload schema
 and handler. Its `enqueue()` inserts a row; `runTick()` claims due rows, parses
 each payload and runs the handler; the Node poller or the Workers cron trigger
-calls it. Add a feature's jobs to the `registerJobs()` call in
-`apps/web/src/server/app.ts`. Details in [Background jobs](../features/jobs.md).
+calls it. List a feature's jobs in its `defineFeature()`. Details in
+[Background jobs](../features/jobs.md).
 
 ## Logging and request context
 

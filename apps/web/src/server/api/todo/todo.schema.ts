@@ -34,7 +34,7 @@ export const todoSchema = z.object({
 
 export type Todo = z.infer<typeof todoSchema>;
 
-/** `todo.routes.ts` answers it and `useTodos.ts` calls it. */
+/** `todo.feature.ts` answers it and `useTodos.ts` calls it. */
 export const todosContract = defineContract("/todos", {
   list: { route: "GET /", returns: json(z.array(todoSchema)) },
   create: { route: "POST /", body: createTodoSchema, returns: json(todoSchema, 201) },

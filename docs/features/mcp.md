@@ -10,7 +10,7 @@ made in **Settings → MCP**. Both runtimes serve it: Node and Cloudflare Worker
 
 | Piece                     | Where                                                                           |
 | ------------------------- | ------------------------------------------------------------------------------- |
-| The endpoint, OAuth       | `packages/core/src/mcp/mcp.routes.ts` (`createMcpRoutes`)                       |
+| The endpoint, OAuth       | `mcpFeature()` in `packages/core/src/mcp/mcp.feature.ts`, on `mcp.routes.ts`    |
 | Authorization server      | `packages/core/src/mcp/oauth.service.ts`, `oauth-clients.ts`                    |
 | API keys                  | `packages/core/src/mcp/api-keys.service.ts`                                     |
 | Signed-in management API  | `packages/core/src/mcp/mcp-account.routes.ts` at `/api/v1/mcp`                  |
@@ -31,21 +31,24 @@ its separate `/sse` endpoint) is not served at all.
 
 ## Adding tools
 
-`createMcpServer(caller)` in `apps/web/src/server/mcp/server.ts` builds the
-server for each request. Register a feature's tools there. Copy
+Declare a feature's tools with `defineTools(name, (server, caller) => { … })`,
+and set the result as the `tools` of its `defineFeature()`. Copy
 [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts), which has
-`list_todos`, `create_todo` and `set_todo_completed`. For a tool that acts on the
-user's own data, pass `caller` to the feature's register function, and read it as
-the `whoami` tool in
-[`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts) does.
+`list_todos`, `create_todo` and `set_todo_completed`. For each request,
+`mcpFeature()` adds the tools of every feature to the server that
+`createMcpServer(caller)` in
+[`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts) builds.
 
+- The boot fails when a tool set is in no feature.
+- An `access: "admin"` feature's tools are listed for an admin only. Any other
+  feature's tools are for every signed-in caller, a public one's too.
 - A tool calls the same service the HTTP routes call. A thrown `Boom` (such as
   an unknown id's 404) becomes a tool error the model can read.
 - `caller.user` is the account (`userId`, `email`, `isAdmin`, read from its
   row on every request). `caller.via` is `"oauth"` or `"api_key"`, and
   `caller.clientId` names the OAuth client or the key.
 - Scope data to `caller.user.userId` the way the routes scope it to
-  `requireUser(c)`. Check `caller.user.isAdmin` before admin-only work.
+  `requireUser(c)`.
 - Resources and prompts register the same way (`server.registerResource`,
   `server.registerPrompt`). See the
   [SDK server guide](https://ts.sdk.modelcontextprotocol.io/v2/servers/tools).

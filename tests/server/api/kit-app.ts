@@ -1,17 +1,15 @@
-import { Hono } from "hono";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
-import authRoutes from "@groot/core/auth/auth.routes";
+import { authFeature } from "@groot/core/auth/auth.feature";
 import { setConfig } from "@groot/core/config";
-import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
-import { createMcpRoutes, MCP_OPEN_CORS_PATHS, type McpCaller } from "@groot/core/mcp/mcp.routes";
-import passkeyRoutes from "@groot/core/passkey/passkey.routes";
-import { requireSession } from "@groot/core/session";
-import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
-import storageRoutes from "@groot/core/storage/storage.routes";
-import type { AppEnv } from "@groot/core/types";
-import { jobRoutes } from "@groot/jobs/server/routes";
+import { mcpAccountFeature } from "@groot/core/mcp/mcp-account.feature";
+import { mcpFeature } from "@groot/core/mcp/mcp.feature";
+import type { McpCaller } from "@groot/core/mcp/mcp.routes";
+import { passkeyFeature } from "@groot/core/passkey/passkey.feature";
+import { appSettingsFeature } from "@groot/core/settings/app-settings.feature";
+import { storageFeature } from "@groot/core/storage/storage.feature";
+import { jobsFeature } from "@groot/jobs/server/feature";
 import type { TestApp } from "./client";
 
 // `tests/server/setup.ts` boots the project's own app, so its config is in force until here.
@@ -34,28 +32,25 @@ function createMcpServer(caller: McpCaller): McpServer {
 }
 
 /**
- * An app that mounts every kit route, with the kit's default config and fresh
+ * An app of every kit feature, with the kit's default config and fresh
  * rate-limit counters, for the tests that sync to child projects. They never
  * use the project's own app: a child replaces groot's demo, sets its own config
- * and mounts only the routes it needs. Pass `clientAddress` to say who each
+ * and lists only the features it needs. Pass `clientAddress` to say who each
  * request is from.
  */
-export function createTestApp(options: Omit<CreateAppOptions, "routes"> = {}): TestApp {
+export function createTestApp(
+  options: Omit<CreateAppOptions, "features" | "routes"> = {},
+): TestApp {
   return createApp({
     ...options,
-    openCorsPaths: MCP_OPEN_CORS_PATHS,
-    routes(app) {
-      app.route("/api/v1/auth", authRoutes);
-      app.route("/api/v1/passkey", passkeyRoutes);
-      app.route("/", createMcpRoutes({ server: createMcpServer }));
-
-      const api = new Hono<AppEnv>();
-      api.use(requireSession);
-      api.route("/jobs", jobRoutes);
-      api.route("/storage", storageRoutes);
-      api.route("/settings", appSettingsRoutes);
-      api.route("/mcp", mcpAccountRoutes);
-      app.route("/api/v1", api);
-    },
+    features: [
+      authFeature,
+      passkeyFeature,
+      jobsFeature,
+      storageFeature,
+      appSettingsFeature,
+      mcpAccountFeature,
+      mcpFeature([], createMcpServer),
+    ],
   });
 }

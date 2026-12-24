@@ -1,27 +1,27 @@
-import { Hono } from "hono";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
+import { authFeature } from "@groot/core/auth/auth.feature";
 import { bootstrap, type BootstrapOptions } from "@groot/core/bootstrap";
-import type { AppEnv } from "@groot/core/types";
-import { requireSession } from "@groot/core/session";
-import authRoutes from "@groot/core/auth/auth.routes";
-import { authContract } from "@groot/core/auth/auth.schema";
-import passkeyRoutes from "@groot/core/passkey/passkey.routes";
-import { passkeyContract } from "@groot/core/passkey/passkey.schema";
-import storageRoutes from "@groot/core/storage/storage.routes";
-import { storageContract } from "@groot/core/storage/storage.schema";
-import appSettingsRoutes from "@groot/core/settings/app-settings.routes";
-import { appSettingsContract } from "@groot/core/settings/app-settings.schema";
-import { createMcpRoutes, MCP_OPEN_CORS_PATHS } from "@groot/core/mcp/mcp.routes";
-import mcpAccountRoutes from "@groot/core/mcp/mcp-account.routes";
-import { mcpAccountContract } from "@groot/core/mcp/mcp.schema";
+import { mcpAccountFeature } from "@groot/core/mcp/mcp-account.feature";
+import { mcpFeature } from "@groot/core/mcp/mcp.feature";
+import { passkeyFeature } from "@groot/core/passkey/passkey.feature";
+import { appSettingsFeature } from "@groot/core/settings/app-settings.feature";
+import { storageFeature } from "@groot/core/storage/storage.feature";
 import { registerJobs } from "@groot/jobs/server";
-import { jobRoutes } from "@groot/jobs/server/routes";
-import { jobsContract } from "@groot/jobs/server/wire-types";
-import todoRoutes from "./api/todo/todo.routes";
-import { todosContract } from "./api/todo/todo.schema";
-import { todoCleanup, todoSummary } from "./api/todo/todo.jobs";
+import { jobsFeature } from "@groot/jobs/server/feature";
+import { todosFeature } from "./api/todo/todo.feature";
 import { createMcpServer } from "./mcp/server";
 import { appConfig } from "./config";
+
+/** Everything the app does. The boot fails when a feature it loads is missing here. */
+const features = [
+  authFeature,
+  passkeyFeature,
+  todosFeature,
+  jobsFeature,
+  storageFeature,
+  appSettingsFeature,
+  mcpAccountFeature,
+];
 
 /**
  * What a runtime supplies: its env source and adapters, and how the HTTP app
@@ -39,33 +39,14 @@ export type WebRuntime = Omit<BootstrapOptions, "config"> &
 export function startWebApp(runtime: WebRuntime) {
   const { clientAddress, rateLimitStore, ...adapters } = runtime;
   bootstrap({ ...adapters, config: appConfig });
-  registerJobs([todoCleanup, todoSummary]);
+  registerJobs(features.flatMap((feature) => feature.jobs));
   return createWebApp({ clientAddress, rateLimitStore });
 }
 
 /** The HTTP app shared by the Node and Workers entries. */
-export function createWebApp(options: Omit<CreateAppOptions, "routes"> = {}) {
+export function createWebApp(options: Omit<CreateAppOptions, "features" | "routes"> = {}) {
   return createApp({
     ...options,
-    // MCP clients that run in a browser call these cross-origin.
-    openCorsPaths: [...MCP_OPEN_CORS_PATHS, ...(options.openCorsPaths ?? [])],
-    routes(app) {
-      // Public
-      app.route(`/api/v1${authContract.base}`, authRoutes);
-      app.route(`/api/v1${passkeyContract.base}`, passkeyRoutes);
-
-      // MCP: the endpoint (bearer token or API key), OAuth discovery and endpoints
-      app.route("/", createMcpRoutes({ server: createMcpServer }));
-
-      // Protected (JWT cookie or bearer token)
-      const api = new Hono<AppEnv>();
-      api.use(requireSession);
-      api.route(todosContract.base, todoRoutes);
-      api.route(jobsContract.base, jobRoutes);
-      api.route(storageContract.base, storageRoutes);
-      api.route(appSettingsContract.base, appSettingsRoutes);
-      api.route(mcpAccountContract.base, mcpAccountRoutes);
-      app.route("/api/v1", api);
-    },
+    features: [...features, mcpFeature(features, createMcpServer)],
   });
 }

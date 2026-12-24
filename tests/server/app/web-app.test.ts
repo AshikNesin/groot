@@ -7,6 +7,32 @@ import { api, createTestApp, signIn } from "../helpers";
 
 const app = createTestApp();
 
+/**
+ * The routes that answer a caller who is not signed in. Each checks its own
+ * caller, or is safe for anyone. Add a route here only when that is true of it.
+ */
+const OPEN = [
+  "GET /health",
+  "GET /ready",
+  "POST /api/v1/auth/login",
+  "GET /api/v1/auth/setup",
+  "POST /api/v1/auth/setup",
+  // These two take the admin key.
+  "POST /api/v1/auth/users",
+  "GET /api/v1/auth/users",
+  "POST /api/v1/passkey/login/options",
+  "POST /api/v1/passkey/login/verify",
+  "GET /.well-known/oauth-protected-resource",
+  "GET /.well-known/oauth-protected-resource/mcp",
+  "GET /.well-known/oauth-authorization-server",
+  "GET /oauth/authorize",
+  "POST /oauth/token",
+  "POST /oauth/revoke",
+  "POST /oauth/register",
+  // It takes an OAuth access token or an API key.
+  "ALL /mcp",
+];
+
 /** The kit's own suites mount the kit in an app of their own, so only this one sees groot's. */
 describe("the web app", () => {
   it.each([
@@ -25,20 +51,20 @@ describe("the web app", () => {
     ).toBe(200);
   });
 
-  // The code says that the session guard refused, not the route itself. Only the
-  // admin check on the job routes answers the same: mounted outside the guard,
-  // they refuse an admin too, and "mounts /api/v1/jobs/stats" fails.
-  it.each([
-    "/api/v1/todos",
-    "/api/v1/jobs/stats",
-    "/api/v1/storage/files",
-    "/api/v1/settings",
-    "/api/v1/mcp/keys",
-  ])("asks for a session on %s", async (path) => {
-    expect(await api(app, path)).toMatchObject({
-      status: 401,
-      body: { error: { code: "SESSION_INVALID" } },
-    });
+  it("only the routes meant for signed-out callers get past the session guard", async () => {
+    const routes = new Set(
+      app.routes
+        .filter(({ path }) => !path.endsWith("*"))
+        .map(({ method, path }) => `${method} ${path}`),
+    );
+    const open: string[] = [];
+    for (const route of routes) {
+      const [method, path] = route.split(" ") as [string, string];
+      const url = path.replace(/:\w+(\{.*?\})?/g, "1");
+      const { body } = await api(app, url, { method: method === "ALL" ? "POST" : method });
+      if (body.error?.code !== "SESSION_INVALID") open.push(route);
+    }
+    expect(open).toEqual(OPEN);
   });
 
   it.each([

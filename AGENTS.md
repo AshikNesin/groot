@@ -19,6 +19,8 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                              | R5a, R5b, R5c                              |
 | UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; pages use `@groot/ui`. | R10                                        |
 | A `*.schema`, `wire-types` or contract module imports only `zod` and others like it.            | R14                                        |
+| Mount every route through a `defineFeature()` in the app's `features`, never on the app.        | R18                                        |
+| Every feature and MCP tool set that the app loads is in that list.                              | `createApp()` fails the boot               |
 | An API slice's server and client share one `defineContract()`, never raw `apiClient`.           | R17, and `pnpm typecheck`                  |
 | Code and every test under `tests/` typecheck.                                                   | `pnpm typecheck`, run by the pre-push hook |
 | No unused file or export.                                                                       | `pnpm check:dead`                          |
@@ -41,7 +43,7 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Use `dayjs` for date/time manipulation, arithmetic, and part extraction.                        | R11                                        |
 | Never import `useMutation` or `MutationObserver` from React Query; use `useAction` instead.     | R12                                        |
 | Load page data with `usePageQuery` and show it with `<QueryView>`, never raw `useQuery`.        | R16                                        |
-| Define a job with `defineJob`, list it in `registerJobs()`, queue it with its `enqueue()`.      | R13, and `registerJobs()` fails the boot   |
+| Define a job with `defineJob`, list it in its feature's `jobs`, queue it with its `enqueue()`.  | R13, and `registerJobs()` fails the boot   |
 | Await or return every promise, Drizzle ones too; `void` only one that reports its own failure.  | `pnpm check`, set in `vite.config.ts`      |
 | A new test fails on the old code and checks an observable result.                               | Testing, below                             |
 | Once authorized, merge when `pnpm verify` passes with nothing SKIPPED. Do not wait for CI.      | `pnpm verify`, `pnpm check:coverage`       |

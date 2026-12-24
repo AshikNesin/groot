@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/server";
+import { defineTools } from "@groot/core/feature";
 import type { Todo as TodoRow } from "../../db/schema";
 import { todoSchema, type Todo } from "./todo.schema";
 import * as todoService from "./todo.service";
@@ -29,7 +29,7 @@ function result<T extends Record<string, unknown>>(structuredContent: T) {
   };
 }
 
-export function registerTodoTools(server: McpServer): void {
+export const todoTools = defineTools("todos", (server) => {
   server.registerTool(
     "list_todos",
     {
@@ -67,4 +67,4 @@ export function registerTodoTools(server: McpServer): void {
     async ({ id, completed }) =>
       result(wire(await todoService.update({ id, data: { completed } }))),
   );
-}
+});

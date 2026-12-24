@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { isAssetRequest, isServerRoute } from "../../../apps/web/src/server/static-assets";
+import { createTestApp } from "../helpers";
 
 /**
  * The SPA fallback's asset check: a request for build output that
@@ -46,6 +47,12 @@ describe("server routes", () => {
     for (const path of ["/", "/connect?request=abc", "/settings/mcp", "/mcp-notes", "/todos"]) {
       expect(isServerRoute(path), path).toBe(false);
     }
+  });
+
+  it("sends every route that a feature mounts to the app", () => {
+    const routes = createTestApp().routes.filter(({ path }) => !path.endsWith("*"));
+    const toTheClient = routes.filter(({ path }) => !isServerRoute(path));
+    expect(toTheClient.map(({ path }) => path)).toEqual([]);
   });
 
   it("follows a configured MCP path", () => {

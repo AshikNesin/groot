@@ -603,6 +603,23 @@ const FIXTURES: Record<string, Fixture> = {
       'import { defineJob, registerJobs, retryJob } from "@groot/jobs/server";\nexport const jobs = [defineJob, registerJobs, retryJob];\n',
     rules: [],
   },
+  // How the app was wired before `defineFeature`: nothing said that /reports was public.
+  "apps/web/src/server/r18-routes-fail.ts": {
+    source:
+      'import { createApp } from "@groot/core/app";\nimport reports from "./reports.routes";\nexport function createWebApp(options = {}) {\n  return createApp({\n    ...options,\n    routes(app) {\n      app.route("/api/v1/reports", reports);\n    },\n  });\n}\n',
+    rules: ["R18"],
+    mentions: "defineFeature({ name, access, base, routes })",
+  },
+  "apps/web/src/server/r18-app-fail.ts": {
+    source:
+      'import { createApp } from "@groot/core/app";\nimport { startWebApp } from "./app";\nexport const app = startWebApp({});\napp.get("/report", (c) => c.text("all of it")).post("/report", (c) => c.text("sent"));\nlet later;\nlater ??= createApp();\nlater.route("/reports", app);\n',
+    rules: ["R18", "R18", "R18"],
+  },
+  "apps/web/src/server/r18-pass.ts": {
+    source:
+      'import { Hono } from "hono";\nimport { createApp } from "@groot/core/app";\nimport { defineFeature } from "@groot/core/feature";\nconst routes = new Hono().get("/", (c) => c.text("answered"));\nconst reports = defineFeature({ name: "reports", access: "admin", base: "/reports", routes });\nconst app = createApp({ features: [reports] });\napp.use("/*", (c, next) => next());\napp.get("*", (c) => c.html("the client"));\nexport const answer = () => app.request("/reports");\n',
+    rules: [],
+  },
   "apps/web/src/server/r11-setter-fail.ts": {
     source:
       "export const tomorrow = () => {\n  const d = new Date();\n  d.setDate(d.getDate() + 1);\n  return d;\n};\n",
@@ -998,12 +1015,14 @@ describe("boundary lint rules", () => {
     if (mentions) expect(texts.join("\n")).toContain(mentions);
   });
 
-  it("only warns about a raw apiClient call in a child project", () => {
-    const file = "apps/web/src/client/pages/r17-fail.ts";
+  it.each([
+    ["a raw apiClient call", "R17", "apps/web/src/client/pages/r17-fail.ts"],
+    ["a route mounted by hand", "R18", "apps/web/src/server/r18-routes-fail.ts"],
+  ])("only warns about %s in a child project", (_, id, file) => {
     const severityIn = (inChild: boolean) =>
       lint({ [file]: FIXTURES[file] }, true, inChild)
         .get(file)
-        ?.map((text) => /^(\w+): .*\bR17: /.exec(text)?.[1]);
+        ?.map((text) => new RegExp(`^(\\w+): .*\\b${id}: `).exec(text)?.[1]);
     expect(severityIn(false)).toEqual(["error"]);
     expect(severityIn(true)).toEqual(["warning"]);
   });

@@ -111,10 +111,12 @@ the first retry). Whatever JSON-serialisable value it returns is stored as
 
 ### Registering
 
-List the definition in the `registerJobs([...])` call in `startWebApp()`
-(`apps/web/src/server/app.ts`), the one boot sequence both entries run. Call it
-once, with every job. Any non-empty name works (routes address a job by its id,
-never its name), and two jobs cannot share one.
+List the definition in the `jobs` of its feature, as
+[`todo.feature.ts`](../../apps/web/src/server/api/todo/todo.feature.ts) does.
+`startWebApp()` (`apps/web/src/server/app.ts`), the one boot sequence both
+entries run, passes the jobs of every feature to `registerJobs()`. Any non-empty
+name works (routes address a job by its id, never its name), and two jobs cannot
+share one.
 
 A definition that is not in the list fails:
 
@@ -304,7 +306,7 @@ not allow a `400`, and a non-admin session a `403`. curl examples are in
 
 `jobsContract` in `@groot/jobs/server/wire-types` declares these endpoints, with
 their request schemas and the response types (`Job`, `JobSchedule`, `JobLog`,
-`JobStats`, `BulkRerunResult`; every timestamp is an ISO string). `jobRoutes`
+`JobStats`, `BulkRerunResult`; every timestamp is an ISO string). `jobsFeature`
 answers it and `jobsApi` calls it ([the contract](./todos.md#the-contract)).
 A row is sent whatever its columns hold, so one queued before its job had a
 schema still lists, and a `retryLimit` of `Infinity` (retry forever) is `null`. A new column fails the typecheck until its schema

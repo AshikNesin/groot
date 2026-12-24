@@ -376,10 +376,19 @@ const BOUNDARY_RULES: BoundaryRule[] = [
           regex: `(^@groot/jobs|(^|/)jobs/src)/server(/(index|queue|worker))?${JS_EXTENSION}$`,
           importNames: ["addJob", "scheduleJob", "registerJobHandler"],
           message:
-            "R13: a job queued by name can be misspelt, and its payload is never checked. Define it with `defineJob(name, schema, handler)` from @groot/jobs/server, list it in the app's `registerJobs()` call, and queue it with its own `enqueue()` or `schedule()`.",
+            "R13: a job queued by name can be misspelt, and its payload is never checked. Define it with `defineJob(name, schema, handler)` from @groot/jobs/server, list it in the `jobs` of its feature, and queue it with its own `enqueue()` or `schedule()`.",
         },
       ],
     },
+  },
+  {
+    id: "R18",
+    kind: "plugin",
+    scope: "apps/web/src/server/**",
+    rule: "repo/no-hand-mounted-route",
+    enabled: true,
+    // As for R17: an error there too from the next major of the root package.
+    warnInChild: true,
   },
   {
     id: "R15",

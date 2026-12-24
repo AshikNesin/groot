@@ -71,6 +71,15 @@ const API_CLIENT_MODULE = /(^@groot\/shell|(^|\/)shell\/src)\/lib\/api(\.[cm]?[j
 const API_CLIENT_MESSAGE =
   "R17: a call through `apiClient` states its path and its response type by hand, so the client and the server can drift apart (ADR 0007). Declare the endpoint in the slice's `defineContract()`, answer it with `contractRoutes()`, and call it with `contractClient(contract)` from @groot/shell/lib/contract-client. Only `apiClient.onUnauthorized` is used directly.";
 
+const APP_BUILDERS = new Set(["createApp", "createWebApp", "startWebApp"]);
+const MOUNT_METHODS = new Set(
+  "route mount use on all get post put patch delete options".split(" "),
+);
+/** How the Node entry serves the client: after every route, for the paths that none of them has. */
+const CLIENT_FALLBACK = new Set(["*", "/*"]);
+const HAND_MOUNTED_MESSAGE =
+  "R18: a route mounted on the app by hand gets no guard, so anyone may call it. Declare it with `defineFeature({ name, access, base, routes })` from @groot/core/feature, where `access` says who may, and list the feature in the app's `features` (docs/guides/development.md).";
+
 const DATE_MUTATORS = new Set([
   "setFullYear",
   "setYear",
@@ -359,6 +368,44 @@ export default {
           Literal: check,
           TemplateLiteral: check,
           BinaryExpression: check,
+        };
+      },
+    },
+    "no-hand-mounted-route": {
+      create(context) {
+        const apps = new Set();
+        const report = (node) => context.report({ node, message: HAND_MOUNTED_MESSAGE });
+        /** What an app builder returned, a variable that holds it, or a chain on either. */
+        const isApp = (node) => {
+          if (node.type === "Identifier") return apps.has(node.name);
+          if (node.type !== "CallExpression") return false;
+          const { callee } = node;
+          return callee.type === "MemberExpression"
+            ? isApp(callee.object)
+            : callee.type === "Identifier" && APP_BUILDERS.has(callee.name);
+        };
+        return {
+          VariableDeclarator(node) {
+            if (node.id.type === "Identifier" && node.init && isApp(node.init))
+              apps.add(node.id.name);
+          },
+          AssignmentExpression(node) {
+            if (node.left.type === "Identifier" && isApp(node.right)) apps.add(node.left.name);
+          },
+          CallExpression({ callee, arguments: [first] }) {
+            if (callee.type === "Identifier" && callee.name === "createApp") {
+              const options = first?.type === "ObjectExpression" ? first.properties : [];
+              const byHand = options.find((p) => p.type === "Property" && p.key.name === "routes");
+              if (byHand) report(byHand);
+            }
+            if (
+              callee.type === "MemberExpression" &&
+              MOUNT_METHODS.has(memberName(callee)) &&
+              isApp(callee.object) &&
+              !CLIENT_FALLBACK.has(first?.value)
+            )
+              report(callee.property);
+          },
         };
       },
     },

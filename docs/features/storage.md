@@ -79,6 +79,7 @@ packages/core/src/storage/
 ├── adapter.ts            # StorageAdapter contract + helpers
 ├── storage.ts            # the `storage` proxy, setStorageAdapter(), getStorage()
 ├── node.ts · r2.ts · memory.ts
+├── storage.feature.ts    # storageFeature: the routes, for signed-in callers
 ├── storage.routes.ts     # answers storageContract (rate-limited, 100 MB upload limit)
 ├── storage.service.ts    # listFiles, uploadFile, uploadFiles, downloadFile, deleteFiles,
 │                         # createFolder, deleteFolder, downloadFolder, renameFile, copyFile
@@ -89,8 +90,8 @@ packages/core/src/storage/
 
 ## HTTP API
 
-All under `/api/v1/storage`, behind the session guard (`requireSession`) of the protected sub-app
-in `app.ts`, and rate-limited per IP by `storageRateLimiter`. Uploads also pass
+All under `/api/v1/storage`, behind the session guard (`storageFeature` has
+`access: "session"`), and rate-limited per IP by `storageRateLimiter`. Uploads also pass
 `uploadRateLimiter` (so they count against both) and a 100 MB body limit that
 the route declares itself (`routeBodyLimit`), so it holds wherever the router
 is mounted. The

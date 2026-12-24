@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createApp } from "@groot/core/app";
+import { requireSession } from "@groot/core/session";
 import {
   addJob,
   createJobLogger,
   flushJobLogs,
+  jobRoutes,
   jobRunner,
   registerJobHandler,
   runTick,
@@ -24,6 +27,17 @@ beforeEach(async () => {
 });
 
 describe("jobs API", () => {
+  it("refuses a signed-in non-admin where an app mounts jobRoutes by hand", async () => {
+    const byHand = createApp({
+      routes(target) {
+        target.use(requireSession);
+        target.route("/jobs", jobRoutes);
+      },
+    });
+    expect((await api(byHand, "/jobs/stats", { token: memberToken })).status).toBe(403);
+    expect((await api(byHand, "/jobs/stats", { token })).status).toBe(200);
+  });
+
   it("is an admin API: a signed-in non-admin gets 403 on every route", async () => {
     const jobId = (
       await api<{ jobId: string }>(app, "/api/v1/jobs", {
