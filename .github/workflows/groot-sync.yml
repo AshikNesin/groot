@@ -46,7 +46,7 @@ jobs:
           # -readable sync report (auto-apply + auto-merged + conflicts).
           REPORT=".groot/sync-report.json"
           if [ -f "$REPORT" ]; then
-            APPLICABLE=$(jq '((.autoApply // []) | length) + ((.autoMerged // []) | length) + ((.conflicts // []) | length) + ((.deleted // []) | length)' "$REPORT")
+            APPLICABLE=$(jq '((.autoApply // []) | length) + ((.autoMerged // []) | length) + ((.conflicts // []) | length) + ((.deleted // []) | length) + ((.unconfirmed // []) | length)' "$REPORT")
           else
             APPLICABLE=0
           fi
@@ -191,6 +191,20 @@ jobs:
               echo '```'
               echo ""
               jq -r '.conflicts[] | "- `\(.file)` — \(.conflicts) conflict(s)"' "$REPORT"
+              echo ""
+            fi
+
+            # Unconfirmed (differs from groot, and the last sync may have ignored it)
+            UNCONFIRMED_COUNT=$(jq '(.unconfirmed // []) | length' "$REPORT")
+            if [ "$UNCONFIRMED_COUNT" -gt 0 ]; then
+              echo "### ⚠️ Unconfirmed — compare with groot ($UNCONFIRMED_COUNT files)"
+              echo ""
+              echo "Each may be your change, or a copy that never synced. Listed in this PR only."
+              echo "See \"Unconfirmed files\" in \`docs/guides/sync.md\`."
+              echo ""
+              jq -r '.unconfirmed[]' "$REPORT" | while read -r f; do
+                echo "- \`$f\`"
+              done
               echo ""
             fi
 

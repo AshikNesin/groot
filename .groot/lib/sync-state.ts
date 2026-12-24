@@ -22,6 +22,8 @@ export interface MergeBase {
   commit: string;
   /** Whether `commit` is in the checkout's history (changelog, commit lists). */
   reachable: boolean;
+  /** Whether this is the snapshot the last sync wrote, so its entries are what that sync managed. */
+  snapshot: boolean;
   description: string;
   entries(): Promise<TreeEntry[]>;
   read(path: string): Promise<Buffer | null>;
@@ -45,6 +47,7 @@ export async function openMergeBase(
     return {
       commit,
       reachable,
+      snapshot: true,
       description: `local baseline snapshot (${BASELINE_REF})`,
       entries: () => listTree(projectRoot, BASELINE_REF),
       read: (path) => showBlob(projectRoot, BASELINE_REF, path),
@@ -54,6 +57,7 @@ export async function openMergeBase(
     return {
       commit,
       reachable,
+      snapshot: false,
       description: `boilerplate checkout at ${commit.slice(0, 7)}`,
       entries: () => listTree(cloneDir, commit),
       read: (path) => showBlob(cloneDir, commit, path),

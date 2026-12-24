@@ -21,6 +21,7 @@ export const SyncConfigSchema = z.object({
     version: z.string().optional().describe("Semver version tag of last sync (e.g. '1.3.0')"),
     commit: z.string().regex(/^[a-f0-9]{7,40}$/, "Invalid commit SHA"),
     date: z.string(),
+    rules: z.string().optional().describe("Which sync rules the last sync ran (see syncRulesId)"),
   }),
   additional_exclusions: z
     .array(z.string())

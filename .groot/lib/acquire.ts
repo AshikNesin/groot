@@ -194,14 +194,20 @@ export async function acquireBoilerplate(opts: AcquireOptions): Promise<Acquired
   // Ensure the last sync commit is reachable; deepen if needed
   if (ensureCommitReachable && !(await hasCommit(tempDir, ensureCommitReachable))) {
     console.log("Last sync commit not in shallow history, fetching full history...");
-    try {
-      await exec("git", ["-C", tempDir, "fetch", "--unshallow"]);
-    } catch {
-      /* already complete or offline — leave as-is */
-    }
+    await fetchFullHistory({ dir: tempDir, owned: true });
   }
 
   return { dir: tempDir, owned: true };
+}
+
+/** Deepen a clone we made. A reused checkout is the user's, so its history stays as it is. */
+export async function fetchFullHistory(repo: AcquiredRepo): Promise<void> {
+  if (!repo.owned) return;
+  try {
+    await exec("git", ["-C", repo.dir, "fetch", "--unshallow"]);
+  } catch {
+    /* already complete or offline — leave as-is */
+  }
 }
 
 /**

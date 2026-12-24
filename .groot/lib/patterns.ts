@@ -4,6 +4,7 @@
  * The sync engine classifies with it in both directions (`groot:sync` and
  * `groot:upstream`), so the two can never disagree about what is synced.
  */
+import { createHash } from "node:crypto";
 import { normalize } from "node:path";
 import micromatch from "micromatch";
 
@@ -257,4 +258,20 @@ export function categorizeFile(
   // 5. Changed in groot, matches no sync pattern → drift (new boilerplate
   //    surface the project may want to adopt manually).
   return { action: "drift" };
+}
+
+/**
+ * Names the rules that decide what syncs, the project's exclusions included. A
+ * sync records it, so that the next one can tell whether they have changed.
+ */
+export function syncRulesId(additionalExclusions: string[]): string {
+  const rules = [
+    IMMUTABLE_EXCLUSIONS,
+    SKIP_PATTERNS,
+    additionalExclusions,
+    FORCE_MERGE_FILES,
+    SYNC_PATTERNS,
+    TEST_AREA_OWNERSHIP,
+  ];
+  return createHash("sha256").update(JSON.stringify(rules)).digest("hex").slice(0, 12);
 }

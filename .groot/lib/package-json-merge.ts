@@ -169,6 +169,9 @@ export function mergePackageJson(
     }
   }
 
+  // Not a rewrite when only the layout would differ: the project's formatter owns that.
+  if (JSON.stringify(result) === JSON.stringify(ours)) return { ok: true, text: oursText };
+
   const indent = detectIndent(oursText);
   const trailingNewline = oursText.endsWith("\n");
   const text = JSON.stringify(result, null, indent) + (trailingNewline ? "\n" : "");

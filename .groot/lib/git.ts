@@ -223,6 +223,21 @@ export async function fileCommits(dir: string, fromRef: string, file: string): P
   }
 }
 
+/** Blob ids of every version of `path` in the history of HEAD. */
+export async function shippedVersions(dir: string, path: string): Promise<Set<string>> {
+  const log = await git(
+    dir,
+    "log",
+    "--full-history",
+    "--format=",
+    "--raw",
+    "--no-abbrev",
+    "--",
+    path,
+  );
+  return new Set(log.match(/\b[a-f0-9]{40}\b/g));
+}
+
 /** Latest semver tag (v-prefixed) and the commit it points at, if any. */
 export async function resolveLatestVersion(
   dir: string,
