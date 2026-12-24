@@ -211,7 +211,6 @@ describe("kit exports guard", () => {
           path.join(root, ".changeset/removals.md"),
           '---\n"@groot/ai": major\n"@groot/core": major\n"@groot/shell": major\n---\n\nRemovals.\n',
         );
-        commitAll(root);
         const inMajor = runGuard(root, ["--base", "main"]);
         expect(inMajor.status).toBe(1);
         expect(blocked(inMajor.stderr)).toEqual(
