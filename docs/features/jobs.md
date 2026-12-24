@@ -88,19 +88,10 @@ use.
 
 ## Handlers
 
-```ts
-import { registerJobHandler, type JobContext } from "@groot/jobs/server";
-
-export async function sendDigest(job: JobContext<{ userId: number }>) {
-  job.logger.info({ userId: job.data.userId, attempt: job.attempt }, "Sending digest");
-  // ...
-  return { sent: 1 }; // any JSON-serialisable value is stored as job.output
-}
-
-export function registerDigestJobs(): void {
-  registerJobHandler("send-digest", sendDigest);
-}
-```
+A handler is an async function of a `JobContext<T>`. Whatever JSON-serialisable
+value it returns is stored as `job.output`. Copy
+[`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts), which has two
+handlers and the `registerTodoJobs()` that registers them.
 
 `JobContext<T>` is `{ id, name, data, attempt, logger }` (`attempt` is 1 for the
 first run, 2 for the first retry).

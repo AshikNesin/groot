@@ -10,7 +10,7 @@ feature end to end.
 | `pnpm dev`                                                                                          | Migrate + seed SQLite, then Hono + Vite (HMR) on one port, under portless                                                   |
 | `pnpm dev:worker`                                                                                   | Build the client, run the Worker in workerd with a local D1 and R2                                                          |
 | `pnpm check` · `pnpm lint` · `pnpm format`                                                          | Vite+ (Oxlint + Oxfmt)                                                                                                      |
-| `pnpm typecheck` · `typecheck:client` · `typecheck:kit`                                             | Server + client programs · client only · the kit consumer fixture                                                           |
+| `pnpm typecheck` · `typecheck:client` · `typecheck:kit`                                             | Server, client and e2e programs · client only · the kit consumer fixture                                                    |
 | `pnpm test` · `pnpm test:watch`                                                                     | Server tests (Vitest, in-memory SQLite per file)                                                                            |
 | `pnpm test:client` · `pnpm test:all` · `pnpm test:e2e`                                              | Client tests (jsdom) · both suites · Playwright                                                                             |
 | `pnpm build`                                                                                        | `dist/client` (Vite) + `dist/server/bundle.js` (esbuild) + `dist/server/drizzle`                                            |
@@ -39,185 +39,66 @@ feature end to end.
 
 ## Adding a feature end to end
 
-### 1. Table
+The todo feature is the reference. Copy from its files, which are typechecked
+and tested on every PR, not from a doc. A feature's files go in
+`apps/web/src/server/api/<feature>/`. The steps use a feature named `post`.
 
-```ts
-// apps/web/src/server/db/schema.ts
-import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
-import { timestamps } from "@groot/core/database/schema";
+1. **Table.** Add it to
+   [`db/schema.ts`](../../apps/web/src/server/db/schema.ts) next to `todos`,
+   with `...timestamps`. Run `pnpm db:generate --name add_posts`, review the
+   SQL, and commit it with the regenerated `index.ts` and `meta/`. `pnpm dev`
+   applies it on the next start. See
+   [Database migrations](./database-migrations.md).
+2. **Schemas and wire type**, after
+   [`todo.schema.ts`](../../apps/web/src/server/api/todo/todo.schema.ts).
+   Import only `zod` there, so the client can import the wire type (dates as
+   ISO strings) without the server. Write the update schema out field by field.
+   `.partial()` keeps the create schema's defaults, so an update that omits a
+   field would reset it.
+3. **Service**, after
+   [`todo.service.ts`](../../apps/web/src/server/api/todo/todo.service.ts).
+   Import `db` from `@groot/core/database`. Let the write itself check that the
+   row exists: `update` and `delete` end in `.returning()`, and an empty result
+   throws `Boom.notFound()`. Another request can delete the row between a
+   `findById` and the write.
+4. **Routes**, after
+   [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts):
+   parse, call the service, return the envelope. `requireUser(c)` from
+   `@groot/core/utils/controller.utils` gives the signed-in user.
+5. **Mount** the router in [`app.ts`](../../apps/web/src/server/app.ts), inside
+   `createWebApp()` next to `api.route("/todos", todoRoutes)`. The `api` sub-app
+   runs `requireSession`.
+6. **MCP tools**, if agents should use the feature, after
+   [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts). Register
+   them in [`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts). See
+   [Adding tools](../features/mcp.md#adding-tools).
+7. **Tests** in `tests/server/app/`, after
+   [`todos.test.ts`](../../tests/server/api/todos.test.ts). It also checks the
+   wire type against the table, so a new column fails the typecheck until the
+   wire type has it. Every test file gets its own in-memory database with
+   migrations applied. See [Testing](./testing.md).
+8. **Client.** Follow [Extending the client](../features/client.md#extending-the-client).
 
-export const posts = sqliteTable("posts", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  title: text("title").notNull(),
-  body: text("body"),
-  ...timestamps,
-});
-export type Post = typeof posts.$inferSelect;
-```
-
-`pnpm db:generate --name add_posts`, review `apps/web/drizzle/0001_add_posts.sql`,
-commit it with the regenerated `apps/web/drizzle/index.ts` and `meta/`. `pnpm dev`
-applies it on the next start; see [Database migrations](./database-migrations.md).
-
-### 2. Validation schema
-
-```ts
-// apps/web/src/server/api/post/post.schema.ts
-import { z } from "zod";
-
-export const createPostSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  body: z.string().optional(),
-});
-export const updatePostSchema = createPostSchema.partial();
-export type CreatePostDTO = z.infer<typeof createPostSchema>;
-export type UpdatePostDTO = z.infer<typeof updatePostSchema>;
-
-/** A post as `/api/v1/posts` returns it: dates as ISO strings. The client imports this type-only. */
-export interface Post {
-  id: number;
-  title: string;
-  body: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-```
-
-The schema module stays zod-only, so the client can import its wire type
-(`import type { Post } from "…/server/api/post/post.schema"`) instead of
-copying it; see the wire-type rule in [`AGENTS.md`](../../AGENTS.md).
-
-### 3. Service
-
-```ts
-// apps/web/src/server/api/post/post.service.ts
-import { desc, eq } from "drizzle-orm";
-import { db } from "@groot/core/database";
-import { Boom } from "@groot/core/errors";
-import { posts, type Post } from "../../db/schema";
-import type { CreatePostDTO, UpdatePostDTO } from "./post.schema";
-
-export async function findAll(): Promise<Post[]> {
-  return db.select().from(posts).orderBy(desc(posts.createdAt));
-}
-
-export async function findById(id: number): Promise<Post> {
-  const [post] = await db.select().from(posts).where(eq(posts.id, id)).limit(1);
-  if (!post) throw Boom.notFound("Post not found");
-  return post;
-}
-
-export async function create(data: CreatePostDTO): Promise<Post> {
-  const [post] = await db.insert(posts).values(data).returning();
-  return post!;
-}
-
-export async function update(id: number, data: UpdatePostDTO): Promise<Post> {
-  await findById(id);
-  const [post] = await db.update(posts).set(data).where(eq(posts.id, id)).returning();
-  return post!;
-}
-
-export async function remove(id: number): Promise<void> {
-  await findById(id);
-  await db.delete(posts).where(eq(posts.id, id));
-}
-```
-
-### 4. Routes
-
-```ts
-// apps/web/src/server/api/post/post.routes.ts
-import { Hono } from "hono";
-import type { AppEnv } from "@groot/core/types";
-import { ok, noContent } from "@groot/core/utils/api-response.utils";
-import { parseBody, parseId } from "@groot/core/utils/controller.utils";
-import * as service from "./post.service";
-import { createPostSchema, updatePostSchema } from "./post.schema";
-
-const router = new Hono<AppEnv>();
-
-router.get("/", async (c) => ok(c, await service.findAll()));
-router.post("/", async (c) =>
-  ok(c, await service.create(await parseBody(c, createPostSchema)), 201),
-);
-router.get("/:id", async (c) => ok(c, await service.findById(parseId(c.req.param("id")))));
-router.put("/:id", async (c) => {
-  const id = parseId(c.req.param("id"));
-  return ok(c, await service.update(id, await parseBody(c, updatePostSchema)));
-});
-router.delete("/:id", async (c) => {
-  await service.remove(parseId(c.req.param("id")));
-  return noContent(c);
-});
-
-export default router;
-```
-
-Need the signed-in user? `const { userId } = requireUser(c);`.
-
-### 5. Mount
-
-```ts
-// apps/web/src/server/app.ts
-import postRoutes from "./api/post/post.routes";
-// inside createWebApp() → routes(app):
-api.route("/posts", postRoutes); // the `api` sub-app already runs requireSession
-```
-
-### 6. Test
-
-```ts
-// tests/server/app/posts.test.ts
-import { describe, expect, it } from "vite-plus/test";
-import { api, createTestApp, signIn } from "../helpers";
-
-const app = createTestApp();
-
-describe("posts API", () => {
-  it("creates and reads a post", async () => {
-    const { token } = await signIn(app);
-    const created = await api<{ id: number }>(app, "/api/v1/posts", {
-      method: "POST",
-      json: { title: "Hello" },
-      token,
-    });
-    expect(created.status).toBe(201);
-    const read = await api(app, `/api/v1/posts/${created.body.data!.id}`, { token });
-    expect(read.body.data).toMatchObject({ title: "Hello" });
-  });
-});
-```
-
-Every test file gets its own in-memory database with migrations applied; see
-[Testing](./testing.md).
+A path the app answers outside `/api/`, such as `/webhooks/*`, goes in both
+`isServerRoute` in `apps/web/src/server/static-assets.ts` and
+`run_worker_first` in `wrangler.jsonc`. `pnpm verify:static` fails when only
+one has it.
 
 ## Adding a background job
 
-```ts
-// apps/web/src/server/api/post/post.jobs.ts
-import { count } from "drizzle-orm";
-import { db } from "@groot/core/database";
-import { registerJobHandler, type JobContext } from "@groot/jobs/server";
-import { posts } from "../../db/schema";
-
-export async function postCountHandler(job: JobContext<{ label?: string }>) {
-  const [{ total }] = await db.select({ total: count() }).from(posts);
-  job.logger.info({ total, label: job.data?.label }, "Counted posts");
-  return { total }; // JSON-serialisable → stored as the job's output
-}
-
-export function registerPostJobs(): void {
-  registerJobHandler("post-count", postCountHandler);
-}
-```
-
-Add `registerPostJobs()` to `registerJobHandlers()` in `apps/web/src/server/app.ts`; `startWebApp()` runs it.
-Queue it with `await addJob("post-count", { label: "nightly" })`, through
-`POST /api/v1/jobs`, or on a cron with `scheduleJob("post-count", {}, "0 3 * * *")`.
-In tests jobs are disabled, so call `await runTick()` after `addJob()` and
-assert on the row (`tests/server/app/todo.jobs.test.ts` is the model). The full
-model is in [Background jobs](../features/jobs.md).
+1. Write the handler and a `registerPostJobs()` in `<feature>.jobs.ts`, after
+   [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts). What the
+   handler returns is stored as the job's output, so it must be
+   JSON-serialisable.
+2. Call `registerPostJobs()` from `registerJobHandlers()` in
+   `apps/web/src/server/app.ts`. `startWebApp()` runs it.
+3. Queue the job with `addJob()`, through `POST /api/v1/jobs`, or on a cron with
+   `scheduleJob()`. [Background jobs](../features/jobs.md#queueing-and-managing)
+   has the options.
+4. Test it after
+   [`todo.jobs.test.ts`](../../tests/server/app/todo.jobs.test.ts). Jobs are
+   disabled in tests, so call `await runTick()` after `addJob()` and assert on
+   the row.
 
 ## Client tips
 

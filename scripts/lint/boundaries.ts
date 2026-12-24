@@ -45,7 +45,7 @@ const DRIZZLE_DRIVERS = [
 const JS_EXTENSION = "(\\.[cm]?[jt]sx?)?";
 const DRIVER_SPECIFIER = `^(better-sqlite3|node:sqlite|@libsql/.*|drizzle-orm/(${DRIZZLE_DRIVERS}))(/|$)`;
 const DRIVER_MESSAGE =
-  "R8a: open no second database driver. Import `db` from apps/web/src/server/db in the app, or from @groot/core/database in a package; bootstrap() sets it.";
+  "R8a: open no second database driver. Import `db` from @groot/core/database; bootstrap() sets it.";
 const DRIVER_HOMES = [
   "packages/core/src/database/node.ts",
   "packages/core/src/database/d1.ts",
@@ -207,8 +207,7 @@ const BOUNDARY_RULES: BoundaryRule[] = [
         {
           regex: `(^|/)database${JS_EXTENSION}(/index${JS_EXTENSION})?$`,
           importNames: ["setDb"],
-          message:
-            "R8b: only bootstrap() calls setDb. Import `db` from apps/web/src/server/db in the app, or from @groot/core/database in a package.",
+          message: "R8b: only bootstrap() calls setDb. Import `db` from @groot/core/database.",
         },
       ],
     },

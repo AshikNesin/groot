@@ -53,58 +53,18 @@ More recipes in [API requests](./reference/api-requests.md).
 ## 3. Add a feature
 
 A feature is a folder under `apps/web/src/server/api/<feature>/` with a Zod
-schema, a service and a Hono router, plus a table in the app schema.
-
-1. **Table** in `apps/web/src/server/db/schema.ts`:
-
-   ```ts
-   export const posts = sqliteTable("posts", {
-     id: integer("id").primaryKey({ autoIncrement: true }),
-     title: text("title").notNull(),
-     ...timestamps,
-   });
-   ```
-
-   Then `pnpm db:generate` and commit the new file in `apps/web/drizzle/`.
-
-2. **Routes** in `post.routes.ts`:
-
-   ```ts
-   import { Hono } from "hono";
-   import type { AppEnv } from "@groot/core/types";
-   import { ok } from "@groot/core/utils/api-response.utils";
-   import { parseBody, parseId } from "@groot/core/utils/controller.utils";
-   import * as service from "./post.service";
-   import { createPostSchema } from "./post.schema";
-
-   const router = new Hono<AppEnv>();
-   router.get("/", async (c) => ok(c, await service.findAll()));
-   router.post("/", async (c) =>
-     ok(c, await service.create(await parseBody(c, createPostSchema)), 201),
-   );
-   router.get("/:id", async (c) => ok(c, await service.findById(parseId(c.req.param("id")))));
-   export default router;
-   ```
-
-3. **Mount** it in `apps/web/src/server/app.ts` next to the other protected routers:
-   `api.route("/posts", postRoutes);`
-
-The service and schema files, tests and background jobs are covered in
-[Development workflow](./guides/development.md); the full pattern in
-[Architecture](./guides/architecture.md).
+schema, a service and a Hono router, plus a table in the app schema. The
+[todo feature](./features/todos.md) is the one to copy, and
+[Adding a feature end to end](./guides/development.md#adding-a-feature-end-to-end)
+lists the steps.
 
 ## 4. Call it from the client
 
-```ts
-import { apiClient } from "@groot/shell/lib/api";
-
-const posts = await apiClient.get<Post[]>("/posts");
-const created = await apiClient.post<Post>("/posts", { title: "Hello" });
-```
-
-`apiClient` is a thin `fetch` client: it prefixes `/api/v1`, sends the session
-cookie, unwraps `data` and throws an `ApiError` on failure. A 401 is reported to
-the session store, which signs the user out. See [Client](./features/client.md).
+[`useTodos.ts`](../apps/web/src/client/pages/todo/hooks/useTodos.ts) shows the
+calls. `apiClient` from `@groot/shell/lib/api` is a thin `fetch` client: it
+prefixes `/api/v1`, sends the session cookie, unwraps `data` and throws an
+`ApiError` on failure. A 401 is reported to the session store, which signs the
+user out. See [Client](./features/client.md).
 
 ## Commands
 

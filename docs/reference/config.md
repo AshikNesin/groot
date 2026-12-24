@@ -6,26 +6,20 @@ environment; the app overrides what it wants in `apps/web/src/server/config.ts`
 with `defineConfig()`; `startWebApp()` passes those overrides to `bootstrap()`,
 which merges the two before the first request.
 
-```ts
-import { config } from "@groot/core/config";
-
-config.app.name; // "Groot"
-config.jobs.pollIntervalSeconds; // 5
-```
+Feature code reads `config.*`, with `config` imported from
+`@groot/core/config`.
 
 ## Overriding
 
+Edit the object in
+[`apps/web/src/server/config.ts`](../../apps/web/src/server/config.ts). To branch
+on the validated env, pass `defineConfig` a function:
+
 ```ts
-// apps/web/src/server/config.ts
 import { defineConfig } from "@groot/core/config";
 
-export const appConfig = defineConfig({
-  app: { name: "Groot" },
-  jobs: { batchSize: 25 },
-});
-
-// Or branch on the validated env:
 export const appConfig = defineConfig((env) => ({
+  app: { name: "Groot" },
   rateLimits: { auth: { windowMs: 60_000, max: env.NODE_ENV === "production" ? 10 : 1000 } },
 }));
 ```
@@ -57,6 +51,7 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 | `passkey.rpId`                  | `ORIGIN`'s hostname                                                                        | `RP_ID`                                  |
 | `passkey.origin`                | `"http://localhost:3000"`                                                                  | `ORIGIN`                                 |
 | `rateLimits.auth`               | 20 requests / 15 min per IP                                                                |                                          |
+| `rateLimits.admin`              | 10 requests / 15 min per IP — the `X-Admin-Auth-Key` routes                                |                                          |
 | `rateLimits.storage`            | 100 requests / 15 min per IP                                                               |                                          |
 | `rateLimits.upload`             | 50 requests / 15 min per IP                                                                |                                          |
 | `rateLimits.oauth`              | 60 requests / 15 min per IP — the MCP OAuth endpoints                                      |                                          |
@@ -67,13 +62,13 @@ gives you type checking and completion for `DeepPartial<AppConfig>`.
 | `mcp.clientIdMetadataDocuments` | `true` — accept HTTPS-URL client ids (Client ID Metadata Documents)                        |                                          |
 | `mcp.accessTokenTtlSeconds`     | `3600`                                                                                     |                                          |
 | `mcp.refreshTokenTtlSeconds`    | 30 days — restarts on every refresh                                                        |                                          |
+| `sentry.dsn`                    | `""` — both entries start Sentry only when set                                             | `SENTRY_DSN`                             |
+| `sentry.release`                | unset                                                                                      | `SENTRY_RELEASE`                         |
 
 The rate limits count in the app's `RateLimitStore`: in memory on Node, in
 Cloudflare's Rate Limiting bindings on Workers when they are bound, whose own
 limit and period (in `wrangler.jsonc`) then apply instead. See
 [Rate limits and client addresses](../guides/architecture.md#rate-limits-and-client-addresses).
-| `sentry.dsn` | `""` — both entries start Sentry only when set | `SENTRY_DSN` |
-| `sentry.release` | unset | `SENTRY_RELEASE` |
 
 ## Env vs config
 
@@ -86,10 +81,10 @@ limit and period (in `wrangler.jsonc`) then apply instead. See
 - **`config`** holds tunables with defaults: what the app does with those
   facts. `defaultConfig(env)` sets them, `defineConfig()` overrides them, and
   feature code reads `config.*`.
-- Adding a variable means adding it to `envSchema` and `.env.example`, plus a
-  field in `AppConfig` and `defaultConfig()` when it tunes behaviour. A new
-  tunable with no deployment input goes into `AppConfig` + `defaultConfig()`
-  only.
+- Adding a variable means adding it to `envSchema` and `.env.example`
+  (`scripts/check-env-example.ts` fails when it is missing there), plus a field
+  in `AppConfig` and `defaultConfig()` when it tunes behaviour. A new tunable
+  with no deployment input goes into `AppConfig` + `defaultConfig()` only.
 
 Both are live bindings replaced by `bootstrap()`, so read them inside functions,
 not at module top level (module-level reads see the development defaults).

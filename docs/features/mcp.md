@@ -33,25 +33,12 @@ its separate `/sse` endpoint) is not served at all.
 
 `createMcpServer(caller)` in `apps/web/src/server/mcp/server.ts` builds the
 server for each request. Register a feature's tools there, the way
-`registerJobHandlers()` registers its jobs:
-
-```ts
-// apps/web/src/server/api/post/post.mcp.ts
-export function registerPostTools(server: McpServer, caller: McpCaller): void {
-  server.registerTool(
-    "list_my_posts",
-    {
-      description: "List the signed-in user's posts.",
-      inputSchema: z.object({ limit: z.number().int().max(100).default(20) }),
-      annotations: { readOnlyHint: true },
-    },
-    async ({ limit }) => {
-      const posts = await postService.listByUser({ userId: caller.user.userId, limit });
-      return { content: [{ type: "text", text: JSON.stringify(posts) }] };
-    },
-  );
-}
-```
+`registerJobHandlers()` registers its jobs. Copy
+[`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts), which has
+`list_todos`, `create_todo` and `set_todo_completed`. For a tool that acts on the
+user's own data, pass `caller` to the feature's register function, and read it as
+the `whoami` tool in
+[`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts) does.
 
 - A tool calls the same service the HTTP routes call. A thrown `Boom` (such as
   an unknown id's 404) becomes a tool error the model can read.
@@ -63,10 +50,6 @@ export function registerPostTools(server: McpServer, caller: McpCaller): void {
 - Resources and prompts register the same way (`server.registerResource`,
   `server.registerPrompt`). See the
   [SDK server guide](https://ts.sdk.modelcontextprotocol.io/v2/servers/tools).
-
-`todo.mcp.ts` is the reference: `list_todos`, `create_todo` and
-`set_todo_completed`. The server also has `whoami`, which reports the account
-and how it signed in.
 
 ## Connecting a client
 
@@ -188,6 +171,8 @@ match the URL it fetched.
   `/mcp`, `/oauth/*` and `/.well-known/*` to the app rather than to Vite (in
   development) or the SPA fallback (in production).
 - **Workers**: `wrangler.jsonc` lists the same paths in `run_worker_first`.
+  `scripts/check-server-routes.ts` fails when the two lists differ. If you
+  change `config.mcp.path`, change the entry there too.
   The SDK's `workerd` build validates tool schemas with `@cfworker/json-schema`,
   since Workers cannot run Ajv's generated code.
 - `subscriptions/listen` streams, and the `notify` change events behind them,

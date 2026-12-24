@@ -36,7 +36,7 @@ What ships in the box and how to use or extend it.
 
 | Document                                                                     | What it covers                                              |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [`features/todos.md`](./features/todos.md)                                   | The reference feature module (table, routes, service, jobs) |
+| [`features/todos.md`](./features/todos.md)                                   | The reference feature module, file by file                  |
 | [`features/jobs.md`](./features/jobs.md)                                     | Table-backed job queue: handlers, `runTick()`, HTTP API, UI |
 | [`features/storage.md`](./features/storage.md)                               | File browser over a storage adapter: local disk, R2, memory |
 | [`features/kv.md`](./features/kv.md)                                         | Key-value store on the `kv` table                           |
@@ -64,7 +64,7 @@ Lookup material.
 | `/api/v1/auth`     | Login, logout, current user, users      | Public login · JWT · admin key (users) |
 | `/api/v1/passkey`  | Passkey registration, login, management | Public login · JWT                     |
 | `/api/v1/todos`    | Todo CRUD (reference feature)           | JWT                                    |
-| `/api/v1/jobs`     | Job queue management + dashboard API    | JWT                                    |
+| `/api/v1/jobs`     | Job queue management + dashboard API    | Admin session                          |
 | `/api/v1/storage`  | File operations                         | JWT                                    |
 | `/api/v1/settings` | App key-value settings                  | JWT                                    |
 | `/api/v1/mcp`      | MCP API keys, connected apps, consent   | JWT                                    |

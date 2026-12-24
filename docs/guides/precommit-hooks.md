@@ -15,14 +15,8 @@ the commit):
 | **Gitleaks**     | `gitleaks protect --staged --verbose --redact --config .gitleaks.toml` | Scans the staged changes for hardcoded secrets; findings are redacted. Without gitleaks on `PATH`, the hook prints `gitleaks not installed, secret scan runs in CI` and skips this step |
 | **Vite+ staged** | `vp staged`                                                            | Runs the `staged` commands from `vite.config.ts` on the staged files                                                                                                                    |
 
-The `staged` block in `vite.config.ts`:
-
-```typescript
-staged: {
-  "*": "vp check --fix",                     // lint + format (Oxlint + Oxfmt)
-  "*.{ts,tsx,css}": "pnpm check:tokens",     // design-token rules
-},
-```
+The `staged` block runs `vp check --fix` (lint and format) on every staged file,
+and `pnpm check:tokens` when a `.ts`, `.tsx` or `.css` file is staged.
 
 Keep `--staged`: without it `gitleaks protect` reads `git diff` (working tree
 against the index) and skips exactly the content the commit will contain.

@@ -48,7 +48,7 @@ tests/
 │   ├── jobs/      # @groot/jobs/server: queue + tick, schedules, housekeeping, routes, job logger
 │   ├── api/       # HTTP tests through the routers: auth, passkey, settings, storage, todos
 │   ├── app/       # app-owned: createApp, todo jobs (project-local, not synced)
-│   ├── checks/    # repo guards: changesets, kit exports, typecheck coverage, lint rules, doc refs, migrations, rule table
+│   ├── checks/    # repo guards: the lint rules, and suites for checks in `scripts/`
 │   ├── groot/     # sync tooling
 │   ├── ai/        # @groot/ai
 │   └── scripts/   # build scripts (runtime closure)
@@ -57,9 +57,10 @@ tests/
 └── kit-consumers/ # compiled fixture for pnpm typecheck:kit (never executed)
 ```
 
-`tests/server/setup.ts`, `tests/server/{core,jobs,api,groot,ai}` and `tests/client`
-sync with the source they exercise (`TEST_AREA_OWNERSHIP` in
-`.groot/lib/patterns.ts`); `tests/server/app` and `tests/e2e` stay project-local.
+`.groot/lib/patterns.ts` decides which tests sync. The folders in its
+`TEST_AREA_OWNERSHIP` sync with the source they exercise, and `SYNC_PATTERNS`
+adds the shared setup files. `tests/server/app` and `tests/e2e` stay
+project-local.
 
 `pnpm typecheck` compiles every test with the code it tests: `tsconfig.json`
 includes `tests/server`, `apps/web/tsconfig.json` includes `tests/client`, and
@@ -68,66 +69,15 @@ missing argument in a test fails there, before the suite runs.
 
 ## Patterns
 
-### An API test
+Copy the test nearest to yours:
 
-```ts
-import { describe, expect, it } from "vite-plus/test";
-import { api, createTestApp, signIn } from "../helpers";
-
-const app = createTestApp();
-
-describe("todos API", () => {
-  it("creates, reads and deletes", async () => {
-    const { token } = await signIn(app);
-    const created = await api<{ id: number }>(app, "/api/v1/todos", {
-      method: "POST",
-      json: { title: "Write tests" },
-      token,
-    });
-    expect(created.status).toBe(201);
-    const id = created.body.data!.id;
-    expect((await api(app, `/api/v1/todos/${id}`, { method: "DELETE", token })).status).toBe(204);
-    expect((await api(app, `/api/v1/todos/${id}`, { token })).status).toBe(404);
-  });
-
-  it("rejects an invalid payload", async () => {
-    const { token } = await signIn(app);
-    const res = await api(app, "/api/v1/todos", { method: "POST", json: { title: "" }, token });
-    expect(res.status).toBe(400);
-    expect(res.body.error?.details).toMatchObject({ title: [expect.any(String)] });
-  });
-});
-```
-
-### A job test
-
-```ts
-import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { eq } from "drizzle-orm";
-import { db } from "@groot/core/database";
-import { addJob, jobRunner, jobs, registerJobHandler, runTick } from "@groot/jobs/server";
-
-beforeEach(() => jobRunner.reset());
-
-it("runs a job and stores its output", async () => {
-  registerJobHandler<{ n: number }>("double", (job) => ({ doubled: job.data.n * 2 }));
-  const id = await addJob("double", { n: 21 });
-  expect(await runTick()).toMatchObject({ claimed: 1, completed: 1 });
-  const [row] = await db.select().from(jobs).where(eq(jobs.id, id));
-  expect(row).toMatchObject({ state: "completed", output: { doubled: 42 } });
-});
-```
-
-### An admin route
-
-```ts
-const res = await api(app, "/api/v1/auth/users", {
-  method: "POST",
-  headers: adminHeaders(),
-  json: { email: "new@example.com", password: "a-long-password" },
-});
-expect(res.status).toBe(201);
-```
+| To test                        | Copy                                                                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| An API route                   | [`tests/server/api/todos.test.ts`](../../tests/server/api/todos.test.ts): `createTestApp()`, `signIn(app)`, then `api(app, path, …)`    |
+| An admin-key route             | [`tests/server/api/auth.test.ts`](../../tests/server/api/auth.test.ts): the same, with `headers: adminHeaders()`                        |
+| A job handler                  | [`tests/server/app/todo.jobs.test.ts`](../../tests/server/app/todo.jobs.test.ts): `addJob()`, `await runTick()`, then assert on the row |
+| A `@groot/ui` component        | [`tests/client/components/ui/Button.test.tsx`](../../tests/client/components/ui/Button.test.tsx)                                        |
+| A component that calls the API | [`tests/client/components/shell/AppSettings.test.tsx`](../../tests/client/components/shell/AppSettings.test.tsx), described below       |
 
 ### Services and units
 
@@ -194,18 +144,8 @@ such as a token minted at the top of the file. Only `Date` is faked:
 
 ## Client tests
 
-Vitest + `@testing-library/react` in jsdom, aliases shared with the build:
-
-```tsx
-import { describe, expect, it } from "vite-plus/test";
-import { render, screen } from "@testing-library/react";
-import { Button } from "@groot/ui/button";
-
-it("renders", () => {
-  render(<Button>Click me</Button>);
-  expect(screen.getByText("Click me")).toBeInTheDocument();
-});
-```
+Vitest and `@testing-library/react` in jsdom. `vite.config.ts` holds the test
+config, so the import aliases are the build's own.
 
 ## End to end
 
@@ -226,12 +166,8 @@ CI does not run Playwright.
 
 `.github/workflows/test.yml` runs, in order: a gitleaks scan of the commits
 the PR or push adds (`scripts/secret-scan.sh`), the static gates through
-`pnpm verify:static` (typechecks for the server, the client, the e2e specs,
-typecheck coverage and the kit fixture, the kit export guard, the changeset gate, the
-checks-coverage guard, lint + format, the doc reference check, the
-design-token check, and a migration freshness check that `pnpm db:generate`
-adds no migration; the list lives in `scripts/gates.mjs`), server and client
-tests, `pnpm build`, the runtime dependency closure check, a wrangler dry run, and a pruned
+`pnpm verify:static` (typechecks, lint, and the repo checks listed in
+`scripts/gates.mjs`), server and client tests, `pnpm build`, the runtime dependency closure check, a wrangler dry run, and a pruned
 production boot (tracked files plus `dist` copied to a fresh directory,
 `pnpm install --prod`, `node dist/server/bundle.js`, `/health` answers,
 `SIGTERM` exits within 15 s).
