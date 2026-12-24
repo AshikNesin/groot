@@ -51,11 +51,11 @@ export function Setup() {
     try {
       await setup({ email, password, name: name.trim() || undefined });
       toast.success("Account created", { description: `Signed in as ${email}.` });
-      navigate("/", { replace: true });
+      await navigate("/", { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) {
         toast.error("Setup already complete", { description: "Sign in with an existing account." });
-        navigate("/login", { replace: true });
+        await navigate("/login", { replace: true });
         return;
       }
       toast.error("Setup Failed", {

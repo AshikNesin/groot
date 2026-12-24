@@ -51,7 +51,7 @@ export function SettingsLayout({ sections, active, basePath }: SettingsLayoutPro
       <div className="flex flex-1 flex-col lg:flex-row">
         {/* z-20: the search dropdown is wider than the sidebar and must stay above the content. */}
         <aside className="border-b border-border px-4 py-3 sm:px-6 lg:sticky lg:top-12 lg:z-20 lg:flex lg:h-[calc(100dvh-3rem)] lg:w-60 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r lg:px-3 lg:py-4">
-          <SettingsSearch sections={sections} onSelect={(id) => navigate(hrefFor(id))} />
+          <SettingsSearch sections={sections} onSelect={(id) => void navigate(hrefFor(id))} />
           <nav
             aria-label="Settings sections"
             className="-mx-1 mt-3 flex gap-1 overflow-x-auto px-1 lg:mx-0 lg:mt-5 lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-5 lg:overflow-y-auto lg:px-0"

@@ -18,7 +18,7 @@ describe("ConfirmProvider", () => {
         settled.push(await confirm({ title: "Delete everything?" }));
       };
       return (
-        <button type="button" onClick={ask}>
+        <button type="button" onClick={() => void ask()}>
           Ask
         </button>
       );
