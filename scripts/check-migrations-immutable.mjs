@@ -7,6 +7,7 @@ import path from "node:path";
 import process from "node:process";
 import { parseArgs } from "node:util";
 import { mergeBase } from "./lib/merge-base.mjs";
+import { workingTreeCommit } from "./lib/working-tree.mjs";
 
 const MIGRATIONS_DIR = "apps/web/drizzle";
 const JOURNAL = `${MIGRATIONS_DIR}/meta/_journal.json`;
@@ -21,7 +22,8 @@ const root = values.root ?? process.cwd();
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 
 const base = mergeBase(values.base, root);
-const changed = git("diff", "--name-status", "--no-renames", base, "--", MIGRATIONS_DIR)
+const head = workingTreeCommit(root);
+const changed = git("diff", "--name-status", "--no-renames", base, head, "--", MIGRATIONS_DIR)
   .split("\n")
   .filter(Boolean)
   .map((line) => line.split("\t"))

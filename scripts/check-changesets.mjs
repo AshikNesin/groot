@@ -27,7 +27,8 @@
 // one package: the review that accepted the reason is the record.
 //
 // Usage: pnpm check:changesets [--base <ref>] [--root <dir>]
-// The base defaults to the merge-base with origin/main.
+// The base defaults to the merge-base with origin/main. A local run counts
+// staged, unstaged and untracked files as part of the branch.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -36,6 +37,7 @@ import { pathToFileURL } from "node:url";
 import process from "node:process";
 import { load as loadYaml } from "js-yaml";
 import { mergeBase } from "./lib/merge-base.mjs";
+import { workingTreeCommit } from "./lib/working-tree.mjs";
 
 const RELEASE_BOTS = ["github-actions[bot]", "renovate[bot]"];
 const BOT_EMAIL_SUFFIX = "@users.noreply.github.com";
@@ -273,11 +275,11 @@ function findNoReleaseReason(root, addedFiles) {
   return `${reason.name}: ${reason.body.trim().split("\n")[0]}`;
 }
 
-// True when every commit in base..HEAD that touches a managed file is the
+// True when every commit in base..head that touches a managed file is the
 // release bot's own. One human commit touching the surface voids the skip.
-function botOnlySurfaces(root, base, managedFiles) {
+function botOnlySurfaces(root, base, head, managedFiles) {
   const managed = new Set(managedFiles);
-  const commits = git(["rev-list", `${base}..HEAD`], root)
+  const commits = git(["rev-list", `${base}..${head}`], root)
     .split("\n")
     .filter(Boolean);
   return commits.every((sha) => {
@@ -354,8 +356,9 @@ function showBlob(root, revision, file) {
 export function run({ base, root }) {
   const repoRoot = root ?? process.cwd();
   const diffBase = mergeBase(base ?? "origin/main", repoRoot);
+  const head = workingTreeCommit(repoRoot);
   const diffNames = (...args) =>
-    git(["diff", "--name-only", ...args, `${diffBase}...HEAD`], repoRoot)
+    git(["diff", "--name-only", ...args, `${diffBase}...${head}`], repoRoot)
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
@@ -367,7 +370,7 @@ export function run({ base, root }) {
     return {
       file,
       pkgJsonBefore: showBlob(repoRoot, diffBase, file),
-      pkgJsonAfter: showBlob(repoRoot, "HEAD", file),
+      pkgJsonAfter: showBlob(repoRoot, head, file),
     };
   });
   const state = collect({
@@ -379,7 +382,7 @@ export function run({ base, root }) {
     workspacePackages: readWorkspacePackages(repoRoot),
   });
   const verdict = evaluate(state);
-  if (verdict.missing && botOnlySurfaces(repoRoot, diffBase, state.changedManagedFiles)) {
+  if (verdict.missing && botOnlySurfaces(repoRoot, diffBase, head, state.changedManagedFiles)) {
     return {
       status: 0,
       out:

@@ -117,7 +117,10 @@ const MERGED_BEFORE_BRANCH = {
 const MIGRATION = { "apps/web/drizzle/meta/_journal.json": "{}\n" };
 
 // branchFiles maps a path to its new content, or to null to delete it.
-function branchFromMain(branchFiles: Record<string, string | null>): {
+function branchFromMain(
+  branchFiles: Record<string, string | null>,
+  state: "committed" | "staged" | "untracked" = "committed",
+): {
   dir: string;
   base: string;
 } {
@@ -150,8 +153,8 @@ function branchFromMain(branchFiles: Record<string, string | null>): {
     mkdirSync(path.join(dir, path.dirname(rel)), { recursive: true });
     writeFileSync(path.join(dir, rel), body);
   }
-  git("add", "-A");
-  git("commit", "-q", "-m", "branch");
+  if (state !== "untracked") git("add", "-A");
+  if (state === "committed") git("commit", "-q", "-m", "branch");
   return { dir, base };
 }
 
@@ -159,8 +162,8 @@ function rootChangeset(name: string): string {
   return `---\n"${name}": patch\n---\n\nAdd a migration.\n`;
 }
 
-function runOnBranch(branchFiles: Record<string, string | null>) {
-  const { dir, base } = branchFromMain(branchFiles);
+function runOnBranch(...branch: Parameters<typeof branchFromMain>) {
+  const { dir, base } = branchFromMain(...branch);
   try {
     return runGate(["--root", dir, "--base", base]);
   } finally {
@@ -275,6 +278,29 @@ describe("changesets gate", () => {
 
   it("ignores reasons and changesets merged before the branch", () => {
     const run = runOnBranch(MIGRATION);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("missing changeset for my-app");
+  }, 30_000);
+
+  it.each(["staged", "untracked"] as const)(
+    "fails on a new %s file, so a local run catches it before commit",
+    (state) => {
+      const run = runOnBranch({ "packages/ui/src/new.ts": "export {};\n" }, state);
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain("missing changeset for @groot/ui");
+    },
+    30_000,
+  );
+
+  it("does not count a merged reason renamed with a plain mv", () => {
+    const run = runOnBranch(
+      {
+        ...MIGRATION,
+        ".no-release/earlier.md": null,
+        ".no-release/renamed.md": MERGED_BEFORE_BRANCH[".no-release/earlier.md"],
+      },
+      "untracked",
+    );
     expect(run.status).toBe(1);
     expect(run.stderr).toContain("missing changeset for my-app");
   }, 30_000);
@@ -445,7 +471,7 @@ describe("changesets gate", () => {
   });
 
   it("exits 0 when the branch touches no managed surface", () => {
-    const run = runGate(["--base", "HEAD"]);
+    const run = runOnBranch({ "README.md": "# My app\n" });
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     expect(run.stdout).toContain("no managed package surface changed");
