@@ -306,8 +306,8 @@ not allow a `400`, and a non-admin session a `403`. curl examples are in
 their request schemas and the response types (`Job`, `JobSchedule`, `JobLog`,
 `JobStats`, `BulkRerunResult`; every timestamp is an ISO string). `jobRoutes`
 answers it and `jobsApi` calls it ([the contract](./todos.md#the-contract)).
-`data` and `output` are sent whatever JSON they hold, so a row queued before its
-job had a schema still lists. A new column fails the typecheck until its schema
+A row is sent whatever its columns hold, so one queued before its job had a
+schema still lists, and a `retryLimit` of `Infinity` (retry forever) is `null`. A new column fails the typecheck until its schema
 there names it.
 
 ## Dashboard

@@ -92,25 +92,33 @@ export const getLogsQuerySchema = z.object({
   limit: z.coerce.number<number | string>().int().min(1).max(MAX_JOB_LOGS).optional(),
 });
 
-/** Any text, so a row in a state that this build does not know does not fail the list. */
-const jobState = z.custom<JobState>((state) => typeof state === "string");
+/*
+ * What a row holds, as JSON has it. The table gives a column its type, so these
+ * check nothing: one odd value must not hide the whole list. SQLite keeps an
+ * `Infinity` (`retryLimit: Infinity` retries forever), which JSON sends as
+ * `null`, like a date past the range of `Date`. A row may also be in a state that
+ * this build does not know, or hold `data` from before its job had a schema.
+ */
+const state = z.custom<JobState>();
+const number = z.custom<number>();
+const date = z.custom<string>();
+const dateOrNull = z.custom<string | null>();
 
-/** `data` and `output` hold whatever was stored: a row from before its job had a schema is sent too. */
 const jobSchema = z.object({
   id: z.string(),
   name: z.string(),
   data: z.unknown(),
-  state: jobState,
-  priority: z.number(),
-  retryLimit: z.number(),
-  retryCount: z.number(),
+  state,
+  priority: number,
+  retryLimit: number,
+  retryCount: number,
   /** Base delay between retries, in seconds (doubles per attempt). */
-  retryDelay: z.number(),
+  retryDelay: number,
   /** Earliest time the job may run (ISO string). */
-  runAt: z.string(),
-  startedAt: z.string().nullable(),
-  completedAt: z.string().nullable(),
-  createdAt: z.string(),
+  runAt: date,
+  startedAt: dateOrNull,
+  completedAt: dateOrNull,
+  createdAt: date,
   /** Handler return value. */
   output: z.unknown(),
   /** Last error message. */
@@ -126,9 +134,9 @@ const jobScheduleSchema = z.object({
   data: z.unknown(),
   timezone: z.string().nullable(),
   /** Last time the tick enqueued a job for this schedule (ISO string). */
-  lastRunAt: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
+  lastRunAt: dateOrNull,
+  createdAt: date,
+  updatedAt: date,
 } satisfies Columns<JobScheduleRow>);
 export type JobSchedule = z.infer<typeof jobScheduleSchema>;
 
@@ -139,7 +147,7 @@ const jobLogSchema = z.object({
   level: z.string(),
   message: z.string(),
   data: z.unknown(),
-  timestamp: z.string(),
+  timestamp: date,
 } satisfies Columns<JobLogRow>);
 export type JobLog = z.infer<typeof jobLogSchema>;
 

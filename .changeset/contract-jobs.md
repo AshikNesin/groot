@@ -6,7 +6,7 @@
 The jobs API (`/api/v1/jobs`) has one contract, `jobsContract`
 (`@groot/jobs/server/wire-types`), which `jobRoutes` answers and `jobsApi`
 calls. Every export of `@groot/jobs` is still there, and the requests and the
-answers are the same as before, so nothing has to change, with four exceptions
+answers are the same as before, so nothing has to change, with five exceptions
 at the edges:
 
 - `jobsApi` calls with an empty id, `.` or `..` reject before a request is sent.
@@ -20,3 +20,6 @@ at the edges:
 - The API sends the columns that `wire-types.ts` names. If you added a column to
   the kit's `jobs`, `job_schedules` or `job_logs` table, the typecheck fails
   there until you name it.
+- `z.infer<typeof createJobSchema>["data"]` is `JSONType`, and was `unknown`, in
+  `scheduleJobSchema` too. Code that assigns an `unknown` to it stops compiling:
+  parse the value, or cast it to `z.JSONType`.

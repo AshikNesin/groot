@@ -269,6 +269,25 @@ describe("jobs API", () => {
     expect((await api(app, `/api/v1/jobs/${jobId}`, { token })).status).toBe(404);
   });
 
+  it("lists a job whose limits are not finite, and the jobs beside it", async () => {
+    const plain = await addJob("report", {});
+    const forever = await addJob(
+      "report",
+      {},
+      { retryLimit: Infinity, retryDelaySeconds: Infinity, priority: Infinity },
+    );
+
+    const list = await api<{ jobs: { id: string }[] }>(app, "/api/v1/jobs", { token });
+    expect(list.status).toBe(200);
+    expect(list.body.data!.jobs.map((job) => job.id)).toEqual(
+      expect.arrayContaining([plain, forever]),
+    );
+    const one = await api(app, `/api/v1/jobs/${forever}`, { token });
+    expect(one.status).toBe(200);
+    // JSON has no `Infinity`.
+    expect(one.body.data).toMatchObject({ retryLimit: null, retryDelay: null, priority: null });
+  });
+
   it("caps how many logs one request returns", async () => {
     const jobId = await addJob("report", {});
     const log = createJobLogger({ jobId, jobName: "report" });
