@@ -73,15 +73,20 @@ export async function deleteJob(jobId: string): Promise<void> {
   await jobRunner.transitions.apply(jobId, { type: "delete" });
 }
 
-/** Refuse to put a job back on the queue of a process that would never run it. */
-async function assertHandled(jobId: string): Promise<void> {
+/**
+ * Refuse to put a job back on the queue when no job is registered under its
+ * name, or when that job's schema refuses the stored payload. A process that
+ * registers no jobs cannot tell, so it refuses nothing.
+ */
+async function assertRunnable(jobId: string): Promise<void> {
+  if (jobRunner.handlerNames().length === 0) return;
   const job = await getJobById(jobId);
-  if (job) jobRunner.assertHandles(job.name);
+  if (job) await jobRunner.assertAccepts(job.name, job.data);
 }
 
 /** Put a failed or cancelled job back on the queue. */
 export async function retryJob(jobId: string): Promise<void> {
-  await assertHandled(jobId);
+  await assertRunnable(jobId);
   await jobRunner.transitions.apply(jobId, { type: "retry" });
 }
 
@@ -90,13 +95,13 @@ export async function cancelJob(jobId: string): Promise<void> {
 }
 
 export async function resumeJob(jobId: string): Promise<void> {
-  await assertHandled(jobId);
+  await assertRunnable(jobId);
   await jobRunner.transitions.apply(jobId, { type: "resume" });
 }
 
 /** Queue a fresh copy of a finished job. Returns the new job's id. */
 export async function rerunJob(jobId: string): Promise<string> {
-  await assertHandled(jobId);
+  await assertRunnable(jobId);
   return (await jobRunner.transitions.apply(jobId, { type: "rerun" })).id;
 }
 

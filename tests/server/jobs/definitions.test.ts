@@ -125,6 +125,28 @@ describe("a row queued under an old payload shape", () => {
   });
 });
 
+describe("a job whose stored payload its schema refuses", () => {
+  it("is not put back on the queue", async () => {
+    const id = await queuedEarlier("digest", { user: "ada" });
+    registerJobs([defineDigest()]);
+    await runTick();
+
+    const app = createTestApp();
+    const { token } = await signIn(app, { isAdmin: true });
+    for (const action of ["rerun", "retry"]) {
+      const res = await api(app, `/api/v1/jobs/${id}/${action}`, { method: "POST", token });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatchObject({
+        code: "JOB_PAYLOAD_INVALID",
+        details: { "data.userId": [expect.any(String)] },
+      });
+    }
+    await db.update(jobs).set({ state: "cancelled" });
+    await expect(resumeJob(id)).rejects.toThrow("data.userId");
+    expect(await db.select().from(jobs)).toMatchObject([{ id, state: "cancelled" }]);
+  });
+});
+
 describe("registerJobs", () => {
   it("throws for a job that is defined but not registered", () => {
     const digest = defineDigest();
