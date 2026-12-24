@@ -12,7 +12,6 @@
     "./card": "./src/card.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./collapsible": "./src/collapsible.tsx",
-    "./command": "./src/command.tsx",
     "./command-menu": "./src/command-menu.tsx",
     "./context-menu": "./src/context-menu.tsx",
     "./dialog": "./src/dialog.tsx",

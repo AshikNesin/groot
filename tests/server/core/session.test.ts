@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { requireSession, verifySessionToken } from "@groot/core/session";
+import { verifySessionToken } from "@groot/core/session";
 import { sessionLifetimeMs, signSessionToken } from "@groot/core/session/token";
-import * as cookie from "@groot/core/session/cookie";
-import * as jwtUtils from "@groot/core/utils/jwt.utils";
-import * as authCookie from "@groot/core/utils/auth-cookie.utils";
-import { jwtAuthMiddleware } from "@groot/core/middlewares/jwt-auth.middleware";
 import { Boom } from "@groot/core/errors";
 
 describe("session token", () => {
@@ -34,15 +30,5 @@ describe("session token", () => {
 
   it("derives the cookie lifetime from config", () => {
     expect(sessionLifetimeMs()).toBe(30 * 24 * 60 * 60 * 1000);
-  });
-
-  it("keeps the deprecated jwt, cookie and middleware names working", () => {
-    expect(jwtUtils.generateToken).toBe(signSessionToken);
-    expect(jwtUtils.verifyToken).toBe(verifySessionToken);
-    expect(jwtUtils.jwtExpiresInMs).toBe(sessionLifetimeMs);
-    expect(authCookie.setAuthCookie).toBe(cookie.setSessionCookie);
-    expect(authCookie.clearAuthCookie).toBe(cookie.clearSessionCookie);
-    expect(authCookie.extractAuthToken).toBe(cookie.readSessionToken);
-    expect(jwtAuthMiddleware).toBe(requireSession);
   });
 });

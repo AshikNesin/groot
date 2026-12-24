@@ -24,13 +24,6 @@ export interface CreateAppOptions {
    */
   bodyLimitBytes?: number;
   /**
-   * Paths the body limit skips. Exact paths, or a prefix ending in `*`.
-   *
-   * @deprecated Declare the limit on the route with `routeBodyLimit()`, which
-   * holds wherever the router is mounted; a path here breaks when it moves.
-   */
-  uploadPaths?: string[];
-  /**
    * Who sent a request, for rate limits and request logs (`clientIp(c)`).
    * The Node entry passes the socket peer behind trusted proxies
    * (`peerClientAddress`), Workers `cloudflareClientAddress`; both are in
@@ -97,13 +90,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
   app.use(requestLoggerMiddleware);
   app.use((c, next) => (matchesPath(openPaths, c.req.path) ? openCors(c, next) : appCors(c, next)));
   // Routes that take bigger bodies (storage uploads) declare their own limit.
-  const skipPaths = options.uploadPaths ?? [];
-  app.use(
-    "/api/*",
-    defaultBodyLimit(options.bodyLimitBytes ?? 1024 * 1024, (c) =>
-      matchesPath(skipPaths, c.req.path),
-    ),
-  );
+  app.use("/api/*", defaultBodyLimit(options.bodyLimitBytes ?? 1024 * 1024));
 
   const probe = () => {
     if (shuttingDown) return { status: 503 as const, body: { status: "shutting_down" } };

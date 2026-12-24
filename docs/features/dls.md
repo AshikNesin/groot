@@ -106,9 +106,7 @@ radii, 13px row type, spring motion and fluid hover fill. Its colours still
 come from groot tokens (the "Fluid Functionalism tokens" block in
 `packages/shell/src/index.css`), and its support code lives in
 `packages/ui/vendor/fluid/` (see the README there). Restyle it through those
-tokens, not by editing the vendored files. The older cmdk-based
-`@groot/ui/command` (`Command`, `CommandDialog`, …) is deprecated in its
-favour and is removed in the next major.
+tokens, not by editing the vendored files.
 
 **Keyboard shortcuts go through `@groot/ui/hotkeys`.** It holds the combo
 grammar (`parseShortcut`, `matchesShortcut`, `formatShortcut`, `useIsMac`;
@@ -232,7 +230,7 @@ runs on every commit through the `vp staged` pre-commit hook
 | `tracking-modified`       | `tracking-tight` … `tracking-widest`                   | `typography.tsx` (`metaLabelClass`)                      |
 | `font-bold`               | `font-bold`                                            | —                                                        |
 | `transition-colors-hover` | `transition-colors`, `transition-all`                  | `packages/ui/src/` and `vendor/` (primitives own motion) |
-| `inline-mono-full-step`   | `font-mono text-sm` (or `base`, `lg`, `xl`)            | `typography.tsx`, `command.tsx`, `CommandPalette.tsx`    |
+| `inline-mono-full-step`   | `font-mono text-sm` (or `base`, `lg`, `xl`)            | `typography.tsx`, `CommandPalette.tsx`                   |
 
 An exemption goes in the rule's `allow` list in the script, with a comment
 saying why.

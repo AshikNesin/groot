@@ -182,8 +182,8 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     id: "R12",
     kind: "import",
     scope: "**",
-    // The deprecated mutation-shaped wrapper; it toasts every failure.
-    except: ["packages/shell/src/hooks/useToastMutation.ts"],
+    // Its deprecated storage hooks return a mutation; each toasts every failure.
+    except: ["packages/shell/src/pages/storage/hooks/useStorage.ts"],
     enabled: true,
     restrict: {
       paths: [

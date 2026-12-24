@@ -1,17 +1,9 @@
 import * as React from "react";
-import { defaultFilter } from "cmdk";
+import { Command, defaultFilter } from "cmdk";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { ChevronDown } from "lucide-react";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "./command";
+import { CheckIcon, ChevronDown, SearchIcon } from "lucide-react";
 import { cn } from "./lib/utils";
+import { FluidHighlight } from "./motion";
 
 export interface SearchSelectOption {
   value: string;
@@ -87,6 +79,37 @@ function createRowFor(
   return createOption(query);
 }
 
+function Separator() {
+  return <Command.Separator data-slot="command-separator" className="-mx-1 my-1 h-px bg-border" />;
+}
+
+function Group(props: React.ComponentProps<typeof Command.Group>) {
+  return (
+    <Command.Group
+      data-slot="command-group"
+      className="overflow-hidden text-foreground **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground p-0"
+      {...props}
+    />
+  );
+}
+
+/** A row of the list. `data-checked` shows its check mark. */
+function Row({ className, children, ...props }: React.ComponentProps<typeof Command.Item>) {
+  return (
+    <Command.Item
+      data-slot="command-item"
+      className={cn(
+        "group/command-item relative flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted-foreground outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <CheckIcon className="ml-auto opacity-0 group-data-[checked=true]/command-item:opacity-100" />
+    </Command.Item>
+  );
+}
+
 function OptionRow({
   option,
   checked,
@@ -99,7 +122,7 @@ function OptionRow({
   onSelect(): void;
 }) {
   return (
-    <CommandItem
+    <Row
       value={`${option.label} ${option.value}`}
       keywords={option.keywords}
       disabled={option.disabled}
@@ -122,7 +145,7 @@ function OptionRow({
           <span className="text-muted-foreground truncate text-xs">{option.description}</span>
         )}
       </span>
-    </CommandItem>
+    </Row>
   );
 }
 
@@ -136,10 +159,10 @@ function ActionRow({
   onSelect(): void;
 }) {
   return (
-    <CommandItem value={value} forceMount onSelect={onSelect} className="h-8">
+    <Row value={value} forceMount onSelect={onSelect} className="h-8">
       {action.icon}
       <span className="truncate">{action.label}</span>
-    </CommandItem>
+    </Row>
   );
 }
 
@@ -164,8 +187,8 @@ function ActionRows({
   };
   return (
     <>
-      {separated && <CommandSeparator className="my-1" />}
-      <CommandGroup className="p-0" forceMount>
+      {separated && <Separator />}
+      <Group forceMount>
         {create && (
           <ActionRow
             key={create.key}
@@ -182,7 +205,7 @@ function ActionRows({
             onSelect={run(action)}
           />
         ))}
-      </CommandGroup>
+      </Group>
     </>
   );
 }
@@ -263,33 +286,52 @@ export function SearchSelect({
             )}
           >
             <Command
+              data-slot="command"
               loop
               filter={rankRows}
-              className="rounded-none! p-0"
+              className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground rounded-none! p-0"
               defaultValue={selected ? `${selected.label} ${selected.value}` : undefined}
             >
               {searchable && (
-                <CommandInput
-                  ref={inputRef}
-                  value={query}
-                  onValueChange={setQuery}
-                  placeholder={searchPlaceholder}
-                  className="h-10"
-                />
+                <div
+                  data-slot="command-input-wrapper"
+                  className="group/command-input flex h-12 shrink-0 items-center gap-2.5 px-4"
+                >
+                  <SearchIcon
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground group-focus-within/command-input:text-foreground"
+                  />
+                  <Command.Input
+                    data-slot="command-input"
+                    ref={inputRef}
+                    value={query}
+                    onValueChange={setQuery}
+                    placeholder={searchPlaceholder}
+                    className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:text-base"
+                  />
+                </div>
               )}
-              <CommandList
-                className={cn("max-h-80 p-1", !searchable && "border-t-0")}
+              <Command.List
+                data-slot="command-list"
+                className={cn(
+                  "no-scrollbar max-h-80 scroll-py-1 overflow-x-hidden overflow-y-auto border-border/60 p-1 outline-none *:[[cmdk-list-sizer]]:relative *:[[cmdk-list-sizer]]:isolate",
+                  searchable && "border-t",
+                )}
                 aria-label={label}
               >
+                <FluidHighlight selector='[cmdk-item][data-selected="true"]' className="bg-muted" />
                 {!create && (
-                  <CommandEmpty className="text-muted-foreground py-5 text-sm">
+                  <Command.Empty
+                    data-slot="command-empty"
+                    className="text-center text-muted-foreground py-5 text-sm"
+                  >
                     {emptyText}
-                  </CommandEmpty>
+                  </Command.Empty>
                 )}
                 {groups.map(([heading, list], index) => (
                   <React.Fragment key={heading || "__ungrouped__"}>
-                    {index > 0 && <CommandSeparator className="my-1" />}
-                    <CommandGroup heading={heading || undefined} className="p-0">
+                    {index > 0 && <Separator />}
+                    <Group heading={heading || undefined}>
                       {list.map((option) => (
                         <OptionRow
                           key={option.value}
@@ -302,7 +344,7 @@ export function SearchSelect({
                           }}
                         />
                       ))}
-                    </CommandGroup>
+                    </Group>
                   </React.Fragment>
                 ))}
                 <ActionRows
@@ -312,7 +354,7 @@ export function SearchSelect({
                   separated={options.length > 0}
                   onDone={close}
                 />
-              </CommandList>
+              </Command.List>
             </Command>
           </PopoverPrimitive.Popup>
         </PopoverPrimitive.Positioner>

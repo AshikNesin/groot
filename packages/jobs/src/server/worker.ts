@@ -29,15 +29,6 @@ export function getJobHandler(name: string): JobHandler | undefined {
 }
 
 /**
- * Test helper.
- * @deprecated Use `jobRunner.reset()`, which also clears the rest of the
- * runner state (poll timer, pending re-run, housekeeping schedule).
- */
-export function clearJobHandlers(): void {
-  jobRunner.reset();
-}
-
-/**
  * Start polling the queue (Node). Jobs must be registered first; with none
  * registered this logs an error and returns, which is only right for a process
  * that enqueues but never runs jobs.

@@ -6,9 +6,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { GrootUIProvider } from "@groot/ui/provider";
-import { useToastMutation } from "@groot/shell/hooks/useToastMutation";
 import { apiClient } from "@groot/shell/lib/api";
-import { OFFLINE_MESSAGE } from "@groot/shell/lib/feedback";
+import { OFFLINE_MESSAGE, useAction } from "@groot/shell/lib/feedback";
 import { createShellQueryClient, ShellQueryProvider } from "@groot/shell/lib/query-client";
 import {
   useCreateFolder,
@@ -44,10 +43,10 @@ const useRenameClick: UseClick = () => {
   const { mutate } = useRenameFile();
   return () => mutate({ oldPath: "docs/a.txt", newPath: "docs/b.txt" });
 };
-/** A caller that forgot to say how a failure reads. */
-const useUnwordedClick: UseClick = () => {
-  const { mutate } = useToastMutation(() => apiClient.post("/anything"));
-  return () => mutate(undefined);
+/** A caller that did not title its failure. */
+const useUntitledClick: UseClick = () => {
+  const { run } = useAction(() => apiClient.post("/anything"), { fallback: "Unable to post" });
+  return () => void run();
 };
 
 function Trigger({ useClick }: { useClick: UseClick }) {
@@ -99,7 +98,7 @@ describe("a failed mutation says so on screen", () => {
     ["useCreateFolder", useCreateFolderClick, "Failed to create folder"],
     ["useDeleteFolder", useDeleteFolderClick, "Delete failed"],
     ["useRenameFile", useRenameClick, "Rename failed"],
-    ["useToastMutation without `error`", useUnwordedClick, "Something went wrong"],
+    ["useAction without `errorTitle`", useUntitledClick, "Something went wrong"],
   ])("%s", async (_name, useClick, title) => {
     vi.stubGlobal("fetch", async () =>
       json(403, { success: false, error: { code: "FORBIDDEN", message: "Storage is read-only" } }),

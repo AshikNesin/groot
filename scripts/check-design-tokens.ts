@@ -189,7 +189,6 @@ const RULES: Rule[] = [
       "   optically even with surrounding text.",
     allow: [
       `${ROOT}packages/ui/src/typography.tsx`,
-      `${ROOT}packages/ui/src/command.tsx`,
       `${ROOT}packages/shell/src/components/CommandPalette.tsx`,
     ],
     pcre2: true,

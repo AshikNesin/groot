@@ -221,10 +221,8 @@ reach a file you cannot see.
 accessible names (`Download a.txt`, `Delete folder docs`). `Storage` takes an
 `onView(file)` prop to show files in-app instead of in a new tab.
 
-`useStorageActions()` and `handleDownload` / `handleView` (in
-`hooks/useStorageActions.ts`) are deprecated wrappers over the browser and the
-data module. `tests/client/pages/storage.test.tsx` runs the page against an
-in-memory fake of the API.
+`tests/client/pages/storage.test.tsx` runs the page against an in-memory fake
+of the API.
 
 ## Troubleshooting
 

@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useToastMutation } from "@groot/shell/hooks/useToastMutation";
 import { apiClient, buildUrl } from "@groot/shell/lib/api";
+import { toastError } from "@groot/shell/lib/feedback";
 // Leaf module, not the `@groot/core/storage` barrel: the barrel's graph
 // reaches the server middlewares (`node:async_hooks`), which the client
 // tsconfig has no types for. It is zod-only, so its one function is safe here.
@@ -165,17 +165,21 @@ export function toastFailedUploads({ uploadedFiles, failedFiles }: UploadResult)
 /** One storage write as a mutation: refetches the listings, toasts a failure. */
 function useStorageMutation<TData, TVars>(
   write: (vars: TVars) => Promise<TData>,
-  error: { title: string; description: string },
+  failure: { title: string; fallback: string },
   onSuccess?: (data: TData) => void,
 ) {
   const queryClient = useQueryClient();
-  return useToastMutation(write, {
-    error,
+  return useMutation<TData, Error, TVars>({
+    mutationFn: write,
+    // The default pauses a mutation while the browser is offline: nothing on
+    // screen, then a late write on reconnect. Run it, so it fails and says so.
+    networkMode: "always",
     onSuccess: async (data) => {
       const refetched = queryClient.invalidateQueries({ queryKey: storageKeys.root });
       onSuccess?.(data);
       await refetched;
     },
+    onError: (error) => toastError(error, failure),
   });
 }
 
@@ -187,7 +191,7 @@ function useStorageMutation<TData, TVars>(
 export function useUploadFiles() {
   return useStorageMutation(
     (params: { files: File[]; folder: string }) => storageApi.upload(params.files, params.folder),
-    { title: "Upload failed", description: "Unable to upload files" },
+    { title: "Upload failed", fallback: "Unable to upload files" },
     toastFailedUploads,
   );
 }
@@ -196,7 +200,7 @@ export function useUploadFiles() {
 export function useDeleteFiles() {
   return useStorageMutation(storageApi.deleteFiles, {
     title: "Delete failed",
-    description: "Unable to delete files",
+    fallback: "Unable to delete files",
   });
 }
 
@@ -204,7 +208,7 @@ export function useDeleteFiles() {
 export function useCreateFolder() {
   return useStorageMutation(storageApi.createFolder, {
     title: "Failed to create folder",
-    description: "Please try again",
+    fallback: "Please try again",
   });
 }
 
@@ -212,7 +216,7 @@ export function useCreateFolder() {
 export function useDeleteFolder() {
   return useStorageMutation(storageApi.deleteFolder, {
     title: "Delete failed",
-    description: "Unable to delete folder",
+    fallback: "Unable to delete folder",
   });
 }
 
@@ -221,6 +225,6 @@ export function useRenameFile() {
   return useStorageMutation(
     (params: { oldPath: string; newPath: string }) =>
       storageApi.rename(params.oldPath, params.newPath),
-    { title: "Rename failed", description: "Unable to rename file" },
+    { title: "Rename failed", fallback: "Unable to rename file" },
   );
 }
