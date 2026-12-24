@@ -139,7 +139,8 @@ pnpm groot:resolve
    - **Binary conflict**: A binary file changed on both sides → listed for manual reconciliation
    - **Deleted**: Removed upstream and unmodified locally → deleted locally; locally-modified files are kept and listed under **Deletion review** instead
    - **Kept local deletion**: Deleted in this repo (committed) but still upstream → left deleted
-   - **Unconfirmed**: Differs from groot, and the last sync may have ignored it → kept and listed (see [Unconfirmed files](#unconfirmed-files))
+   - **Old copy**: A version groot shipped before, on a path that no sync covered → replaced and listed (see [Old copies](#old-copies))
+   - **Unconfirmed**: Differs from groot, and the last sync did not record what it covered → kept and listed (see [Unconfirmed files](#unconfirmed-files))
    - **Drift**: Changed in groot but matches no sync pattern (new boilerplate surface) → listed only
    - **Skipped**: Immutable (security) or app-specific paths → reported as counts only
 4. Extracts the changelog between the last synced version and the latest `v*`
@@ -184,7 +185,7 @@ pnpm groot:resolve --model zai/glm-4.7 # pin a model (pattern or provider/id)
 CLI once up front. Files that already contain conflict markers are resolved
 directly. When sync ran with `--skip-conflicts`, it regenerates the markers
 from the boilerplate checkout at the recorded target commit and the same base
-sync uses (two-way markers when no base is available). It then runs pi per
+sync used (two-way markers when it had none). It then runs pi per
 file. The model merges both sides while preserving local customizations and
 following `AGENTS.md` conventions; the tool validates the response (non-empty,
 no conflict markers, retried once with feedback) before anything is written, so
@@ -254,10 +255,14 @@ synced test needs now in a folder that already syncs. A path removed there keeps
 arriving for one sync too: a test of groot's own pages must go in
 `tests/client-app`, not in a skipped folder under `tests/client`.
 
-The second sync notices a path that it now covers in two ways. A copy that groot
-shipped at any time has no local changes, so it is updated. Any other copy
-conflicts when the local `refs/groot/baseline` shows that it never synced, and is
-[unconfirmed](#unconfirmed-files) in a clone without that ref.
+Each sync records the rules it ran in `last_sync.rules`, so the next one knows
+which paths are new to it. Only on those does it look for copies that never
+synced: an [old copy](#old-copies) is replaced, and a copy with changes of its own
+is a conflict. Every other file keeps its base. So a rule change does not touch a
+file that you keep at an older version on purpose.
+
+An older sync tool recorded no rules. The first sync after it examines every
+file, once, and lists as [unconfirmed](#unconfirmed-files) what it cannot place.
 
 ### Checking a change against a child project
 
@@ -288,14 +293,18 @@ The sync state is tracked in `.groot/boilerplate-sync.json`:
     "version": "3.0.0",
     "commit": "abc1234",
     "date": "2026-06-15T00:00:00Z",
-    "rules": "0123456789ab"
+    "rules": {
+      "synced": ["packages/**", "scripts/**"],
+      "skipped": [".env", "apps/web/src/**"]
+    }
   },
   "additional_exclusions": []
 }
 ```
 
-`rules` names the sync rules (the lists in `patterns.ts` and your exclusions)
-that the last sync ran, so the next one can tell when they have changed.
+`rules` holds every pattern that the last sync ran (the lists in `patterns.ts` and
+your exclusions), shortened here. The sync writes it. Change
+`additional_exclusions` instead.
 
 ### Adding Project-Specific Exclusions
 
@@ -318,8 +327,8 @@ The `.github/workflows/groot-sync.yml` workflow:
   - Version diff (e.g., v2.6.2 → v3.0.0)
   - Changelog entries
   - Breaking change warnings
-  - Lists of auto-applied, auto-merged, deleted, deletion-review, conflict,
-    unconfirmed and drift files
+  - Lists of auto-applied, old-copy, auto-merged, deleted, deletion-review,
+    conflict, unconfirmed and drift files
 - Conflicts are listed for local resolution via `pnpm groot:resolve`
 
 ---
@@ -355,7 +364,8 @@ your change is the incoming one.
 
 1. Finds every synced file you changed since the last sync, against the same
    base sync uses (the `refs/groot/baseline` snapshot, else groot at
-   `last_sync.commit`)
+   `last_sync.commit`). A copy that is identical to any version groot shipped
+   holds no change of yours, so it is left out
 2. Three-way merges each change onto groot HEAD, so anything groot changed
    since your last sync is kept rather than reverted
 3. Shows the files that merge cleanly with diff stats against groot HEAD
@@ -400,13 +410,26 @@ lines, so the three-way merge could not resolve it automatically. Options:
 4. **Keep local version**: Add the file to `additional_exclusions` so future
    syncs leave it untouched.
 
+### Old copies
+
+An old copy is identical to a version that groot shipped before, on a path that
+no sync covered until now. It holds no change of yours, so the sync replaces it
+and lists it. In the first sync after a tool that recorded no rules, a file that
+you keep at an older version can look the same. The sync keeps it when this
+repo's git history has a newer groot version of it. When it was old from the
+first commit, restore it after the sync, and later syncs leave it alone:
+
+```bash
+git checkout <commit before the sync> -- path/to/file
+```
+
 ### Unconfirmed files
 
-An unconfirmed file differs from every version that groot shipped, on a path
-that the last sync may have ignored because the sync rules changed after it.
-Either you changed the file, or it is an old copy that you changed and that never
-synced. The sync keeps it and lists it once. Compare it with groot's copy, and
-take that one if yours is old:
+An unconfirmed file differs from groot, and the last sync ran a tool that did not
+record what it covered. Either you changed the file or went back to an older
+version, or it is an old copy that you changed and that never synced. The sync
+keeps it, and lists it only this once. Compare it with groot's copy, and take that
+one if yours is old:
 
 ```bash
 git fetch --no-tags https://github.com/AshikNesin/groot main

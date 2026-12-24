@@ -60,7 +60,7 @@ pnpm groot:resolve --file path/to/file.ts   # resolve one file
 ```
 
 `resolve.ts` reads `.groot/needs-review/manifest.json`, ensures each file has
-conflict markers (regenerating them from the local baseline snapshot and the
+conflict markers (regenerating them from the base that sync used and the
 recorded target commit when CI ran with `--skip-conflicts`), then runs pi per
 file in a locked-down single-shot mode (`pi -p` with no session, no tools, no
 extensions/skills/context files). The model merges both sides while preserving
@@ -95,7 +95,7 @@ messages explaining the change.
 Push child-repo bug fixes back to the boilerplate. Upstream is sync with the
 sides swapped (`planUpstream` in `.groot/lib/engine.ts`):
 
-1. **Finds changed synced files** — every synced file modified locally since the last sync, against the same base sync uses (baseline snapshot, else groot at `last_sync.commit`)
+1. **Finds changed synced files** — every synced file modified locally since the last sync, against the same base sync uses (baseline snapshot, else groot at `last_sync.commit`); a copy identical to any version groot shipped is left out
 2. **Three-way merges onto groot HEAD** — groot's changes since the last sync are kept; overlapping edits are listed as conflicts and left out (sync first, then upstream); files groot deleted are skipped
 3. **Shows the clean candidates** with diff stats against groot HEAD
 4. **Interactive selection** of which files to upstream (`--all` takes every clean one)
@@ -182,7 +182,8 @@ Each file changed in groot since the last sync lands in exactly one bucket:
 | **Auto-apply**  | New locally, or unmodified locally since last sync         | Copied automatically                    |
 | **Auto-merged** | Modified locally but the 3-way merge is clean (no overlap) | Merged result written automatically     |
 | **Conflict**    | Modified locally with overlapping changes                  | Markers written + recorded in manifest  |
-| **Unconfirmed** | Differs from groot, and the last sync may have ignored it  | Kept, listed once: compare with groot   |
+| **Old copy**    | A version groot shipped before, on a path no sync covered  | Replaced and listed                     |
+| **Unconfirmed** | Differs from groot, and the last sync recorded no rules    | Kept, listed once: compare with groot   |
 | **Drift**       | Changed in groot but matches no sync pattern (new surface) | Listed only — adopt manually if desired |
 | **Skipped**     | Immutable (security) or app-specific paths                 | Ignored (counts only in output)         |
 
@@ -201,7 +202,10 @@ with the pi coding agent. Clean 3-way merges no longer require manual review.
     "version": "1.3.0",
     "commit": "abc1234",
     "date": "2026-03-15T20:00:00Z",
-    "rules": "0123456789ab"
+    "rules": {
+      "synced": ["packages/**", "scripts/**"],
+      "skipped": [".env", "apps/web/src/**"]
+    }
   },
   "additional_exclusions": []
 }
@@ -219,7 +223,7 @@ with the pi coding agent. Clean 3-way merges no longer require manual review.
   - Version diff (e.g., v1.3.0 → v1.5.0)
   - Changelog entries between versions
   - Breaking change warnings
-  - Auto-applied, auto-merged, conflict, unconfirmed, and drift file lists
+  - Auto-applied, old-copy, auto-merged, conflict, unconfirmed, and drift file lists
 - Conflicts are listed for the developer to resolve locally with
   `pnpm groot:resolve` (AI resolution does not run in CI)
 
