@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { and, desc, eq, count, exists, ne } from "drizzle-orm";
+import { and, desc, eq, count, exists, lt, ne } from "drizzle-orm";
 import type {
   AuthenticationResponseJSON,
   PublicKeyCredentialCreationOptionsJSON,
@@ -219,10 +219,21 @@ export async function authenticatePasskey({
   const user = await findUserById(passkey.userId);
   if (!user) throw Boom.unauthorized("User not found");
 
-  await db
+  // The signature counter only moves forward (an authenticator without one
+  // stays at 0). The WHERE repeats the verifier's check against the stored
+  // counter, so of two racing clones that send one count, one signs in.
+  const { newCounter } = verification.authenticationInfo;
+  const [used] = await db
     .update(passkeys)
-    .set({ counter: verification.authenticationInfo.newCounter, lastUsedAt: new Date() })
-    .where(eq(passkeys.id, passkey.id));
+    .set({ counter: newCounter, lastUsedAt: new Date() })
+    .where(
+      and(
+        eq(passkeys.id, passkey.id),
+        newCounter === 0 ? eq(passkeys.counter, 0) : lt(passkeys.counter, newCounter),
+      ),
+    )
+    .returning({ id: passkeys.id });
+  if (!used) throw Boom.unauthorized("Passkey authentication verification failed");
 
   logger.info({ userId: user.id, passkeyId: passkey.id }, "User authenticated with passkey");
   return toPublicUser(user);
@@ -260,7 +271,6 @@ export async function deletePasskey({
   passkeyId: number;
   userId: number;
 }): Promise<void> {
-  await findOwnedPasskey(userId, passkeyId);
   // One compare-and-set DELETE: the row goes only while another passkey of the
   // same user still exists, so two concurrent deletes can never remove the last.
   const others = db
@@ -272,6 +282,7 @@ export async function deletePasskey({
     .where(and(eq(passkeys.id, passkeyId), eq(passkeys.userId, userId), exists(others)))
     .returning({ id: passkeys.id });
   if (deleted.length === 0) {
+    await findOwnedPasskey(userId, passkeyId);
     throw Boom.badRequest("Cannot delete the last passkey. Please add another passkey first.");
   }
   logger.info({ userId, passkeyId }, "Passkey deleted");

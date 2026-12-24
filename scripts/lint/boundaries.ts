@@ -316,6 +316,14 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       ],
     },
   },
+  {
+    id: "R15",
+    kind: "plugin",
+    scope: "**",
+    rule: "repo/no-read-then-write",
+    except: ["scripts/**", "tests/**"],
+    enabled: true,
+  },
 ];
 
 /** The AGENTS.md rule ids the enabled rules enforce. */

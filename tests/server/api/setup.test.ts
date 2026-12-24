@@ -1,11 +1,33 @@
-import { describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { createUser, setupFirstUser } from "@groot/core/auth/auth.service";
+import { db, users } from "@groot/core/database";
 import { api, createTestApp } from "../helpers";
 
-// Each test file gets a fresh database, so this one starts with no users.
 const app = createTestApp();
 const payload = { email: "owner@example.com", password: "long-enough-pw", name: "Owner" };
 
+beforeEach(async () => {
+  await db.delete(users);
+});
+
 describe("first-run setup", () => {
+  it("inserts one account when several setups race", async () => {
+    const emails = [payload.email, payload.email, "intruder@example.com"];
+    const results = await Promise.allSettled(
+      emails.map((email) => setupFirstUser({ ...payload, email })),
+    );
+    expect(results.filter((r) => r.status === "rejected")).toMatchObject([
+      { reason: { statusCode: 403 } },
+      { reason: { statusCode: 403 } },
+    ]);
+
+    // SQLite never reuses these ids, so a loser that was inserted and then
+    // deleted would leave a gap.
+    const [winner] = await db.select().from(users);
+    const next = await createUser({ ...payload, email: "next@example.com" });
+    expect(next.id).toBe(winner!.id + 1);
+  });
+
   it("creates the first user, signs it in, then closes", async () => {
     const before = await api<{ needsSetup: boolean }>(app, "/api/v1/auth/setup");
     expect(before.body.data).toEqual({ needsSetup: true });

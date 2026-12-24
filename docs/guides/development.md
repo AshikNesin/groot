@@ -60,7 +60,8 @@ and tested on every PR, not from a doc. A feature's files go in
    Import `db` from `@groot/core/database`. Let the write itself check that the
    row exists: `update` and `delete` end in `.returning()`, and an empty result
    throws `Boom.notFound()`. Another request can delete the row between a
-   `findById` and the write.
+   `findById` and the write: see
+   [Writes that depend on a read](#writes-that-depend-on-a-read).
 4. **Routes**, after
    [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts):
    parse, call the service, return the envelope. `requireUser(c)` from
@@ -83,6 +84,46 @@ A path the app answers outside `/api/`, such as `/webhooks/*`, goes in both
 `isServerRoute` in `apps/web/src/server/static-assets.ts` and
 `run_worker_first` in `wrangler.jsonc`. `pnpm verify:static` fails when only
 one has it.
+
+## Writes that depend on a read
+
+Another request can change a row between your read and your write. Lint rule R15
+fails when a function reads a table or kv key and then writes it. Let the write
+do the check:
+
+| To                                 | Write                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Change a row only in a given state | `where(and(eq(todos.id, id), eq(todos.state, "open")))` with `.returning()`; no row back means no |
+| Insert a row unless one exists     | `.onConflictDoNothing().returning()` on a unique column                                           |
+| Count up or down within a limit    | an SQL increment, with the limit in the `WHERE`: `gt(users.credits, 0)`                           |
+| Use, claim or change a kv entry    | `take`, `add`, `claim` or `update`: see [Key-value store](../features/kv.md)                      |
+
+R15 cannot tell whether a write depends on the read before it. When it does not,
+disable the rule on that line and say why:
+
+```ts
+// oxlint-disable-next-line repo/no-read-then-write -- the copy is a new row
+await db.insert(todos).values({ title: row.title });
+```
+
+That is right in three cases:
+
+- An insert copies a row that was read, or follows an unrelated read of the
+  table, and no rule limits how many rows there may be.
+- A delete or update picks its rows by a state held in a variable, such as
+  `eq(todos.completed, done)`, after a count.
+- An SQL increment follows a read that decides nothing. If the read only checks
+  that the row exists, drop it and use the empty `RETURNING`. If it checks a
+  limit, it is a race: two requests can both spend the last credit.
+
+A clean run does not prove there is no race. R15 does not see:
+
+- a read in another file, in an object method or in a `.then()` callback;
+- a write inside a helper (it follows helpers in the same file for reads only);
+- `db.$count()`;
+- a kv store passed as a parameter or held on `this`;
+- a stale value: an extra column, `sql` or `or()` in the `WHERE`, or an
+  `onConflictDoUpdate`, counts as a check even when it checks the wrong thing.
 
 ## Adding a background job
 

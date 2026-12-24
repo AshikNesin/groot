@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@groot/core/database";
 import { config } from "@groot/core/config";
 import {
@@ -119,15 +119,28 @@ describe("queue + tick", () => {
   });
 
   it("keeps one job per singletonKey when enqueues race", async () => {
-    // Each enqueue checks for an existing job, then inserts. Concurrent calls
-    // interleave between those two statements, so the check alone cannot keep
-    // the promise the option's name makes.
     registerJobHandler("single", () => undefined);
     const ids = await Promise.all(
       Array.from({ length: 50 }, (_, i) => addJob("single", { i }, { singletonKey: "raced" })),
     );
     expect(new Set(ids).size).toBe(1);
     expect(await db.select().from(jobs).where(eq(jobs.singletonKey, "raced"))).toHaveLength(1);
+  });
+
+  it("queues a job whose singletonKey is freed while the enqueue runs", async () => {
+    registerJobHandler("single", () => undefined);
+    const enqueue = () => addJob("single", {}, { singletonKey: "freed" });
+    /** Finish whichever job holds the key, `turns` microtasks from now. */
+    const finishHolder = async (turns: number) => {
+      for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+      await db
+        .update(jobs)
+        .set({ state: "completed" })
+        .where(and(eq(jobs.singletonKey, "freed"), eq(jobs.state, "created")));
+    };
+    const finishes = Array.from({ length: 40 }, (_, turns) => finishHolder(turns));
+    const results = await Promise.allSettled([enqueue(), enqueue(), ...finishes]);
+    expect(results.filter((r) => r.status === "rejected")).toEqual([]);
   });
 
   it("rejects an empty job name; route words are fine as names", async () => {

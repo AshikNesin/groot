@@ -7,7 +7,7 @@ runs. Guides start at [`docs/README.md`](./docs/README.md).
 
 ## Rules and their enforcers
 
-R1 to R13 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
+Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
 | Rule                                                                                            | Enforcer                                   |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -30,6 +30,7 @@ R1 to R13 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | A managed-path change adds a changeset or `.no-release/` reason.                                | `pnpm check:changesets`                    |
 | Remove or rename a kit export only in a major, after a deprecation.                             | `scripts/check-kit-exports.ts`             |
 | No transactions in `packages/` or server code; D1 has none.                                     | R7                                         |
+| Never read a row or key, then write it: make one guarded write, or kv `take`, `add`, `update`.  | R15                                        |
 | Only `bootstrap()` sets `db`; never open a driver.                                              | R8a, R8b                                   |
 | Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.                                    | `tests/server/setup.ts` freezes `Date`     |
 | Only the session guard sets the `SESSION_INVALID` code.                                         | R9                                         |

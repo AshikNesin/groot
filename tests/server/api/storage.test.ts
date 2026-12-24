@@ -249,6 +249,15 @@ describe("storage service", () => {
     );
   });
 
+  it("copies a file whose delete lands right after the copy starts", async () => {
+    await storage.put("copy/raced.txt", "going");
+    await Promise.all([
+      copyFile({ oldPath: "copy/raced.txt", newPath: "copy/kept.txt" }),
+      storage.delete(["copy/raced.txt"]),
+    ]);
+    expect(new TextDecoder().decode((await storage.get("copy/kept.txt"))!.bytes)).toBe("going");
+  });
+
   it("deletes every object under a folder prefix", async () => {
     await storage.put("tree/a.txt", "a");
     await storage.put("tree/sub/b.txt", "b");

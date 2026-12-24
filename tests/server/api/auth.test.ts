@@ -1,12 +1,20 @@
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
+import { authenticate, createUser } from "@groot/core/auth/auth.service";
 import { db, users } from "@groot/core/database";
 import { peerClientAddress } from "@groot/core/utils/client-ip";
 import { needsRehash } from "@groot/core/utils/password.utils";
 import { adminHeaders, api, createTestApp, setAppConfig, signIn } from "../helpers";
 
 const app = createTestApp();
+
+/** A stored hash of `password` made with an older iteration count. */
+function oldHash(password: string): string {
+  const salt = randomBytes(16);
+  const hash = pbkdf2Sync(password, salt, 1_000, 32, "sha256");
+  return `pbkdf2-sha256$1000$${salt.toString("base64url")}$${hash.toString("base64url")}`;
+}
 
 describe("auth API", () => {
   it("logs in with a cookie and a bearer token", async () => {
@@ -24,13 +32,8 @@ describe("auth API", () => {
 
   it("upgrades a hash made with an older iteration count on the next login", async () => {
     const { user, email, password } = await signIn(app);
-    const salt = randomBytes(16);
-    const hash = pbkdf2Sync(password, salt, 1_000, 32, "sha256");
-    const old = ["pbkdf2-sha256", "1000", salt.toString("base64url"), hash.toString("base64url")];
-    await db
-      .update(users)
-      .set({ password: old.join("$") })
-      .where(eq(users.id, user.id));
+    const old = oldHash(password);
+    await db.update(users).set({ password: old }).where(eq(users.id, user.id));
 
     const login = await api(app, "/api/v1/auth/login", {
       method: "POST",
@@ -39,8 +42,24 @@ describe("auth API", () => {
     expect(login.status).toBe(200);
 
     const [row] = await db.select().from(users).where(eq(users.id, user.id));
-    expect(row!.password).not.toBe(old.join("$"));
+    expect(row!.password).not.toBe(old);
     expect(needsRehash(row!.password)).toBe(false);
+  });
+
+  it("keeps a password changed while a login re-hashes the old one", async () => {
+    const { user, email, password } = await signIn(app);
+    const setPassword = (next: string) =>
+      db
+        .update(users)
+        .set({ password: oldHash(next) })
+        .where(eq(users.id, user.id));
+    await setPassword(password);
+
+    // The login has read the old hash and is busy with PBKDF2 when the change lands.
+    await Promise.all([authenticate({ email, password }), setPassword("a new password")]);
+
+    expect(await authenticate({ email, password: "a new password" })).toMatchObject({ email });
+    await expect(authenticate({ email, password })).rejects.toMatchObject({ statusCode: 401 });
   });
 
   it("rejects wrong credentials and missing tokens", async () => {
@@ -148,6 +167,14 @@ describe("auth API", () => {
       headers: adminHeaders(),
     });
     expect(list.body.data?.some((u) => u.email === "new@example.com")).toBe(true);
+  });
+
+  it("words the refusal when two calls race to create one account", async () => {
+    const create = () => createUser({ email: "twice@example.com", password: "long-enough-pw" });
+    const results = await Promise.allSettled([create(), create()]);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { statusCode: 409, message: "User with this email already exists" },
+    });
   });
 
   it("rate-limits admin key guesses, so a weak key cannot be brute-forced", async () => {

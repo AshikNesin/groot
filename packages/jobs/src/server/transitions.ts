@@ -206,32 +206,8 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
     assertJobName(spec.name);
     const defaults = defaultJobOptions();
 
-    /** The `created` or `active` job that holds `name` + `singletonKey`. */
-    const holder = async () => {
-      if (!spec.singletonKey) return undefined;
-      const [existing] = await db
-        .select()
-        .from(jobs)
-        .where(
-          and(
-            eq(jobs.name, spec.name),
-            eq(jobs.singletonKey, spec.singletonKey),
-            inArray(jobs.state, ["created", "active"]),
-          ),
-        )
-        .limit(1);
-      return existing;
-    };
-
-    // A fast path for the common case. It is not what keeps the rule: two
-    // enqueues can both read "none" here, and `jobs_singleton_idx` then
-    // refuses the second insert below.
-    const existing = await holder();
-    if (existing) return existing;
-
-    let job: Job | undefined;
-    try {
-      [job] = await db
+    for (;;) {
+      const [job] = await db
         .insert(jobs)
         .values({
           id: crypto.randomUUID(),
@@ -248,18 +224,29 @@ export function createJobTransitions(onDue: (job: Job) => void): JobTransitions 
               .toDate(),
           singletonKey: spec.singletonKey ?? null,
         })
+        .onConflictDoNothing()
         .returning();
-    } catch (error) {
-      // Another enqueue won the race for this key: its job is the one to
-      // return. Anything else is a real failure.
-      if (spec.singletonKey && /UNIQUE constraint failed/.test(String(error))) {
-        const winner = await holder();
-        if (winner) return winner;
+      if (job) {
+        logger.info({ jobId: job.id, name: spec.name }, "Job queued");
+        return landed(job);
       }
-      throw error;
+
+      // `jobs_singleton_idx` refused the insert: a `created` or `active` job
+      // holds the key, and it is the one to return. When it finished since,
+      // the key is free again, so insert once more.
+      const [holder] = await db
+        .select()
+        .from(jobs)
+        .where(
+          and(
+            eq(jobs.name, spec.name),
+            eq(jobs.singletonKey, spec.singletonKey!),
+            inArray(jobs.state, ["created", "active"]),
+          ),
+        )
+        .limit(1);
+      if (holder) return holder;
     }
-    logger.info({ jobId: job!.id, name: spec.name }, "Job queued");
-    return landed(job!);
   }
 
   /**

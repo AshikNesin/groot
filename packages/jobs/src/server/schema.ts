@@ -38,9 +38,8 @@ export const jobs = sqliteTable(
     index("jobs_state_completed_at_idx").on(table.state, table.completedAt),
     index("jobs_name_idx").on(table.name),
     index("jobs_created_at_idx").on(table.createdAt),
-    // `singletonKey` is enforced here, in the database, not by the check in
-    // `enqueue()`: concurrent enqueues interleave around that check, and a
-    // unique index is the one thing they cannot both pass.
+    // `enqueue()` inserts and lets this index refuse a second pending job for
+    // a `singletonKey`, so concurrent enqueues cannot both get in.
     uniqueIndex("jobs_singleton_idx")
       .on(table.name, table.singletonKey)
       .where(sql`${table.state} IN ('created', 'active')`),
