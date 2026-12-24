@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useToastMutation } from "@groot/shell/hooks/useToastMutation";
 import { apiClient, buildUrl } from "@groot/shell/lib/api";
 // Leaf module, not the `@groot/core/storage` barrel: the barrel's graph
 // reaches the server middlewares (`node:async_hooks`), which the client
@@ -133,55 +135,91 @@ export function useStorageFiles(folder: string) {
   });
 }
 
-/** Upload one or many files into `folder` in a single request. */
+/** What an upload of `count` files says when the server stored none of them. */
+export function nothingUploaded(count: number): string {
+  return count === 1 ? "Unable to upload file" : `None of the ${count} files uploaded`;
+}
+
+/** Most failed files a toast names; an upload can hold 50. */
+const MAX_NAMED_FILES = 3;
+
+/**
+ * Report the files an upload could not store. The server answers 200 even when
+ * some of them, or all of them, failed.
+ */
+export function toastFailedUploads({ uploadedFiles, failedFiles }: UploadResult): void {
+  const count = failedFiles.length;
+  if (count === 0) return;
+  if (uploadedFiles.length === 0) {
+    toast.error("Upload failed", { description: nothingUploaded(count) });
+    return;
+  }
+  const names = failedFiles
+    .slice(0, MAX_NAMED_FILES)
+    .map(({ filePath }) => filePath.slice(filePath.lastIndexOf("/") + 1))
+    .join(", ");
+  const more = count > MAX_NAMED_FILES ? ` and ${count - MAX_NAMED_FILES} more` : "";
+  toast.error(`${count} file${count === 1 ? "" : "s"} failed`, { description: names + more });
+}
+
+/** One storage write as a mutation: refetches the listings, toasts a failure. */
+function useStorageMutation<TData, TVars>(
+  write: (vars: TVars) => Promise<TData>,
+  error: { title: string; description: string },
+  onSuccess?: (data: TData) => void,
+) {
+  const queryClient = useQueryClient();
+  return useToastMutation(write, {
+    error,
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: storageKeys.root });
+      onSuccess?.(data);
+    },
+  });
+}
+
+/**
+ * Upload one or many files into `folder` in a single request.
+ *
+ * @deprecated Use `useStorageBrowser()`, or `useAction` with `storageApi.upload`.
+ */
 export function useUploadFiles() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (params: { files: File[]; folder: string }) =>
-      storageApi.upload(params.files, params.folder),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: storageKeys.root });
-    },
-  });
+  return useStorageMutation(
+    (params: { files: File[]; folder: string }) => storageApi.upload(params.files, params.folder),
+    { title: "Upload failed", description: "Unable to upload files" },
+    toastFailedUploads,
+  );
 }
 
+/** @deprecated Use `useStorageBrowser()`, or `useAction` with `storageApi.deleteFiles`. */
 export function useDeleteFiles() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: storageApi.deleteFiles,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: storageKeys.root });
-    },
+  return useStorageMutation(storageApi.deleteFiles, {
+    title: "Delete failed",
+    description: "Unable to delete files",
   });
 }
 
+/** @deprecated Use `useStorageBrowser()`, or `useAction` with `storageApi.createFolder`. */
 export function useCreateFolder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: storageApi.createFolder,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: storageKeys.root });
-    },
+  return useStorageMutation(storageApi.createFolder, {
+    title: "Failed to create folder",
+    description: "Please try again",
   });
 }
 
+/** @deprecated Use `useStorageBrowser()`, or `useAction` with `storageApi.deleteFolder`. */
 export function useDeleteFolder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: storageApi.deleteFolder,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: storageKeys.root });
-    },
+  return useStorageMutation(storageApi.deleteFolder, {
+    title: "Delete failed",
+    description: "Unable to delete folder",
   });
 }
 
+/** @deprecated Use `useStorageBrowser()`, or `useAction` with `storageApi.rename`. */
 export function useRenameFile() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (params: { oldPath: string; newPath: string }) =>
+  return useStorageMutation(
+    (params: { oldPath: string; newPath: string }) =>
       storageApi.rename(params.oldPath, params.newPath),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: storageKeys.root });
-    },
-  });
+    { title: "Rename failed", description: "Unable to rename file" },
+  );
 }

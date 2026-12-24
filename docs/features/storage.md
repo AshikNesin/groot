@@ -130,7 +130,8 @@ same. Anything else is a `400`.
 
 Every JSON route returns `200` with the `{ success, data }` envelope, except
 `DELETE /files` (`204`). One failed file in an upload does not fail the rest;
-it is listed in `failedFiles`. curl examples are in
+it is listed in `failedFiles`, and the cause goes to the server log only. curl
+examples are in
 [API requests](../reference/api-requests.md#storage-jwt).
 
 The response types `FileInfo` (with `lastModified` as an ISO string, or `null`
@@ -186,11 +187,11 @@ modules sit under it:
 
 - **Data**, `pages/storage/hooks/useStorage.ts`: `storageKeys`, `storageApi`
   (the HTTP calls, no React, no toasts), `downloadFile(filePath, name)` and
-  `viewFile(filePath)` (blob URLs; both reject on failure), and the React
-  Query hooks `useStorageFiles(folder)`, `useUploadFiles()` (takes
-  `{ files, folder }` and sends one request), `useDeleteFiles()`,
-  `useCreateFolder()`, `useDeleteFolder()` and `useRenameFile()`. Every write
-  invalidates the `["storage"]` queries.
+  `viewFile(filePath)` (blob URLs; both reject on failure), and the query hook
+  `useStorageFiles(folder)`. The mutation hooks `useUploadFiles()`,
+  `useDeleteFiles()`, `useCreateFolder()`, `useDeleteFolder()` and
+  `useRenameFile()` are deprecated in favour of the browser below; they toast
+  every failure and invalidate the `["storage"]` queries.
 - **Browser**, `pages/storage/hooks/useStorageBrowser.ts`:
   `useStorageBrowser({ onView? })` is everything the page does.
 

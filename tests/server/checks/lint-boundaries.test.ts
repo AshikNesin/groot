@@ -537,6 +537,40 @@ const FIXTURES: Record<string, Fixture> = {
     source: "export const d = new Date(Date.now() + 1000);\n",
     rules: [],
   },
+  "apps/web/src/client/pages/r12-fail.ts": {
+    source:
+      'import { useMutation } from "@tanstack/react-query";\nexport const useSave = () => useMutation({ mutationFn: () => fetch("/save") });\n',
+    rules: ["R12"],
+    mentions: "`useAction` from `@groot/shell/lib/feedback`",
+  },
+  "packages/jobs/src/client/r12-namespace-fail.ts": {
+    source:
+      'import * as query from "@tanstack/react-query";\nexport const useSave = () => query.useMutation({});\n',
+    rules: ["R12"],
+  },
+  "packages/shell/src/pages/r12-reexport-fail.ts": {
+    source: 'export { useMutation as useWrite } from "@tanstack/react-query";\n',
+    rules: ["R12"],
+  },
+  "apps/web/src/client/pages/r12-observer-fail.ts": {
+    source:
+      'import { MutationObserver, QueryClient } from "@tanstack/react-query";\nexport const save = new MutationObserver(new QueryClient(), {});\n',
+    rules: ["R12"],
+  },
+  "packages/ui/src/r12-dom-observer-pass.ts": {
+    source: "export const observer = new MutationObserver(() => {});\n",
+    rules: [],
+  },
+  "packages/shell/src/hooks/useToastMutation.ts": {
+    source:
+      'import { useMutation } from "@tanstack/react-query";\nexport const useToastMutation = useMutation;\n',
+    rules: [],
+  },
+  "packages/jobs/src/client/r12-pass.ts": {
+    source:
+      'import { useQuery, useQueryClient } from "@tanstack/react-query";\nexport const hooks = [useQuery, useQueryClient];\n',
+    rules: [],
+  },
 };
 
 type Diagnostic = { filename: string; message: string; help?: string };

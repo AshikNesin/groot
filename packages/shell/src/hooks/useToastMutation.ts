@@ -10,7 +10,8 @@ interface ToastMutationConfig<TData, TVars> {
   /**
    * Shown on error (the error is always `console.error`-logged too). The
    * description is the fallback for `describeError`, so a server's message or
-   * the action's own `Error` wins over it.
+   * the action's own `Error` wins over it. Defaults to "Something went wrong":
+   * a failure is never silent.
    */
   error?: ToastContent;
   /** Runs after a successful mutation, e.g. invalidate queries or reset UI. */
@@ -35,6 +36,9 @@ export function useToastMutation<TData, TVars>(
 ) {
   return useMutation<TData, Error, TVars>({
     mutationFn,
+    // The default pauses a mutation while the browser is offline: nothing on
+    // screen, then a late write on reconnect. Run it, so it fails and says so.
+    networkMode: "always",
     onSuccess: async (data, vars) => {
       if (config.success) {
         const content =
@@ -45,9 +49,12 @@ export function useToastMutation<TData, TVars>(
     },
     onError: (error) => {
       console.error(error);
-      const content = config.error;
+      const content = config.error ?? {
+        title: "Something went wrong",
+        description: "Please try again",
+      };
       if (typeof content === "string") toast.error(describeError(error, content));
-      else if (content) {
+      else {
         toast.error(content.title, {
           description: describeError(error, content.description ?? "") || undefined,
         });

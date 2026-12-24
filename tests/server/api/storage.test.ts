@@ -1,5 +1,9 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { storage } from "@groot/core/storage";
+import { getStorage, setStorageAdapter, storage } from "@groot/core/storage";
+import { localStorage } from "@groot/core/storage/node";
 import { copyFile, deleteFolder } from "@groot/core/storage/storage.service";
 import { api, createTestApp, signIn } from "../helpers";
 
@@ -143,6 +147,30 @@ describe("storage API", () => {
       token,
     });
     expect(root.body.data?.uploadedFiles).toEqual(["root.txt"]);
+  });
+
+  it("does not tell the client where on disk an upload failed", async () => {
+    const { token } = await signIn(app);
+    const root = await mkdtemp(path.join(tmpdir(), "uploads-"));
+    const before = getStorage();
+    setStorageAdapter(localStorage(root));
+    try {
+      // A file stands where the folder should be, so the write fails.
+      await writeFile(path.join(root, "notes"), "a file");
+      const response = await api<UploadResult>(app, "/api/v1/storage/files/upload", {
+        method: "POST",
+        body: uploadForm([new File(["x"], "x.txt")], "notes/"),
+        token,
+      });
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual({
+        uploadedFiles: [],
+        failedFiles: [{ filePath: "notes/x.txt", error: "Unable to store the file" }],
+      });
+    } finally {
+      setStorageAdapter(before);
+      await rm(root, { recursive: true });
+    }
   });
 
   it("rejects uploads without a file or with a bad folder or name", async () => {

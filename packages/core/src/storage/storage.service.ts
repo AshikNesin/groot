@@ -1,5 +1,6 @@
 import { storage } from "./storage";
 import { Boom } from "../errors";
+import { logger } from "../logger";
 import { openStream, type StorageBody } from "./adapter";
 import { zipSize, zipStream, ZipLimitError, type ZipEntry } from "./zip";
 import type { FileInfo, UploadFilesResult } from "./storage.schema";
@@ -69,11 +70,11 @@ export async function uploadFiles(params: {
   results.forEach((result, index) => {
     const filePath = params.files[index]!.filePath;
     if (result.status === "fulfilled") uploadedFiles.push(result.value.filePath);
-    else
-      failedFiles.push({
-        filePath,
-        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
-      });
+    else {
+      // The adapter's own message can name a path on the server's disk.
+      logger.error({ err: result.reason, filePath }, "Storing an uploaded file failed");
+      failedFiles.push({ filePath, error: "Unable to store the file" });
+    }
   });
   return { uploadedFiles, failedFiles };
 }
