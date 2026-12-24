@@ -32,7 +32,7 @@ feature end to end.
 | Query builder only   | `db.select() / insert() / update() / delete()`; no transactions; raw `sql` only where Drizzle cannot express it                                              |
 | Timestamps           | `integer({ mode: "timestamp_ms" })`; reuse `timestamps` from `@groot/core/database/schema`                                                                   |
 | Logging              | `logger.info({ data }, "message")` from `@groot/core/logger`; no `console.log`                                                                               |
-| Runtime-neutral core | Web APIs in `packages/core`; `node:` only in `database/node.ts`, `storage/node.ts`, `node:async_hooks`, `node:buffer`                                        |
+| Runtime-neutral code | Web APIs in `packages/` and `apps/web/src/server/`; `node:` imports only in [the Node files](./architecture.md#bootstrap-and-the-two-runtimes)               |
 | Config and env       | Tunables from `config.*`, secrets from the validated `env`, never `process.env`; adding one: [Configuration](../reference/config.md#env-vs-config)           |
 | Imports              | `vite-plus/test` in tests; `@groot/core/<path>` to the module itself (`@groot/core/auth/auth.service`; feature folders have no barrel); `@groot/jobs/server` |
 | Auth guard           | Mount under the protected sub-app in `createWebApp()`; `requireUser(c)` for the caller                                                                       |

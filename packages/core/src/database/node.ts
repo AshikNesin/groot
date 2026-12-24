@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
+import { is } from "drizzle-orm";
+import { BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { db as sharedDb } from "./index";
 
 /**
  * Node-only SQLite driver. Never import this from code that must also run on
@@ -41,3 +43,15 @@ export function createSqliteDb(url: string, options: CreateSqliteDbOptions = {})
 }
 
 export type SqliteDb = ReturnType<typeof createSqliteDb>;
+
+/**
+ * `db` as the better-sqlite3 handle, with the sync `transaction()` the shared
+ * `Database` type leaves out. Only for an app that never runs on Workers. The
+ * transaction callback cannot `await`: better-sqlite3 rejects a promise.
+ */
+export function nodeDb(): SqliteDb {
+  if (!is(sharedDb, BetterSQLite3Database)) {
+    throw new Error("nodeDb() needs bootstrap() to have opened a better-sqlite3 database.");
+  }
+  return sharedDb as SqliteDb;
+}

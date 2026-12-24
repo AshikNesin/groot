@@ -54,7 +54,7 @@ const RAW_ENV_MESSAGE =
   "R3: read the validated env, not process.env. Read `env` from @groot/core/env (or the app's own validated env module), and add the key to that schema if it is missing. Packages take the env as a parameter from the app.";
 
 const TRANSACTION_MESSAGE =
-  "R7: no transactions in packages/ (AGENTS.md). Use one statement with RETURNING, a compare-and-set update (WHERE on the expected old value), or an idempotent retry. An app that needs a transaction runs a sync db.transaction() in apps/ and passes the tx in.";
+  "R7: no transactions in packages/ or server code, because D1 has none (AGENTS.md). Use one statement with RETURNING, a compare-and-set update (WHERE on the expected old value), or an idempotent retry. An app that runs only on Node, with no Workers entry, calls nodeDb() from @groot/core/database/node in apps/ and passes the tx in.";
 
 // `db` and `tx` by name, plus anything imported from the database module or
 // drizzle, typed with a type from there, or a function that returns one.
