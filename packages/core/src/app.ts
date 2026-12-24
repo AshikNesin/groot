@@ -15,7 +15,8 @@ export interface CreateAppOptions {
   /**
    * Every feature of the app, from `defineFeature()`. Each is mounted behind the
    * guard its `access` names, and `/api/v1` answers an anonymous caller `401`
-   * outside the public ones. Throws when a loaded feature is missing.
+   * outside the public ones. Throws when a loaded feature is missing, so a second
+   * app in one process loads its own features after the first is built.
    */
   features?: readonly Feature[];
   /**

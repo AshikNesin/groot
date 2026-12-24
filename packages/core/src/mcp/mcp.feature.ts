@@ -1,5 +1,7 @@
+import { config } from "../config";
 import { defineFeature, takeTools, type Feature } from "../feature";
 import { createMcpRoutes, MCP_OPEN_CORS_PATHS, type McpRoutesOptions } from "./mcp.routes";
+import { resourceUrl } from "./tokens";
 
 /**
  * The MCP endpoint and its OAuth routes. `server` builds the app's own server
@@ -10,11 +12,24 @@ export function mcpFeature(
   server: McpRoutesOptions["server"],
 ): Feature {
   takeTools(features);
+  const { pathname } = new URL(resourceUrl());
   return defineFeature({
     name: "mcp",
-    // Every request carries an OAuth access token or an API key, which the endpoint checks.
     access: "public",
     path: "/",
+    open: [
+      "GET /.well-known/oauth-protected-resource",
+      ...(pathname === "/"
+        ? []
+        : [`GET /.well-known/oauth-protected-resource${pathname}` as const]),
+      "GET /.well-known/oauth-authorization-server",
+      "GET /oauth/authorize",
+      "POST /oauth/token",
+      "POST /oauth/revoke",
+      "POST /oauth/register",
+      // The endpoint. Every request carries an OAuth access token or an API key, which it checks.
+      `ALL /${config.mcp.path.replace(/^\//, "")}` as const,
+    ],
     openCorsPaths: MCP_OPEN_CORS_PATHS,
     routes: createMcpRoutes({
       server: async (caller) => {

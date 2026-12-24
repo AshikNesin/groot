@@ -1,6 +1,7 @@
+import { Hono } from "hono";
 import { describe, expect, it } from "vite-plus/test";
+import { listedFeatures } from "@groot/core/feature";
 import { isAssetRequest, isServerRoute } from "../../../apps/web/src/server/static-assets";
-import { createTestApp } from "../helpers";
 
 /**
  * The SPA fallback's asset check: a request for build output that
@@ -50,9 +51,11 @@ describe("server routes", () => {
   });
 
   it("sends every route that a feature mounts to the app", () => {
-    const routes = createTestApp().routes.filter(({ path }) => !path.endsWith("*"));
-    const toTheClient = routes.filter(({ path }) => !isServerRoute(path));
-    expect(toTheClient.map(({ path }) => path)).toEqual([]);
+    const paths = listedFeatures().flatMap(({ mount }) =>
+      mount ? new Hono().route(mount.path, mount.routes).routes.map(({ path }) => path) : [],
+    );
+    expect(paths).toContain("/api/v1/todos");
+    expect(paths.filter((path) => !isServerRoute(path))).toEqual([]);
   });
 
   it("follows a configured MCP path", () => {

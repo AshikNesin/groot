@@ -1,37 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { createApp } from "@groot/core/app";
 import { db } from "@groot/core/database";
+import { listedFeatures } from "@groot/core/feature";
+import { openRoutes } from "@groot/core/open-routes";
 import { todos } from "../../../apps/web/src/server/db/schema";
 import { api, createTestApp, signIn } from "../helpers";
 
 const app = createTestApp();
-
-/**
- * The routes that answer a caller who is not signed in. Each checks its own
- * caller, or is safe for anyone. Add a route here only when that is true of it.
- */
-const OPEN = [
-  "GET /health",
-  "GET /ready",
-  "POST /api/v1/auth/login",
-  "GET /api/v1/auth/setup",
-  "POST /api/v1/auth/setup",
-  // These two take the admin key.
-  "POST /api/v1/auth/users",
-  "GET /api/v1/auth/users",
-  "POST /api/v1/passkey/login/options",
-  "POST /api/v1/passkey/login/verify",
-  "GET /.well-known/oauth-protected-resource",
-  "GET /.well-known/oauth-protected-resource/mcp",
-  "GET /.well-known/oauth-authorization-server",
-  "GET /oauth/authorize",
-  "POST /oauth/token",
-  "POST /oauth/revoke",
-  "POST /oauth/register",
-  // It takes an OAuth access token or an API key.
-  "ALL /mcp",
-];
 
 /** An MCP client of groot's own server, signed in with an API key. */
 async function connectMcp() {
@@ -69,20 +47,16 @@ describe("the web app", () => {
     ).toBe(200);
   });
 
-  it("only the routes meant for signed-out callers get past the session guard", async () => {
-    const routes = new Set(
-      app.routes
-        .filter(({ path }) => !path.endsWith("*"))
-        .map(({ method, path }) => `${method} ${path}`),
-    );
-    const open: string[] = [];
-    for (const route of routes) {
-      const [method, path] = route.split(" ") as [string, string];
-      const url = path.replace(/:\w+(\{.*?\})?/g, "1");
-      const { body } = await api(app, url, { method: method === "ALL" ? "POST" : method });
-      if (body.error?.code !== "SESSION_INVALID") open.push(route);
-    }
-    expect(open).toEqual(OPEN);
+  // The boot checks each public feature. This reads the table of the whole app,
+  // so it also sees a route that was mounted on the app itself.
+  it("answers a signed-out caller only on the probes and the open routes of its features", () => {
+    const open = listedFeatures()
+      .filter(({ access }) => access === "public")
+      .flatMap(({ mount }) =>
+        mount ? openRoutes(new Hono().route(mount.path, mount.routes)) : [],
+      );
+    expect(open).toContain("POST /api/v1/auth/login");
+    expect(new Set(openRoutes(app))).toEqual(new Set([...openRoutes(createApp()), ...open]));
   });
 
   it.each([

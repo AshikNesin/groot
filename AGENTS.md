@@ -21,6 +21,7 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | A `*.schema`, `wire-types` or contract module imports only `zod` and others like it.            | R14                                        |
 | Mount every route through a `defineFeature()` in the app's `features`, never on the app.        | R18                                        |
 | Every feature and MCP tool set that the app loads is in that list.                              | `createApp()` fails the boot               |
+| Each route of a public feature has a guard before it, or is named in the feature's `open`.      | `createApp()` fails the boot               |
 | An API slice's server and client share one `defineContract()`, never raw `apiClient`.           | R17, and `pnpm typecheck`                  |
 | Code, `scripts/` (not `seed.ts`), `.groot/` and every test under `tests/` typecheck.            | `pnpm typecheck`, run by the pre-push hook |
 | No unused file or export.                                                                       | `pnpm check:dead`                          |
