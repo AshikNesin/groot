@@ -155,6 +155,24 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     },
   },
   {
+    id: "R12",
+    kind: "import",
+    scope: "**",
+    // The deprecated mutation-shaped wrapper; it toasts every failure.
+    except: ["packages/shell/src/hooks/useToastMutation.ts"],
+    enabled: true,
+    restrict: {
+      paths: [
+        {
+          name: "@tanstack/react-query",
+          importNames: ["useMutation"],
+          message:
+            "R12: a raw useMutation shows the person nothing when it fails. Run the action through `useAction` from `@groot/shell/lib/feedback`, which toasts the failure and invalidates the query keys you name.",
+        },
+      ],
+    },
+  },
+  {
     id: "R5b",
     kind: "plugin",
     scope: "**/*.tsx",

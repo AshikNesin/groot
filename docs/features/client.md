@@ -160,6 +160,9 @@ result and vars) and `onSuccess?`. `run` resolves `{ ok: true, data }`, or
 [`Todos.tsx`](../../apps/web/src/client/pages/todo/Todos.tsx) runs a create, an
 update and a delete this way, each with its toast, fallback and `invalidate`.
 
+Lint R12 bans importing `useMutation` from `@tanstack/react-query`: a raw
+mutation shows nothing when it fails.
+
 `describeError(error, fallback)` picks the first that applies:
 
 | Error                                                                 | Wording                     |
@@ -174,8 +177,8 @@ update and a delete this way, each with its toast, fallback and `invalidate`.
 So an action refuses with words by throwing a plain `Error`, and anything it
 did not word itself falls back to the caller's sentence. `useToastMutation`
 (`@groot/shell/hooks/useToastMutation`) and the jobs `withJobToast` are
-deprecated in favour of `useAction`; both now word errors with
-`describeError`.
+deprecated in favour of `useAction`; both word errors with `describeError`,
+and both always toast a failure.
 
 ## App settings
 
