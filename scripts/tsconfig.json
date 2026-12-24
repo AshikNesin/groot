@@ -1,0 +1,5 @@
+// For editors and the type-aware lint rules. No typecheck runs on scripts/.
+{
+  "extends": "../tsconfig.json",
+  "include": ["./**/*"]
+}

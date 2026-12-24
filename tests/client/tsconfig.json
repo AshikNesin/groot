@@ -1,0 +1,6 @@
+// For editors and the type-aware lint rules. `pnpm typecheck` covers these files
+// through apps/web/tsconfig.json.
+{
+  "extends": "../../apps/web/tsconfig.json",
+  "include": ["./**/*"]
+}

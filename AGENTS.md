@@ -35,6 +35,7 @@ R1 to R12 are lint rules in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Only the session guard sets the `SESSION_INVALID` code.                                         | R9                                         |
 | Use `dayjs` for date/time manipulation, arithmetic, and part extraction.                        | R11                                        |
 | Never import `useMutation` or `MutationObserver` from React Query; use `useAction` instead.     | R12                                        |
+| Await or return every promise, Drizzle ones too; `void` only one that reports its own failure.  | `pnpm check`, set in `vite.config.ts`      |
 | A new test fails on the old code and checks an observable result.                               | Testing, below                             |
 | Turn each operator correction into a row here.                                                  | Judgment, see below                        |
 
