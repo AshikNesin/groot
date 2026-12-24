@@ -10,6 +10,7 @@ import {
   type SubmitHandler,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
 import type { z } from "zod";
 
 import { cn } from "./lib/utils";
@@ -22,6 +23,7 @@ interface FormProps<TValues extends FieldValues> extends Omit<
   /** Zod schema driving validation + the inferred value type. */
   schema: z.ZodType<TValues, TValues>;
   defaultValues: TValues;
+  /** A rejection shows a generic error toast. Catch it yourself to say what went wrong. */
   onSubmit: (values: TValues) => void | Promise<void>;
 }
 
@@ -51,12 +53,18 @@ function FormRoot<TValues extends FieldValues>({
     resolver: zodResolver<TValues, unknown, TValues>(schema),
     defaultValues: defaultValues as DefaultValues<TValues>,
   });
+  const submit = form.handleSubmit(onSubmit as SubmitHandler<TValues>);
   return (
     <FormProvider {...form}>
       <form
         {...props}
         className={className}
-        onSubmit={form.handleSubmit(onSubmit as SubmitHandler<TValues>)}
+        onSubmit={(event) => {
+          submit(event).catch((error: unknown) => {
+            console.error(error);
+            toast.error("Something went wrong", { description: "Please try again." });
+          });
+        }}
       />
     </FormProvider>
   );
