@@ -32,8 +32,7 @@ its separate `/sse` endpoint) is not served at all.
 ## Adding tools
 
 `createMcpServer(caller)` in `apps/web/src/server/mcp/server.ts` builds the
-server for each request. Register a feature's tools there, the way
-`registerJobHandlers()` registers its jobs. Copy
+server for each request. Register a feature's tools there. Copy
 [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts), which has
 `list_todos`, `create_todo` and `set_todo_completed`. For a tool that acts on the
 user's own data, pass `caller` to the feature's register function, and read it as

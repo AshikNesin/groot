@@ -86,19 +86,20 @@ one has it.
 
 ## Adding a background job
 
-1. Write the handler and a `registerPostJobs()` in `<feature>.jobs.ts`, after
-   [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts). What the
-   handler returns is stored as the job's output, so it must be
+1. Define the job in `<feature>.jobs.ts` with `defineJob(name, schema, handler)`,
+   after [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts). What
+   the handler returns is stored as the job's output, so it must be
    JSON-serialisable.
-2. Call `registerPostJobs()` from `registerJobHandlers()` in
-   `apps/web/src/server/app.ts`. `startWebApp()` runs it.
-3. Queue the job with `addJob()`, through `POST /api/v1/jobs`, or on a cron with
-   `scheduleJob()`. [Background jobs](../features/jobs.md#queueing-and-managing)
+2. Add it to the `registerJobs([...])` call in `startWebApp()`
+   (`apps/web/src/server/app.ts`). A job left out fails the boot.
+3. Queue it with its `enqueue()`, through `POST /api/v1/jobs`, or on a cron with
+   its `schedule()`. [Background jobs](../features/jobs.md#queueing-and-managing)
    has the options.
 4. Test it after
-   [`todo.jobs.test.ts`](../../tests/server/app/todo.jobs.test.ts). Jobs are
-   disabled in tests, so call `await runTick()` after `addJob()` and assert on
-   the row.
+   [`todo.jobs.test.ts`](../../tests/server/app/todo.jobs.test.ts). The test
+   setup registers the app's jobs, so do not register yours again. Jobs do not
+   run on their own in tests: call `await runTick()` after `enqueue()` and assert
+   on the row.
 
 ## Client tips
 

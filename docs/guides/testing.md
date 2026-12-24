@@ -71,13 +71,13 @@ missing argument in a test fails there, before the suite runs.
 
 Copy the test nearest to yours:
 
-| To test                        | Copy                                                                                                                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| An API route                   | [`tests/server/api/todos.test.ts`](../../tests/server/api/todos.test.ts): `createTestApp()`, `signIn(app)`, then `api(app, path, …)`    |
-| An admin-key route             | [`tests/server/api/auth.test.ts`](../../tests/server/api/auth.test.ts): the same, with `headers: adminHeaders()`                        |
-| A job handler                  | [`tests/server/app/todo.jobs.test.ts`](../../tests/server/app/todo.jobs.test.ts): `addJob()`, `await runTick()`, then assert on the row |
-| A `@groot/ui` component        | [`tests/client/components/ui/Button.test.tsx`](../../tests/client/components/ui/Button.test.tsx)                                        |
-| A component that calls the API | [`tests/client/components/shell/AppSettings.test.tsx`](../../tests/client/components/shell/AppSettings.test.tsx), described below       |
+| To test                        | Copy                                                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| An API route                   | [`tests/server/api/todos.test.ts`](../../tests/server/api/todos.test.ts): `createTestApp()`, `signIn(app)`, then `api(app, path, …)`     |
+| An admin-key route             | [`tests/server/api/auth.test.ts`](../../tests/server/api/auth.test.ts): the same, with `headers: adminHeaders()`                         |
+| A job handler                  | [`tests/server/app/todo.jobs.test.ts`](../../tests/server/app/todo.jobs.test.ts): `enqueue()`, `await runTick()`, then assert on the row |
+| A `@groot/ui` component        | [`tests/client/components/ui/Button.test.tsx`](../../tests/client/components/ui/Button.test.tsx)                                         |
+| A component that calls the API | [`tests/client/components/shell/AppSettings.test.tsx`](../../tests/client/components/shell/AppSettings.test.tsx), described below        |
 
 ### Services and units
 
