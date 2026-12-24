@@ -114,11 +114,16 @@ export const SYNC_PATTERNS: readonly string[] = [
   // Tests mirroring synced source (ownership-declared, see TEST_AREA_OWNERSHIP).
   // App-specific and e2e tests stay project-local.
   "tests/server/setup.ts",
-  // The frozen test clock and the shared wait helper both setups import.
+  // What the setups and the synced tests import.
   "tests/test-clock.ts",
-  "tests/server/fixtures/until.ts",
+  "tests/server/fixtures/**",
   "tests/server/test-clock.test.ts",
   "tests/server/until.test.ts",
+
+  // Files that a gate in scripts/gates.mjs reads.
+  "knip.json",
+  "tests/kit-consumers/**",
+  "tests/e2e/tsconfig.json",
 
   // Infrastructure
   "*.config.*",
@@ -171,7 +176,7 @@ export const SKIP_PATTERNS: readonly string[] = [
 
   // Project-local tests (app routes, end-to-end).
   "tests/server/app/**",
-  "tests/e2e/**",
+  "tests/e2e/**/*.ts",
 
   // Other (project-owned docs and lockfile)
   "README.md",

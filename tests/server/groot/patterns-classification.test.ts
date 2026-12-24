@@ -40,6 +40,18 @@ describe("categorizeFile — kit-owned test suites classify as sync", () => {
   });
 });
 
+describe("categorizeFile — what a synced test or gate reads syncs with it", () => {
+  it.each([
+    "tests/server/fixtures/passkey.ts",
+    "tests/kit-consumers/consumer.tsx",
+    "tests/kit-consumers/tsconfig.json",
+    "tests/e2e/tsconfig.json",
+    "knip.json",
+  ])("%s syncs", (path) => {
+    expect(categorizeFile(path, []).action).toBe("sync");
+  });
+});
+
 describe("categorizeFile — child-owned paths stay out", () => {
   it("app source code stays skip-app", () => {
     // The plan wording says drift; the classifier's actual child-owned enum is
@@ -51,6 +63,10 @@ describe("categorizeFile — child-owned paths stay out", () => {
     expect(categorizeFile("tests/e2e/todos.spec.ts", []).action).toBe("skip-app");
     expect(categorizeFile("tests/server/app/thing.test.ts", []).action).toBe("skip-app");
     expect(categorizeFile("tests/server/app/app.test.ts", []).action).toBe("skip-app");
+  });
+
+  it("the helpers that build the project's own app stay project-local", () => {
+    expect(categorizeFile("tests/server/helpers.ts", []).action).toBe("drift");
   });
 
   it("an undeclared tests/ area falls through to drift, not sync", () => {
