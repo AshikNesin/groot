@@ -43,6 +43,7 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Define a job with `defineJob`, list it in `registerJobs()`, queue it with its `enqueue()`.      | R13, and `registerJobs()` fails the boot   |
 | Await or return every promise, Drizzle ones too; `void` only one that reports its own failure.  | `pnpm check`, set in `vite.config.ts`      |
 | A new test fails on the old code and checks an observable result.                               | Testing, below                             |
+| Once a merge is authorized, merge when `pnpm verify` passes locally. Do not wait for CI.        | `pnpm verify`, `pnpm check:coverage`       |
 | Turn each operator correction into a row here.                                                  | Judgment, see below                        |
 
 Wire types are R1's one exception: `import type` from `@groot/core` or

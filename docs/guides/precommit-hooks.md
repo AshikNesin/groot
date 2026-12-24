@@ -29,7 +29,8 @@ push after a small edit rechecks only what changed. `pnpm verify` runs the same
 programs from scratch.
 
 `pnpm verify`, here and in the Tests workflow, scans with a pinned gitleaks
-that `scripts/secret-scan.sh` downloads once into `node_modules/.cache/`.
+that `scripts/secret-scan.sh` downloads once into `node_modules/.cache/`. If
+the download fails, a local run skips the scan and says so, and CI fails.
 Locally it covers `origin/main..HEAD` plus everything you have not committed.
 In CI it covers the commits each event adds: `origin/<base>..HEAD` on a PR and
 `<before>..HEAD` on a push. When `<before>` is all zeros (a new branch) or is

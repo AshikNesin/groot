@@ -171,7 +171,7 @@ that reruns that check alone.
 
 | Order | Checks                                                                                            | Alone                                                                           |
 | ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1     | Static gates: typechecks, lint, a gitleaks scan (`scripts/secret-scan.sh`) and the repo checks    | `pnpm verify:static`                                                            |
+| 1     | Static gates: a gitleaks scan (`scripts/secret-scan.sh`), typechecks, lint and the repo checks    | `pnpm verify:static`                                                            |
 | 2     | Server and client tests                                                                           | `pnpm test:all`                                                                 |
 | 3     | The production build, its runtime dependencies, a wrangler dry run and the pruned production boot | `pnpm build`, then `pnpm check:closure`, `pnpm check:worker`, `pnpm check:boot` |
 
@@ -180,13 +180,26 @@ files as if you had committed them. A gate that needs a commit gets one from
 `workingTreeCommit()` in `scripts/lib/working-tree.mjs`, which leaves your
 branch and index alone.
 
+The build replaces `dist`, so stop a `pnpm start` that serves from it first.
+
 The pruned production boot copies that commit and `dist` to a temporary
 directory, runs `pnpm install --prod`, and starts `node dist/server/bundle.js`
 on a free port. It passes when `/health` answers, `/` serves the client, and
-the server exits within 15 s of `SIGTERM`.
+the server exits within 15 s of `SIGTERM`. The server gets only the variables
+that production requires. If your app requires more, list them in your own
+`package.json`, which a groot sync keeps:
 
-`pnpm verify` sets `CI=true` and `NODE_ENV` for every check, so a stray
-`it.only` fails here too. Three differences remain:
+```json
+"check:boot": "node scripts/check-pruned-boot.mjs BILLING_URL=https://billing.test"
+```
+
+The secret scan comes first because it covers only the commits a push adds. It
+downloads gitleaks once per worktree. When the download fails outside CI, the
+scan is skipped, and the last line of the run says so. In CI (`CI=true`) a
+failed download fails the run.
+
+`pnpm verify` runs the tests with `CI=true`, so a stray `it.only` fails here
+too. Three differences remain:
 
 - CI runs Node 24, whatever version you have installed.
 - On a pull request, CI tests your branch merged into the base.
