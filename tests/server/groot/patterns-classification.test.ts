@@ -46,7 +46,6 @@ describe("categorizeFile — what a synced test or gate reads syncs with it", ()
     "tests/kit-consumers/consumer.tsx",
     "tests/kit-consumers/tsconfig.json",
     "tests/e2e/tsconfig.json",
-    "knip.json",
   ])("%s syncs", (path) => {
     expect(categorizeFile(path, []).action).toBe("sync");
   });

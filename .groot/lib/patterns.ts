@@ -121,7 +121,6 @@ export const SYNC_PATTERNS: readonly string[] = [
   "tests/server/until.test.ts",
 
   // Files that a gate in scripts/gates.mjs reads.
-  "knip.json",
   "tests/kit-consumers/**",
   "tests/e2e/tsconfig.json",
 
