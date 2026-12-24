@@ -11,13 +11,12 @@
  *     area silently unschedules every suite under it — those tests fall to
  *     drift in sync — and nothing turns red.
  *
- * It also holds the static gates to one list, `scripts/gates.mjs`, so local
- * runs and CI can't drift apart:
+ * It also holds every check to one list, `scripts/gates.mjs`, so a local
+ * `pnpm verify` and CI can't drift apart:
  *
- *  3. The Tests workflow runs `pnpm verify:static`, and no other step of it
- *     runs a static check.
- *  4. Every `check:*` and `typecheck:*` package script is a gate, or a check
- *     the workflow runs after the build.
+ *  3. `pnpm verify` runs that list. The Tests workflow runs `pnpm verify` once,
+ *     and no other step runs a check. In groot nothing runs after it either.
+ *  4. Every `check:*` and `typecheck:*` package script is a gate.
  *
  * Usage:  tsx scripts/check-checks-coverage.ts
  * Exit:   0 = covered, 1 = stale ownership entry or a check outside the gates.
@@ -28,6 +27,7 @@ import { load as loadYaml } from "js-yaml";
 import micromatch from "micromatch";
 import { loadConfig } from "../.groot/lib/config";
 import { ownedSourceRootsForTests, TEST_AREA_OWNERSHIP } from "../.groot/lib/patterns";
+import { isChildProject } from "./check-changesets.mjs";
 import { gates } from "./gates.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -54,6 +54,7 @@ interface Failure {
     | "root-missing"
     | "area-missing"
     | "area-empty"
+    | "verify-not-the-gates"
     | "gates-not-in-ci"
     | "check-outside-gates"
     | "script-not-a-gate";
@@ -107,13 +108,25 @@ for (const area of areas) {
   }
 }
 
-// --- 3. The Tests workflow runs the gates, and only through gates.mjs. -----
+// --- 3. The Tests workflow runs `pnpm verify`, which runs every gate. -------
 const WORKFLOW = ".github/workflows/test.yml";
-// Need `pnpm build` first: the closure reads the server bundle's metafile, and the
-// wrangler dry run uploads dist/client as the Worker's assets.
-const POST_BUILD_CHECKS = ["check:closure", "check:worker"];
-const STATIC_CHECK =
-  /\btsc\b|scripts\/check-[\w-]+|db:generate|\bpnpm ((?:check|typecheck)[\w:-]*)/g;
+const VERIFY = "pnpm verify";
+const GATES = "scripts/gates.mjs";
+const CHECK =
+  /\btsc\b|scripts\/check-[\w-]+|db:generate|\bpnpm (?:(?:check|typecheck|verify)[\w:-]*|(?:test|test:client|build)(?![\w:-]))/;
+// A child project gets the gate list by sync, so a step of its own has to live
+// in its workflow.
+const ownsGates = !isChildProject(ROOT);
+
+const { scripts } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+  scripts: Record<string, string>;
+};
+if (scripts.verify !== `node ${GATES}`) {
+  failures.push({
+    kind: "verify-not-the-gates",
+    detail: `package.json script "verify" is \`${scripts.verify}\`. Set it to \`node ${GATES}\`, so \`${VERIFY}\` runs every gate.`,
+  });
+}
 
 interface WorkflowStep {
   name?: string;
@@ -122,51 +135,44 @@ interface WorkflowStep {
 const workflow = loadYaml(readFileSync(join(ROOT, WORKFLOW), "utf8")) as {
   jobs: Record<string, { steps?: WorkflowStep[] }>;
 };
-const runSteps = Object.values(workflow.jobs).flatMap((job) => {
-  const steps = (job.steps ?? []).filter(
-    (step): step is WorkflowStep & { run: string } => typeof step.run === "string",
-  );
-  const buildAt = steps.findIndex((step) => /\bpnpm build\b/.test(step.run));
-  return steps.map((step, i) => ({ ...step, afterBuild: buildAt !== -1 && i > buildAt }));
-});
-const gateSteps = runSteps.filter((step) => step.run.trim() === "pnpm verify:static");
-if (gateSteps.length !== 1) {
-  failures.push({
-    kind: "gates-not-in-ci",
-    detail: `${WORKFLOW} has ${gateSteps.length} steps running \`pnpm verify:static\`. It needs exactly one, so CI runs every gate in scripts/gates.mjs.`,
-  });
-}
-for (const step of runSteps) {
-  if (gateSteps.includes(step)) continue;
-  for (const match of step.run.matchAll(STATIC_CHECK)) {
-    if (match[1] && POST_BUILD_CHECKS.includes(match[1])) continue;
-    const fix =
-      step.afterBuild && match[1]
-        ? `If it needs \`pnpm build\` first, add "${match[1]}" to POST_BUILD_CHECKS in scripts/check-checks-coverage.ts. Otherwise move it to scripts/gates.mjs and delete the step.`
-        : "Add it to scripts/gates.mjs and delete the step, so `pnpm verify:static` runs it locally too.";
+let verifySteps = 0;
+for (const job of Object.values(workflow.jobs)) {
+  let verified = false;
+  for (const { name, run } of job.steps ?? []) {
+    if (run === undefined) continue;
+    if (run.trim() === VERIFY) {
+      verified = true;
+      verifySteps += 1;
+      continue;
+    }
+    const check = run.match(CHECK)?.[0];
+    if (!check && !(verified && ownsGates)) continue;
     failures.push({
       kind: "check-outside-gates",
-      detail: `${WORKFLOW} step "${step.name ?? step.run}" runs \`${match[0]}\` outside the static gates. ${fix}`,
+      detail: `${WORKFLOW} step "${name ?? run}" ${check ? `runs \`${check}\`` : `runs after \`${VERIFY}\``}, so \`${VERIFY}\` can pass locally and CI still fail. Make it a gate in ${GATES} and delete the step. A step that only prepares the runner goes before \`${VERIFY}\`.`,
     });
   }
 }
+if (verifySteps !== 1) {
+  failures.push({
+    kind: "gates-not-in-ci",
+    detail: `${WORKFLOW} has ${verifySteps} steps running \`${VERIFY}\`. It needs exactly one, so CI runs every gate in ${GATES}.`,
+  });
+}
 
 // --- 4. Every check script is a gate. --------------------------------------
-const { scripts } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
-  scripts: Record<string, string>;
-};
 // `pnpm run --if-present x` runs script x, like `pnpm x`.
 const gateCommands = gates.flatMap((gate) =>
   typeof gate.run === "string" ? [gate.run.replace(/^pnpm run (--if-present )?/, "pnpm ")] : [],
 );
 for (const script of Object.keys(scripts)) {
-  if (!/^(check|typecheck):/.test(script) || POST_BUILD_CHECKS.includes(script)) continue;
+  if (!/^(check|typecheck):/.test(script)) continue;
   if (
     !gateCommands.some((command) => command.split(" ").slice(0, 2).join(" ") === `pnpm ${script}`)
   ) {
     failures.push({
       kind: "script-not-a-gate",
-      detail: `package.json script "${script}" is not a static gate, so neither CI nor \`pnpm verify:static\` runs it. Add { name, run: "pnpm ${script}" } to scripts/gates.mjs, or, if it needs \`pnpm build\` first, add "${script}" to POST_BUILD_CHECKS in scripts/check-checks-coverage.ts and run it after the build step in ${WORKFLOW}.`,
+      detail: `package.json script "${script}" is not a gate, so neither CI nor \`${VERIFY}\` runs it. Add { name, run: "pnpm ${script}" } to ${GATES}.`,
     });
   }
 }
@@ -185,6 +191,6 @@ if (failures.length > 0) {
 console.log(
   `✓ Checks covered: ${areas.length} declared test areas ` +
     `owning ${ownedRoots.length} source roots, all present on disk; ` +
-    `${gates.length} static gates, all run by \`pnpm verify:static\` in ${WORKFLOW}.`,
+    `${gates.length} gates, all run by \`${VERIFY}\` in ${WORKFLOW}.`,
 );
 process.exit(0);

@@ -1,5 +1,7 @@
-// The Tests workflow runs these through `pnpm verify:static`, so a gate added
-// here runs locally and in CI.
+// Every check the Tests workflow runs. The workflow only prepares the runner
+// and runs `pnpm verify`, so a gate added here runs locally and in CI.
+//
+// Usage: node scripts/gates.mjs [--static]
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -9,7 +11,7 @@ import { pathToFileURL } from "node:url";
 
 const MIGRATIONS_DIR = "apps/web/drizzle";
 
-export const gates = [
+const staticGates = [
   { name: "Typecheck (server)", run: "pnpm exec tsc --noEmit" },
   { name: "Typecheck (client)", run: "pnpm typecheck:client" },
   { name: "Typecheck (e2e tests)", run: "pnpm typecheck:e2e" },
@@ -43,10 +45,31 @@ export const gates = [
     name: "Applied migrations unchanged",
     run: "pnpm check:migrations-immutable --base origin/${GITHUB_BASE_REF:-main}",
   },
+  { name: "Secret scan (gitleaks)", run: "bash scripts/secret-scan.sh" },
 ];
 
+const testGates = [
+  { name: "Server tests", run: "pnpm test" },
+  { name: "Client tests", run: "pnpm test:client" },
+];
+
+// Each one after the build reads what the build wrote.
+const buildGates = [
+  // Any other NODE_ENV puts React's development build in dist/client.
+  { name: "Build (client + Node server)", run: "NODE_ENV=production pnpm build" },
+  { name: "Runtime dependency closure", run: "pnpm check:closure" },
+  { name: "Workers bundle (wrangler dry run)", run: "pnpm check:worker" },
+  { name: "Pruned production boot", run: "pnpm check:boot" },
+];
+
+export const gates = [...staticGates, ...testGates, ...buildGates];
+
+// The same for every run, so a shell setting cannot make a gate pass here and
+// fail in CI. Vitest lets a stray `it.only` through unless `CI` is set.
+const env = { ...process.env, CI: "true", NODE_ENV: "test" };
+
 function sh(command) {
-  return spawnSync(command, { shell: true, stdio: "inherit" }).status === 0;
+  return spawnSync(command, { shell: true, stdio: "inherit", env }).status === 0;
 }
 
 function readTree(dir) {
@@ -85,13 +108,16 @@ function migrationsMatchSchema() {
   return false;
 }
 
-function runGates() {
+const secondsSince = (started) => ((performance.now() - started) / 1000).toFixed(1);
+
+function runGates(list, label) {
   const inActions = process.env.GITHUB_ACTIONS === "true";
-  for (const gate of gates) {
+  const begun = performance.now();
+  for (const gate of list) {
     console.log(inActions ? `::group::${gate.name}` : `\n▶ ${gate.name}`);
     const started = performance.now();
     const passed = typeof gate.run === "function" ? gate.run() : sh(gate.run);
-    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    const seconds = secondsSince(started);
     if (inActions) console.log("::endgroup::");
     if (!passed) {
       const rerun = typeof gate.run === "string" ? ` Rerun it alone with: ${gate.run}` : "";
@@ -100,7 +126,10 @@ function runGates() {
     }
     console.log(`✓ ${gate.name} (${seconds}s)`);
   }
-  console.log(`\nAll ${gates.length} static gates passed.`);
+  console.log(`\nAll ${list.length} ${label} passed (${secondsSince(begun)}s).`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) runGates();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes("--static")) runGates(staticGates, "static gates");
+  else runGates(gates, "gates");
+}
