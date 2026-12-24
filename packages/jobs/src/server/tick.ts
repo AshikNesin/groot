@@ -8,8 +8,14 @@ import { reportError } from "@groot/core/errors";
 import { kv, purgeExpiredKv } from "@groot/core/kv";
 import { jobs, jobSchedules, type Job } from "./schema";
 import { createJobLogger, flushJobLogs } from "./logger";
-import { createJobTransitions, deleteJobsWhere, type JobTransitions } from "./transitions";
-import type { JobHandler, TickOptions, TickResult } from "./types";
+import {
+  createJobTransitions,
+  deleteJobsWhere,
+  jobNotRegistered,
+  type JobTransitions,
+} from "./transitions";
+import type { JobHandler, RegisteredJob, TickOptions, TickResult } from "./types";
+import { parseJobPayload } from "./validation";
 
 /**
  * The job runner. One pass over the queue (a tick): enqueue due schedules,
@@ -47,31 +53,86 @@ type TickSlot =
   | { status: "running"; tick: Promise<TickResult>; rerun: boolean };
 
 /**
- * Owns all runner state: the handler registry, the in-flight tick and its
- * re-run request, the Node poll timer, and the job transitions wired to nudge
- * this runner. `jobRunner` is the process-wide instance every queue function
- * and the Workers cron use; tests call `jobRunner.reset()` for fresh state.
+ * Owns all runner state: the defined and registered jobs, the in-flight tick
+ * and its re-run request, the Node poll timer, and the job transitions wired to
+ * nudge this runner. `jobRunner` is the process-wide instance every queue
+ * function and the Workers cron use; tests call `jobRunner.reset()` for fresh
+ * state.
  */
 export class JobRunner {
   /** Every job write goes through these; a due `created` job nudges an inline tick. */
   readonly transitions: JobTransitions = createJobTransitions((job) => this.#nudge(job));
 
-  readonly #handlers = new Map<string, JobHandler>();
+  /** Every `defineJob()` this process loaded. */
+  readonly #defined = new Set<RegisteredJob>();
+  /** The jobs this process runs, by name. */
+  readonly #registered = new Map<string, RegisteredJob>();
   #slot: TickSlot = { status: "idle" };
   #timer: ReturnType<typeof setInterval> | null = null;
 
-  /** Register (or replace) the handler for `name`. */
+  /** `defineJob()` calls this, so `registerJobs()` can tell which jobs it was not given. */
+  track(job: RegisteredJob): void {
+    this.#defined.add(job);
+  }
+
+  /**
+   * Register every job this process runs. Throws when two jobs share a name,
+   * or when a loaded definition is missing: a queued job that nothing runs
+   * would wait forever.
+   */
+  registerJobs(jobs: readonly RegisteredJob[]): void {
+    for (const job of jobs) {
+      const holder = this.#registered.get(job.name);
+      if (holder && holder !== job) throw new Error(`Two jobs are named "${job.name}".`);
+      this.#registered.set(job.name, job);
+    }
+    const missing = this.unregistered();
+    if (missing.length > 0) {
+      throw new Error(
+        `Jobs are defined but not registered: ${missing.join(", ")}. Add them to the app's registerJobs() call.`,
+      );
+    }
+  }
+
+  /** The names of loaded definitions that this process does not run. */
+  unregistered(): string[] {
+    return [...this.#defined]
+      .filter((job) => this.#registered.get(job.name) !== job)
+      .map((job) => job.name);
+  }
+
+  /**
+   * Register (or replace) the handler for `name`, with no payload schema.
+   * @deprecated Use `defineJob()` and `registerJobs()`.
+   */
   register<T, R = unknown>(name: string, handler: JobHandler<T, R>): void {
-    this.#handlers.set(name, handler as JobHandler);
+    this.#registered.set(name, { name, handler });
     logger.debug({ jobName: name }, "Job handler registered");
   }
 
   handler(name: string): JobHandler | undefined {
-    return this.#handlers.get(name);
+    return this.#registered.get(name)?.handler as JobHandler | undefined;
   }
 
   handlerNames(): string[] {
-    return [...this.#handlers.keys()];
+    return [...this.#registered.keys()];
+  }
+
+  /**
+   * Throw a `400` when this process runs jobs, but not `name`. A process that
+   * registers no jobs only queues them, so it may queue any.
+   */
+  assertHandles(name: string): void {
+    if (this.#registered.size > 0 && !this.#registered.has(name)) {
+      throw jobNotRegistered(name, this.handlerNames());
+    }
+  }
+
+  /** Throw a `400` unless `name` is registered and its schema accepts `data`. */
+  async assertAccepts(name: string, data: unknown): Promise<void> {
+    const job = this.#registered.get(name);
+    if (!job) throw jobNotRegistered(name, this.handlerNames());
+    if (job.schema) await parseJobPayload(name, job.schema, data);
   }
 
   /**
@@ -105,7 +166,7 @@ export class JobRunner {
   }
 
   /**
-   * Start polling the queue (Node). Handlers must be registered first; with
+   * Start polling the queue (Node). Jobs must be registered first; with
    * none registered this logs an error and returns, which is only right for a
    * process that enqueues but never runs jobs.
    */
@@ -114,9 +175,9 @@ export class JobRunner {
       logger.warn("Job workers already running");
       return;
     }
-    if (this.#handlers.size === 0) {
+    if (this.#registered.size === 0) {
       logger.error(
-        "No job handlers registered — workers NOT started. Register handlers (startWebApp() does) before startWorkers().",
+        "No jobs registered — workers NOT started. Call registerJobs() (startWebApp() does) before startWorkers().",
       );
       return;
     }
@@ -127,7 +188,7 @@ export class JobRunner {
     if (typeof this.#timer === "object" && "unref" in this.#timer) this.#timer.unref();
 
     await this.runTick();
-    logger.info({ workerCount: this.#handlers.size, intervalMs }, "Job workers started");
+    logger.info({ workerCount: this.#registered.size, intervalMs }, "Job workers started");
   }
 
   /** Stop polling and wait for the in-flight tick; a re-run it asked for is dropped. */
@@ -139,14 +200,15 @@ export class JobRunner {
   }
 
   /**
-   * Fresh state, for tests: stop polling, forget every handler, the pending
+   * Fresh state, for tests: stop polling, forget every job, the pending
    * re-run and the housekeeping schedule. A tick already running finishes;
    * `await idle()` first to wait for it.
    */
   reset(): void {
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = null;
-    this.#handlers.clear();
+    this.#defined.clear();
+    this.#registered.clear();
     this.#dropRerun();
     nextHousekeepingCheck = 0;
   }
@@ -162,7 +224,7 @@ export class JobRunner {
    * request's `waitUntil` (covering any re-run), on Node as a detached tick.
    */
   #nudge(job: Job): void {
-    if (!config.jobs.enabled || !config.jobs.runInline || !this.#handlers.has(job.name)) return;
+    if (!config.jobs.enabled || !config.jobs.runInline || !this.#registered.has(job.name)) return;
     waitUntil(this.runTick(INLINE_TICK).then(() => this.idle()));
   }
 
@@ -240,7 +302,7 @@ export class JobRunner {
   }
 
   async #run(job: Job): Promise<"completed" | "retried" | "failed"> {
-    const handler = this.#handlers.get(job.name);
+    const handler = this.handler(job.name);
     if (!handler) {
       const next = await this.transitions.apply(job, {
         type: "fail",
@@ -253,11 +315,23 @@ export class JobRunner {
     const startTime = Date.now();
     const attempt = job.retryCount + 1;
     jobLogger.info({ data: job.data, attempt }, `Starting job ${job.name}`);
+
+    let data = job.data;
+    const schema = this.#registered.get(job.name)?.schema;
+    if (schema) {
+      try {
+        data = await parseJobPayload(job.name, schema, job.data);
+      } catch (error) {
+        await this.transitions.apply(job, { type: "reject", error });
+        return "failed";
+      }
+    }
+
     try {
       const output = await handler({
         id: job.id,
         name: job.name,
-        data: job.data,
+        data,
         attempt,
         logger: jobLogger,
       });
@@ -280,7 +354,7 @@ export class JobRunner {
   }
 }
 
-/** The process-wide runner: `addJob()`, the poller and the Workers cron all use it. */
+/** The process-wide runner: job definitions, the poller and the Workers cron all use it. */
 export const jobRunner = new JobRunner();
 
 /** Run one tick on `jobRunner`. */

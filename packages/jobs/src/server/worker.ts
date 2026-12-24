@@ -1,12 +1,21 @@
-import type { JobHandler } from "./types";
+import type { JobHandler, RegisteredJob } from "./types";
 import { jobRunner } from "./tick";
 
 /**
- * Handler registry and Node polling driver, as functions over `jobRunner`
+ * Job registry and Node polling driver, as functions over `jobRunner`
  * (`tick.ts`), which owns the state. Workers do not call `startWorkers()`;
  * their cron trigger calls `runTick()` directly.
  */
 
+/**
+ * Register every job this process runs, at boot and in one call. Throws when a
+ * loaded `defineJob()` is missing from the list.
+ */
+export function registerJobs(jobs: readonly RegisteredJob[]): void {
+  jobRunner.registerJobs(jobs);
+}
+
+/** @deprecated Use `defineJob()` and `registerJobs()`: this handler's payload is never parsed. */
 export function registerJobHandler<T, R = unknown>(name: string, handler: JobHandler<T, R>): void {
   jobRunner.register(name, handler);
 }
@@ -29,7 +38,7 @@ export function clearJobHandlers(): void {
 }
 
 /**
- * Start polling the queue (Node). Handlers must be registered first; with none
+ * Start polling the queue (Node). Jobs must be registered first; with none
  * registered this logs an error and returns, which is only right for a process
  * that enqueues but never runs jobs.
  */
