@@ -48,7 +48,7 @@ tests/
 │   ├── jobs/      # @groot/jobs/server: queue + tick, schedules, housekeeping, routes, job logger
 │   ├── api/       # HTTP tests through the routers: auth, passkey, settings, storage, todos
 │   ├── app/       # app-owned: createApp, todo jobs (project-local, not synced)
-│   ├── checks/    # repo guards: one suite per check in `scripts/`
+│   ├── checks/    # repo guards: the lint rules, and suites for checks in `scripts/`
 │   ├── groot/     # sync tooling
 │   ├── ai/        # @groot/ai
 │   └── scripts/   # build scripts (runtime closure)
@@ -57,9 +57,10 @@ tests/
 └── kit-consumers/ # compiled fixture for pnpm typecheck:kit (never executed)
 ```
 
-`tests/server/setup.ts`, `tests/client` and every folder of `tests/server`
-except `app` sync with the source they exercise (`TEST_AREA_OWNERSHIP` in
-`.groot/lib/patterns.ts`); `tests/server/app` and `tests/e2e` stay project-local.
+`.groot/lib/patterns.ts` decides which tests sync. The folders in its
+`TEST_AREA_OWNERSHIP` sync with the source they exercise, and `SYNC_PATTERNS`
+adds the shared setup files. `tests/server/app` and `tests/e2e` stay
+project-local.
 
 `pnpm typecheck` compiles every test with the code it tests: `tsconfig.json`
 includes `tests/server`, `apps/web/tsconfig.json` includes `tests/client`, and
