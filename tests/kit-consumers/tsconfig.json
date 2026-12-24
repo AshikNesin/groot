@@ -19,5 +19,5 @@
       "@groot/ai/*": ["../../packages/ai/src/*"]
     }
   },
-  "include": ["./consumer.tsx"]
+  "include": ["./consumer.tsx", "../../packages/*/src"]
 }

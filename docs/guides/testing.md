@@ -54,7 +54,7 @@ tests/
 │   └── scripts/   # build scripts (runtime closure)
 ├── client/        # jsdom + testing-library (configured in vite.config.ts)
 ├── e2e/           # Playwright specs + global-setup.ts
-└── kit-consumers/ # compiled fixture for pnpm typecheck:kit (never executed)
+└── kit-consumers/ # a child's code, compiled with every kit file by pnpm typecheck:kit (never executed)
 ```
 
 `.groot/lib/patterns.ts` decides which tests sync. The folders in its

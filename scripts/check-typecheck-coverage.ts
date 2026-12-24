@@ -12,7 +12,7 @@
  * What this guard owns: every .ts and .tsx file under the enumerated roots
  * must be a member of at least one program that CI typechecks (the root
  * tsconfig.json, apps/web/tsconfig.json, tests/e2e/tsconfig.json, the
- * kit-consumer fixture and a child's `typecheck:app` projects), and every repo-owned .d.ts under those roots must
+ * kit-consumer project and a child's `typecheck:app` projects), and every repo-owned .d.ts under those roots must
  * pass a dedicated declarations pass. Membership is
  * what tsc actually compiles: include globs plus the import closure. A file
  * matched by a package tsconfig that no script or CI step runs does not
@@ -32,9 +32,9 @@ import { fileURLToPath } from "node:url";
 import ts from "@typescript/typescript6";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// The kit-consumer fixture (`pnpm typecheck:kit`) imports every public kit
-// entrypoint, so kit code is covered whether or not an app uses it: a child
-// that never mounts jobs or storage still typechecks them.
+// The kit-consumer project (`pnpm typecheck:kit`) includes every package's src,
+// so kit code is covered whether or not an app uses it: a child that never
+// mounts jobs or storage still typechecks them.
 const KIT_PROJECTS = [
   "tsconfig.json",
   "apps/web/tsconfig.json",
