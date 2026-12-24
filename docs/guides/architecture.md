@@ -72,6 +72,7 @@ these helpers:
 | ------------------------------------------------- | ---------------------------------------------------------------------- |
 | `parseBody(c, schema)` (async)                    | JSON body through Zod; bad JSON or validation → 400 with field details |
 | `parseQuery(c, schema)`, `parseParams(c, schema)` | Query string / route params through Zod                                |
+| `parseInput(input, schema)`                       | Any other input, such as `{ id: params.id }` in a contract's handler   |
 | `await parseForm(c, schema)`                      | Multipart / urlencoded body through Zod (repeated fields are arrays)   |
 | `parseId(value)`, `parseStringParam(value)`       | Positive integer id / required string param, else 400                  |
 | `requireUser(c)`                                  | The signed-in `AuthUser` (`userId`, `email`, `isAdmin`), else 401      |
