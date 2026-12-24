@@ -16,9 +16,10 @@ function wire(todo: TodoRow): Todo {
     id: todo.id,
     title: todo.title,
     completed: todo.completed,
-    completedAt: todo.completedAt?.toISOString() ?? null,
-    createdAt: todo.createdAt.toISOString(),
-    updatedAt: todo.updatedAt.toISOString(),
+    // As the API sends them: `toJSON()` is null for a date that cannot be read.
+    completedAt: todo.completedAt?.toJSON() ?? null,
+    createdAt: todo.createdAt.toJSON(),
+    updatedAt: todo.updatedAt.toJSON(),
   };
 }
 

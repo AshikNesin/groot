@@ -23,7 +23,15 @@ To upgrade a child project:
 
 If your todos slice, or one copied from it, has `createdAt: z.string()` in its
 response schema, make it and `updatedAt` `z.string().nullable()`. One row with a
-date that cannot be read otherwise makes the whole list a `500`.
+date that cannot be read otherwise makes the whole list a `500`. The server
+typecheck passes before you do, because the sync deletes
+`tests/server/api/todos.test.ts`, which tested groot's own todos. If you kept a
+copy of that test, change its `Json` type in the same commit, or the typecheck
+fails on it:
+
+```ts
+type Json<T> = T extends Date ? string | null : T;
+```
 
 When an answer does not match its contract, the `500` carries no cookie that the
 handler set, so a sign-in that fails this way leaves no session behind.

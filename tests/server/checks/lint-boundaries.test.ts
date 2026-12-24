@@ -740,6 +740,56 @@ export const calls = [post, client, http["request"], shell.apiClient.postForm];
 `,
     rules: ["R17", "R17", "R17", "R17", "R17"],
   },
+  "apps/web/src/client/pages/r17-namespace-fail.ts": {
+    source: `
+import * as api from "@groot/shell/lib/api";
+const { apiClient } = api;
+const { ApiError, ...rest } = api;
+const { ["apiClient"]: http } = api;
+const alias = api;
+export const passed = Object.values(api);
+export { api };
+export const calls = [apiClient, ApiError, rest, http, alias, api["apiClient"].get];
+`,
+    rules: ["R17", "R17", "R17", "R17", "R17", "R17", "R17"],
+  },
+  "apps/web/src/client/lib/r17-barrel-fail.ts": {
+    source: `
+import { apiClient } from "@groot/shell/lib/api";
+export * from "@groot/shell/lib/api";
+export * as api from "../../../../../packages/shell/src/lib/api.ts";
+export { apiClient };
+export default apiClient;
+`,
+    rules: ["R17", "R17", "R17", "R17"],
+  },
+  "apps/web/src/client/pages/r17-dynamic-fail.ts": {
+    source: `
+export const list = async () => (await import("@groot/shell/lib/api")).apiClient.get("/todos");
+export const later = import(\`@groot/shell/lib/api\`);
+`,
+    rules: ["R17", "R17"],
+  },
+  "apps/web/src/client/pages/r17-string-name-fail.ts": {
+    source: `
+import { "apiClient" as http } from "@groot/shell/lib/api";
+export { "apiClient" as client } from "@groot/shell/lib/api";
+export const list = () => http.get("/todos");
+`,
+    rules: ["R17", "R17"],
+  },
+  "apps/web/src/client/pages/r17-dynamic-pass.ts": {
+    source: `
+export const load = (name: string) => [import(name), import(\`./pages/\${name}\`), import("./todos")];
+`,
+    rules: [],
+  },
+  // Only a module that imports the client is checked, so its own needs no exception.
+  "packages/shell/src/lib/api.ts": {
+    source:
+      'class ApiClient {\n  get = (path: string) => fetch(path);\n}\nexport const apiClient = new ApiClient();\nexport const ping = () => apiClient.get("/health");\n',
+    rules: [],
+  },
   "packages/shell/src/pages/r17-relative-fail.ts": {
     source:
       'import { apiClient } from "../lib/api";\nexport const download = () => apiClient.getBlob("/files");\n',
@@ -751,6 +801,20 @@ import { ApiError, apiClient } from "@groot/shell/lib/api";
 import * as shell from "@groot/shell/lib/api";
 export const stop = [apiClient.onUnauthorized(() => {}), shell.apiClient.onUnauthorized(() => {})];
 export const isRefused = (error: unknown) => error instanceof ApiError || error instanceof shell.NetworkError;
+export const { NetworkError, "ApiError": Failure } = shell;
+export type Failed = shell.ApiError;
+export type Api = typeof shell;
+export type Client = typeof apiClient;
+`,
+    rules: [],
+  },
+  "packages/shell/src/store/r17-type-pass.ts": {
+    source: `
+import type * as shell from "@groot/shell/lib/api";
+import { type apiClient } from "@groot/shell/lib/api";
+export type * from "@groot/shell/lib/api";
+export type { apiClient as Client } from "@groot/shell/lib/api";
+export type Clients = [typeof apiClient, shell.ApiError];
 `,
     rules: [],
   },

@@ -1,6 +1,30 @@
-import { sqliteTable, integer, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  customType,
+  sqliteTable,
+  integer,
+  text,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { JobState } from "../lifecycle";
+
+/**
+ * A JSON column that reads text it cannot parse as that text. Drizzle's own
+ * throws, so one such row would fail the whole list and stop the queue: the tick
+ * throws when it claims the row, and again each time it looks for timed-out jobs.
+ */
+const jsonText = customType<{ data: unknown; driverData: string }>({
+  dataType: () => "text",
+  toDriver: (value) => JSON.stringify(value),
+  fromDriver: (stored) => {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return stored;
+    }
+  },
+});
 
 /**
  * Job tables. The queue is the database: `jobs` rows move through
@@ -12,7 +36,7 @@ export const jobs = sqliteTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
-    data: text("data", { mode: "json" }).$type<unknown>(),
+    data: jsonText("data"),
     state: text("state").$type<JobState>().notNull().default("created"),
     priority: integer("priority").notNull().default(0),
     retryLimit: integer("retry_limit").notNull().default(0),
@@ -27,7 +51,7 @@ export const jobs = sqliteTable(
       .notNull()
       .$defaultFn(() => new Date()),
     /** Handler return value, when JSON-serialisable. */
-    output: text("output", { mode: "json" }).$type<unknown>(),
+    output: jsonText("output"),
     /** Last error message. */
     error: text("error"),
     /** Prevents duplicate pending jobs with the same name + key. */
@@ -49,7 +73,7 @@ export const jobs = sqliteTable(
 export const jobSchedules = sqliteTable("job_schedules", {
   name: text("name").primaryKey(),
   cron: text("cron").notNull(),
-  data: text("data", { mode: "json" }).$type<unknown>(),
+  data: jsonText("data"),
   timezone: text("timezone"),
   /** Last time the tick enqueued a job for this schedule. */
   lastRunAt: integer("last_run_at", { mode: "timestamp_ms" }),
@@ -70,7 +94,7 @@ export const jobLogs = sqliteTable(
     jobName: text("job_name"),
     level: text("level").notNull(),
     message: text("message").notNull(),
-    data: text("data", { mode: "json" }).$type<unknown>(),
+    data: jsonText("data"),
     timestamp: integer("timestamp", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
