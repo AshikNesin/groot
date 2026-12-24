@@ -217,8 +217,8 @@ skill, not mechanical patterns.
 `*.ts`, `*.tsx` and `*.css` in every client dir (`packages/*/src` and
 `apps/*/src/client`, so a new package or app is covered without an edit). It
 runs on every commit through the `vp staged` pre-commit hook
-(`vite.config.ts`) and in CI as a step of `.github/workflows/test.yml`, which
-catches `--no-verify` commits.
+(`vite.config.ts`) and in CI through `pnpm verify`, which catches
+`--no-verify` commits.
 
 | Rule                      | Catches                                                | Exempt                                                   |
 | ------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |

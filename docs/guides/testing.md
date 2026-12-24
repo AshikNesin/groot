@@ -164,10 +164,30 @@ CI does not run Playwright.
 
 ## Continuous integration
 
-`.github/workflows/test.yml` runs, in order: a gitleaks scan of the commits
-the PR or push adds (`scripts/secret-scan.sh`), the static gates through
-`pnpm verify:static` (typechecks, lint, and the repo checks listed in
-`scripts/gates.mjs`), server and client tests, `pnpm build`, the runtime dependency closure check, a wrangler dry run, and a pruned
-production boot (tracked files plus `dist` copied to a fresh directory,
-`pnpm install --prod`, `node dist/server/bundle.js`, `/health` answers,
-`SIGTERM` exits within 15 s).
+`.github/workflows/test.yml` prepares the runner and runs `pnpm verify`. Run
+`pnpm verify` before you push, and you run the same checks. The list lives in
+`scripts/gates.mjs`, and the first failure stops the run and prints the command
+that reruns that check alone.
+
+| Order | Checks                                                                                            | Alone                                                                           |
+| ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1     | Static gates: typechecks, lint, a gitleaks scan (`scripts/secret-scan.sh`) and the repo checks    | `pnpm verify:static`                                                            |
+| 2     | Server and client tests                                                                           | `pnpm test:all`                                                                 |
+| 3     | The production build, its runtime dependencies, a wrangler dry run and the pruned production boot | `pnpm build`, then `pnpm check:closure`, `pnpm check:worker`, `pnpm check:boot` |
+
+The checks read the working tree, so they judge staged, unstaged and untracked
+files as if you had committed them. A gate that needs a commit gets one from
+`workingTreeCommit()` in `scripts/lib/working-tree.mjs`, which leaves your
+branch and index alone.
+
+The pruned production boot copies that commit and `dist` to a temporary
+directory, runs `pnpm install --prod`, and starts `node dist/server/bundle.js`
+on a free port. It passes when `/health` answers, `/` serves the client, and
+the server exits within 15 s of `SIGTERM`.
+
+`pnpm verify` sets `CI=true` and `NODE_ENV` for every check, so a stray
+`it.only` fails here too. Three differences remain:
+
+- CI runs Node 24, whatever version you have installed.
+- On a pull request, CI tests your branch merged into the base.
+- CI has no ignored files, so an import of one resolves only on your machine.

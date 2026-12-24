@@ -22,8 +22,8 @@ external) and copies `apps/web/drizzle` to `dist/server/drizzle`, where
 bundle. `pnpm start` boots the bundle with `NODE_ENV=production`; there is no
 `prestart` step, the server migrates itself before it listens.
 `better-sqlite3` is the only native runtime dependency and is installed on the
-host by `pnpm install`. CI checks this layout by booting the bundle from a
-`pnpm install --prod` copy and waiting for `/health`.
+host by `pnpm install`. `pnpm verify` checks this layout by booting the bundle
+from a `pnpm install --prod` copy and waiting for `/health`.
 
 ## Coolify
 

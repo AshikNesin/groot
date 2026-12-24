@@ -25,11 +25,13 @@ against the index) and skips exactly the content the commit will contain.
 programs, their tests included) when the push updates a branch. It skips branch deletions and tag-only pushes.
 The typecheck reads the working tree, not the commits you push. It is
 incremental: each program keeps its state in `node_modules/.cache/tsc/`, so a
-push after a small edit rechecks only what changed. CI runs the same programs
-from scratch through `pnpm verify:static`.
+push after a small edit rechecks only what changed. `pnpm verify` runs the same
+programs from scratch.
 
-The Tests workflow runs a pinned gitleaks through `scripts/secret-scan.sh` on
-the commits each event adds: `origin/<base>..HEAD` on a PR and
+`pnpm verify`, here and in the Tests workflow, scans with a pinned gitleaks
+that `scripts/secret-scan.sh` downloads once into `node_modules/.cache/`.
+Locally it covers `origin/main..HEAD` plus everything you have not committed.
+In CI it covers the commits each event adds: `origin/<base>..HEAD` on a PR and
 `<before>..HEAD` on a push. When `<before>` is all zeros (a new branch) or is
 not in the checkout (a force-push), the script scans `origin/main..HEAD`. When
 that range is empty, it scans `HEAD` alone.
@@ -37,7 +39,7 @@ that range is empty, it scans `HEAD` alone.
 ## Setup
 
 ```bash
-# gitleaks is a separate binary; without it the hook skips the local scan
+# gitleaks is a separate binary; without it the hook leaves the scan to `pnpm verify`
 brew install gitleaks  # macOS
 # or: go install github.com/gitleaks/gitleaks/v8@latest  # Other platforms
 

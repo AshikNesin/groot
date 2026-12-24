@@ -2,8 +2,9 @@
 
 Use **pnpm**, never npm, yarn or a bare `vp`. Run `pnpm install` in each new
 worktree, or its git hooks never run. Pre-commit runs gitleaks and staged lint,
-pre-push runs `pnpm typecheck`, and `pnpm verify:static` runs the gates CI
-runs. Guides start at [`docs/README.md`](./docs/README.md).
+and pre-push runs `pnpm typecheck`. `pnpm verify` runs every check the Tests
+workflow runs, on your working tree with its uncommitted and untracked files.
+Guides start at [`docs/README.md`](./docs/README.md).
 
 ## Rules and their enforcers
 
@@ -24,7 +25,8 @@ Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 | Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                      |
 | Every GitHub Action is pinned to a commit SHA, never a tag.                                     | `pnpm check:action-pinning`                |
 | UI colors come from design tokens.                                                              | `pnpm check:tokens`                        |
-| A new check is one line in `scripts/gates.mjs`.                                                 | `pnpm check:coverage`                      |
+| A new check is one line in `scripts/gates.mjs`, never a step in `test.yml`.                     | `pnpm check:coverage`                      |
+| The server bundle starts with only production dependencies installed.                           | `pnpm check:boot`, after `pnpm build`      |
 | Add a server path to both `isServerRoute` and `run_worker_first` in `wrangler.jsonc`.           | `scripts/check-server-routes.ts`           |
 | Every key of `envSchema` is in `.env.example`.                                                  | `scripts/check-env-example.ts`             |
 | Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.                                     | Migrations gate in `scripts/gates.mjs`     |
@@ -72,7 +74,7 @@ files changed since their last run (no Git needed; the first such run
 is a full suite that records those files). Use `pnpm test -- --changed`
 for uncommitted work, or `pnpm test -- --changed origin/main` for
 everything on the branch since main (same flags on `pnpm test:client`).
-Before you finish, run `pnpm test:all` once for the whole suite.
+Before you finish, run `pnpm verify` once. It runs what CI runs.
 
 Add a test only when the change needs one.
 
