@@ -160,8 +160,8 @@ result and vars) and `onSuccess?`. `run` resolves `{ ok: true, data }`, or
 [`Todos.tsx`](../../apps/web/src/client/pages/todo/Todos.tsx) runs a create, an
 update and a delete this way, each with its toast, fallback and `invalidate`.
 
-Lint R12 bans importing `useMutation` from `@tanstack/react-query`: a raw
-mutation shows nothing when it fails.
+Lint R12 bans importing `useMutation` and `MutationObserver` from
+`@tanstack/react-query`: a raw mutation shows nothing when it fails.
 
 `describeError(error, fallback)` picks the first that applies:
 

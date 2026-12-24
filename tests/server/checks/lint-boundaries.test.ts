@@ -552,6 +552,15 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { useMutation as useWrite } from "@tanstack/react-query";\n',
     rules: ["R12"],
   },
+  "apps/web/src/client/pages/r12-observer-fail.ts": {
+    source:
+      'import { MutationObserver, QueryClient } from "@tanstack/react-query";\nexport const save = new MutationObserver(new QueryClient(), {});\n',
+    rules: ["R12"],
+  },
+  "packages/ui/src/r12-dom-observer-pass.ts": {
+    source: "export const observer = new MutationObserver(() => {});\n",
+    rules: [],
+  },
   "packages/shell/src/hooks/useToastMutation.ts": {
     source:
       'import { useMutation } from "@tanstack/react-query";\nexport const useToastMutation = useMutation;\n',

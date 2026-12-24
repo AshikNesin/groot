@@ -165,9 +165,9 @@ const BOUNDARY_RULES: BoundaryRule[] = [
       paths: [
         {
           name: "@tanstack/react-query",
-          importNames: ["useMutation"],
+          importNames: ["useMutation", "MutationObserver"],
           message:
-            "R12: a raw useMutation shows the person nothing when it fails. Run the action through `useAction` from `@groot/shell/lib/feedback`, which toasts the failure and invalidates the query keys you name.",
+            "R12: a raw React Query mutation shows the person nothing when it fails. Run the action through `useAction` from `@groot/shell/lib/feedback`, which toasts the failure and invalidates the query keys you name.",
         },
       ],
     },
