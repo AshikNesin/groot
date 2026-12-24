@@ -60,7 +60,8 @@ and tested on every PR, not from a doc. A feature's files go in
    Import `db` from `@groot/core/database`. Let the write itself check that the
    row exists: `update` and `delete` end in `.returning()`, and an empty result
    throws `Boom.notFound()`. Another request can delete the row between a
-   `findById` and the write.
+   `findById` and the write, so lint rule R15 fails on a read followed by a
+   write of the same table that does not repeat what the read checked.
 4. **Routes**, after
    [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts):
    parse, call the service, return the envelope. `requireUser(c)` from

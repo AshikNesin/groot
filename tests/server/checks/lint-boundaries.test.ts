@@ -640,6 +640,122 @@ const FIXTURES: Record<string, Fixture> = {
       'import { useQuery, useQueryClient } from "@tanstack/react-query";\nexport const hooks = [useQuery, useQueryClient];\n',
     rules: [],
   },
+  // The passkey challenge as c1fdac9 rewrote it: two verifies could both see the key.
+  "packages/core/src/passkey/r15-kv-fail.ts": {
+    source: `
+import { createNamespaceKv } from "../kv";
+const challengeKv = createNamespaceKv("passkey:challenge");
+export async function consumeChallenge(challenge: string): Promise<boolean> {
+  const exists = await challengeKv.has(challenge);
+  if (exists) await challengeKv.delete(challenge);
+  return exists;
+}
+`,
+    rules: ["R15"],
+    mentions: "this key is read at line 5",
+  },
+  "apps/web/src/server/r15-kv-set-fail.ts": {
+    source: `
+import { kv } from "@groot/core/kv";
+export const remember = async (key: string) => {
+  const keys = (await kv.get<string[]>("_keys")) ?? [];
+  await kv.set("_keys", [...keys, key]);
+};
+`,
+    rules: ["R15"],
+    mentions: "update(key, change)",
+  },
+  "apps/web/src/server/r15-kv-pass.ts": {
+    source: `
+import { kv } from "@groot/core/kv";
+export const run = async (key: string, seen: Map<string, number>) => {
+  if (seen.get(key)) seen.set(key, 0);
+  const from = await kv.get(key);
+  await kv.set(\`copy:\${key}\`, from);
+  await kv.update<number>(key, (n) => (n ?? 0) + 1);
+  return kv.take(key);
+};
+`,
+    rules: [],
+  },
+  "packages/core/src/auth/r15-select-insert-fail.ts": {
+    source: `
+import { eq } from "drizzle-orm";
+import { db, users } from "../database";
+export async function create(email: string) {
+  const [taken] = await db.select().from(users).where(eq(users.email, email));
+  if (taken) throw new Error("taken");
+  await db.insert(users).values({ email });
+}
+`,
+    rules: ["R15"],
+    mentions: "users is read at line 5",
+  },
+  "apps/web/src/server/api/todo/r15-helper-fail.ts": {
+    source: `
+import { and, eq } from "drizzle-orm";
+import { db } from "@groot/core/database";
+import { todos } from "../../db/schema";
+async function findById(id: number, userId: number) {
+  const [row] = await db.select().from(todos).where(and(eq(todos.id, id), eq(todos.userId, userId)));
+  if (!row) throw new Error("not found");
+  return row;
+}
+const nextPosition = () => db.select().from(todos).limit(1);
+export async function complete(id: number) {
+  await findById(id, 1);
+  await db.update(todos).set({ completed: true }).where(eq(todos.id, id));
+}
+export async function removeOwn(id: number, userId: number) {
+  await findById(id, userId);
+  await db.delete(todos).where(and(eq(todos.id, id), eq(todos.userId, userId)));
+}
+export async function append(title: string) {
+  await db.insert(todos).values({ title, position: (await nextPosition()).length });
+}
+export async function clearDone() {
+  const rows = await db.select().from(todos);
+  await Promise.all(rows.map((row) => db.delete(todos).where(eq(todos.id, row.id))));
+}
+`,
+    rules: ["R15", "R15", "R15", "R15"],
+  },
+  "packages/jobs/src/server/r15-pass.ts": {
+    source: `
+import { and, eq, exists, ne } from "drizzle-orm";
+import { db, jobs, kv } from "@groot/core/database";
+const find = (id: string) => db.select().from(jobs).where(eq(jobs.id, id));
+export async function cancel(id: string) {
+  const [job] = await find(id);
+  await db.update(jobs).set({ state: "cancelled" }).where(and(eq(jobs.id, id), eq(jobs.state, job.state)));
+}
+export async function add(id: string) {
+  await find(id);
+  await db.insert(jobs).values({ id }).onConflictDoNothing();
+  await db.insert(kv).values({ key: id });
+}
+export async function remove(id: string) {
+  const others = db.select().from(jobs).where(ne(jobs.id, id));
+  const gone = await db.delete(jobs).where(and(eq(jobs.id, id), exists(others))).returning();
+  if (gone.length === 0) await find(id);
+}
+export async function touch(id: string) {
+  await db.update(jobs).set({ touched: true }).where(eq(jobs.id, id));
+  return find(id);
+}
+`,
+    rules: [],
+  },
+  "tests/server/r15-test-pass.ts": {
+    source: `
+import { db, users } from "@groot/core/database";
+export const reset = async () => {
+  await db.select().from(users);
+  await db.delete(users);
+};
+`,
+    rules: [],
+  },
 };
 
 type Diagnostic = { filename: string; message: string; help?: string };

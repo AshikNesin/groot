@@ -161,6 +161,53 @@ const MODULE_SCOPES = new Set(["module", "global"]);
 
 const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
 
+const ITERATORS = new Set(["map", "flatMap", "forEach"]);
+const KV_MODULE = /(^|\/)kv(\/index)?(\.[cm]?[jt]s)?$/;
+const KV_FACTORIES = new Set(["createKvStore", "createNamespaceKv"]);
+
+const tableWriteMessage = (table, line) =>
+  `R15: ${table} is read at line ${line}, and another request can change it before this write. D1 has no transactions, so let the write decide. Put what the read checked in its WHERE, as in and(eq(id), eq(status, "open")), or add onConflictDoNothing() to an insert. An empty RETURNING means the write did not apply, and a read after it can say why.`;
+const kvWriteMessage = (line) =>
+  `R15: this key is read at line ${line}, and another request can change it before this write. Make one call: take(key) uses a value once, add(key, value) writes a free key, and update(key, change) changes a value.`;
+
+/** The calls chained onto `call`, by method name, and the outermost of them. */
+const chainFrom = (call) => {
+  const args = new Map();
+  let top = call;
+  while (
+    top.parent.type === "MemberExpression" &&
+    top.parent.object === top &&
+    top.parent.parent.type === "CallExpression" &&
+    top.parent.parent.callee === top.parent
+  ) {
+    const member = top.parent;
+    top = member.parent;
+    args.set(memberName(member), top.arguments);
+  }
+  return { args, top };
+};
+
+/** The function `node` runs in. A `rows.map()` callback counts as part of the function around it. */
+const ownerOf = (node) => {
+  for (let fn = node.parent; fn; fn = fn.parent) {
+    if (!FUNCTIONS.has(fn.type)) continue;
+    const callee = fn.parent.type === "CallExpression" ? fn.parent.callee : null;
+    if (callee?.type !== "MemberExpression" || !ITERATORS.has(memberName(callee))) return fn;
+  }
+  return null;
+};
+
+/** Whether `fn` awaits `node`, returns it to its caller, or only builds it (null), as for a subquery. */
+const settledBy = (node, fn) => {
+  let how = null;
+  let child = node;
+  for (; child.parent !== fn; child = child.parent) {
+    if (child.parent.type === "AwaitExpression") how = "await";
+    if (child.parent.type === "ReturnStatement") how = "return";
+  }
+  return how ?? (child.type === "BlockStatement" ? null : "return");
+};
+
 export default {
   meta: { name: "repo" },
   rules: {
@@ -368,6 +415,125 @@ export default {
                 (arg.operator === "+" || arg.operator === "-")
               ) {
                 report(node);
+              }
+            }
+          },
+        };
+      },
+    },
+    "no-read-then-write": {
+      create(context) {
+        const text = (node) => context.sourceCode.getText(node);
+        const functions = new Map();
+        const kvStores = new Set();
+        /** Each function's reads, writes and calls. */
+        const steps = new Map();
+        const record = (node, step) => {
+          const owner = ownerOf(node);
+          if (!owner) return;
+          const how = settledBy(node, owner);
+          const line = node.loc.start.line;
+          steps.set(owner, [...(steps.get(owner) ?? []), { ...step, how, line, end: node.end }]);
+        };
+
+        const isDb = (node) =>
+          (node.type === "MemberExpression" ? memberName(node) : node.name) === "db";
+        const tableName = (node) => text(node).split(".").at(-1);
+        /** The columns a WHERE matches by equality, or null when it tests anything else. */
+        const matchedColumns = (where) => {
+          if (!where) return [];
+          const name = where.type === "CallExpression" && where.callee.name;
+          if (name === "eq" || name === "inArray") return [text(where.arguments[0])];
+          if (name !== "and") return null;
+          const columns = where.arguments.map(matchedColumns);
+          return columns.includes(null) ? null : columns.flat();
+        };
+
+        const recordQuery = (node, method) => {
+          const { args, top } = chainFrom(node);
+          const columns = matchedColumns(args.get("where")?.[0]);
+          if (method === "select" || method === "selectDistinct") {
+            const isSubquery = top.parent.type === "CallExpression";
+            const from = args.get("from")?.[0];
+            if (from && !isSubquery) {
+              record(top, { kind: "read", target: tableName(from), columns });
+            }
+          } else if (method === "update" || method === "delete" || method === "insert") {
+            const target = tableName(node.arguments[0]);
+            const settlesConflicts =
+              args.has("onConflictDoNothing") ||
+              args.has("onConflictDoUpdate") ||
+              args.has("select");
+            record(top, {
+              kind: "write",
+              target,
+              columns: settlesConflicts ? null : columns,
+              node,
+              message: (readLine) => tableWriteMessage(target, readLine),
+            });
+          }
+        };
+
+        const recordKv = (node, method) => {
+          const store = node.callee.object.name;
+          const target = `${store}[${text(node.arguments[0])}]`;
+          const step = { store, target, columns: [], node, message: kvWriteMessage };
+          if (method === "get" || method === "has") record(node, { ...step, kind: "read" });
+          if (method === "set" || method === "delete") record(node, { ...step, kind: "write" });
+        };
+
+        const readsOf = (fn, seen = new Set()) => {
+          if (!fn || seen.has(fn)) return [];
+          seen.add(fn);
+          return (steps.get(fn) ?? []).flatMap((step) => {
+            if (step.kind === "read") return step.how ? [step] : [];
+            return step.kind === "call" ? readsOf(functions.get(step.name), seen) : [];
+          });
+        };
+        /** True when nothing in the write's WHERE goes beyond finding the row that was read. */
+        const isBlind = (write, read) =>
+          write.columns !== null &&
+          (write.columns.length < 2 || write.columns.every((c) => read.columns?.includes(c)));
+
+        return {
+          ImportDeclaration(node) {
+            if (!KV_MODULE.test(node.source.value)) return;
+            for (const s of node.specifiers)
+              if (s.imported?.name === "kv") kvStores.add(s.local.name);
+          },
+          FunctionDeclaration(node) {
+            if (node.id) functions.set(node.id.name, node);
+          },
+          VariableDeclarator(node) {
+            if (node.id.type !== "Identifier" || !node.init) return;
+            if (FUNCTIONS.has(node.init.type)) functions.set(node.id.name, node.init);
+            if (KV_FACTORIES.has(node.init.callee?.name)) kvStores.add(node.id.name);
+          },
+          CallExpression(node) {
+            const { callee } = node;
+            if (callee.type === "Identifier") {
+              record(node, { kind: "call", name: callee.name });
+              return;
+            }
+            if (callee.type !== "MemberExpression") return;
+            const method = memberName(callee);
+            if (isDb(callee.object)) recordQuery(node, method);
+            else if (callee.object.type === "Identifier" && node.arguments[0])
+              recordKv(node, method);
+          },
+          "Program:exit"() {
+            for (const own of steps.values()) {
+              const reads = [];
+              for (const step of own.toSorted((a, b) => a.end - b.end)) {
+                if (step.store && !kvStores.has(step.store)) continue;
+                if (step.kind === "write") {
+                  const read = reads.find((r) => r.target === step.target && isBlind(step, r));
+                  if (read) context.report({ node: step.node, message: step.message(read.line) });
+                } else if (step.how === "await") {
+                  reads.push(
+                    ...(step.kind === "read" ? [step] : readsOf(functions.get(step.name))),
+                  );
+                }
               }
             }
           },

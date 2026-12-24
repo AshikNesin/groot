@@ -144,7 +144,7 @@ export default defineConfig({
       "typescript/require-array-sort-compare": "off",
       "typescript/unbound-method": "off",
     },
-    // R1-R13 of the AGENTS.md rule table; scripts/lint/boundaries.ts builds them.
+    // The R rules of the AGENTS.md rule table; scripts/lint/boundaries.ts builds them.
     overrides: boundaryOverrides("./scripts/lint/repo-plugin.mjs"),
   },
 
