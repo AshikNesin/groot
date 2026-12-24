@@ -32,7 +32,7 @@ function stubJobsFetch(refused: Record<string, string> = {}) {
       );
     }
     if (method === "DELETE" && url.startsWith("/api/v1/jobs/")) {
-      return new Response(null, { status: 204 });
+      return Response.json({ success: true, data: { success: true } });
     }
     return new Response(
       JSON.stringify({
