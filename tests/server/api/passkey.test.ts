@@ -6,6 +6,7 @@ import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import { api, createTestApp, signIn } from "../helpers";
 import { createSoftPasskey } from "../fixtures/passkey";
 import { db, passkeys } from "@groot/core/database";
+import { deletePasskey, listPasskeys } from "@groot/core/passkey/passkey.service";
 
 const app = createTestApp();
 
@@ -248,6 +249,27 @@ describe("passkey API", () => {
     expect(row).toMatchObject({ counter: 1, lastUsedAt: new Date(Date.now()) });
   });
 
+  it("signs in only one of two racing clones of an authenticator", async () => {
+    const app = createTestApp();
+    const { user } = await signIn(app);
+    const passkey = await createSoftPasskey(user.id);
+    const attempt = async () => {
+      const options = await api<{ challenge: string }>(app, "/api/v1/passkey/login/options", {
+        method: "POST",
+        json: {},
+      });
+      return passkey.assert(options.body.data!.challenge, 1);
+    };
+    const responses = [await attempt(), await attempt()];
+
+    const results = await Promise.all(
+      responses.map((response) =>
+        api(app, "/api/v1/passkey/login/verify", { method: "POST", json: { response } }),
+      ),
+    );
+    expect(results.map((r) => r.status).toSorted()).toEqual([200, 401]);
+  });
+
   it("says how to show each passkey and whether it can be deleted", async () => {
     const { token, user } = await signIn(app);
     const list = async () =>
@@ -317,6 +339,21 @@ describe("passkey API", () => {
     );
     expect(results.map((r) => r.status).toSorted()).toEqual([204, 400]);
     expect(await db.select().from(passkeys).where(eq(passkeys.userId, user.id))).toHaveLength(1);
+  });
+
+  it("answers 404 to the second of two racing deletes of one passkey", async () => {
+    const { user } = await signIn(createTestApp());
+    const device = { transports: ["internal"], deviceType: "singleDevice" };
+    await storePasskey(user.id, { ...device, credentialName: "A" });
+    await storePasskey(user.id, { ...device, credentialName: "B" });
+    const [passkey] = await listPasskeys({ userId: user.id });
+
+    const remove = () => deletePasskey({ userId: user.id, passkeyId: passkey!.id });
+    const results = await Promise.allSettled([remove(), remove()]);
+    expect(results).toMatchObject([
+      { status: "fulfilled" },
+      { status: "rejected", reason: { statusCode: 404, message: "Passkey not found" } },
+    ]);
   });
 
   it("verifies a challenge only for what it was issued for", async () => {

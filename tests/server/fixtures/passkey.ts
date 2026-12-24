@@ -39,14 +39,17 @@ export async function createSoftPasskey(
   let counter = 0;
   return {
     credentialId,
-    /** Sign `challenge` the way a browser's `navigator.credentials.get()` would. */
-    assert(challenge: string): AuthenticationResponseJSON {
-      counter += 1;
+    /**
+     * Sign `challenge` the way a browser's `navigator.credentials.get()` would.
+     * Pass a `count` already used to act as a clone of the authenticator.
+     */
+    assert(challenge: string, count = counter + 1): AuthenticationResponseJSON {
+      counter = count;
       const clientDataJSON = Buffer.from(
         JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }),
       );
       const signCount = Buffer.alloc(4);
-      signCount.writeUInt32BE(counter);
+      signCount.writeUInt32BE(count);
       // rpIdHash | flags (user present + user verified) | signCount
       const authenticatorData = Buffer.concat([sha256(rpId), Buffer.from([0x05]), signCount]);
       // Node signs EC keys in DER, the encoding WebAuthn uses.
