@@ -134,10 +134,12 @@ export async function copyFile(params: {
   oldPath: string;
   newPath: string;
 }): Promise<{ newPath: string }> {
-  if (!(await storage.head(params.oldPath))) {
+  try {
+    await storage.copy(params.oldPath, params.newPath);
+  } catch (error) {
+    if (await storage.head(params.oldPath)) throw error;
     throw Boom.notFound(`Source file not found: ${params.oldPath}`);
   }
-  await storage.copy(params.oldPath, params.newPath);
   return { newPath: params.newPath };
 }
 
