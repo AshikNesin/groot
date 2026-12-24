@@ -113,11 +113,9 @@ request sent before the last sign-in or sign-out is ignored.
 
 A feature calls its API through `contractClient(contract)`
 (`@groot/shell/lib/contract-client`), which takes the paths, the request and the
-response types from the slice's [contract](./todos.md#the-contract). The kit's
-auth and passkey slices have no contract yet. They call
-`apiClient` and import their response types type-only from the server (for
-example `SessionUser` from `@groot/core/auth/auth.schema`), never hand-copied;
-see the wire-type rule in [`AGENTS.md`](../../AGENTS.md).
+response types from the slice's [contract](./todos.md#the-contract), as the
+kit's own slices do. Import a response type (`SessionUser` from
+`@groot/core/auth/auth.schema`) from beside its contract, never a hand copy.
 
 ## Data fetching
 

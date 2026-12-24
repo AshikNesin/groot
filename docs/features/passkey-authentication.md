@@ -65,6 +65,11 @@ The login routes share the auth rate limiter with `/auth/login`
 [config](../reference/config.md)). Request recipes are in
 [API requests](../reference/api-requests.md).
 
+`passkeyContract` (`passkey.schema.ts`) declares these endpoints. The two sets
+of options and the `response` of each verify are the WebAuthn library's own
+JSON, passed on whole: a browser may add fields, and the verification refuses a
+`response` that it cannot read.
+
 A passkey comes back as `PasskeySummary` (`passkey.schema.ts`): `{ id,
 credentialName, kind, label, backedUp, canDelete, lastUsedAt, createdAt }`,
 dates as ISO strings, never with the public key or credential id. The server

@@ -1,16 +1,12 @@
-import { apiClient } from "@groot/shell/lib/api";
-import { describeWebAuthnError } from "@groot/shell/lib/feedback";
 import { startRegistration } from "@simplewebauthn/browser";
-import type {
-  PublicKeyCredentialCreationOptionsJSON,
-  RegistrationResponseJSON,
-} from "@simplewebauthn/browser";
-import type { PasskeySummary } from "@groot/core/passkey/passkey.schema";
+import { passkeyContract, type PasskeySummary } from "@groot/core/passkey/passkey.schema";
+import { contractClient } from "@groot/shell/lib/contract-client";
+import { describeWebAuthnError } from "@groot/shell/lib/feedback";
 
-/** A passkey as the server presents it — `PasskeySummary` in
- *  `@groot/core/passkey/passkey.schema` is the source of truth (type-only
- *  import, erased at build). */
+/** A passkey as the server presents it. */
 type Passkey = PasskeySummary;
+
+const passkeyApi = contractClient(passkeyContract);
 
 class PasskeyService {
   /**
@@ -19,30 +15,13 @@ class PasskeyService {
   async registerPasskey(credentialName?: string): Promise<Passkey> {
     try {
       // 1. Get registration options from server
-      const options = await apiClient.post<PublicKeyCredentialCreationOptionsJSON>(
-        "/passkey/register/options",
-      );
-
-      if (!options) {
-        throw new Error("Failed to get registration options");
-      }
+      const optionsJSON = await passkeyApi.registerOptions();
 
       // 2. Start WebAuthn registration
-      const registrationResponse: RegistrationResponseJSON = await startRegistration({
-        optionsJSON: options,
-      });
+      const response = await startRegistration({ optionsJSON });
 
       // 3. Verify registration with server
-      const passkey = await apiClient.post<Passkey>("/passkey/register/verify", {
-        response: registrationResponse,
-        credentialName,
-      });
-
-      if (!passkey) {
-        throw new Error("Failed to verify registration");
-      }
-
-      return passkey;
+      return await passkeyApi.registerVerify({ body: { response, credentialName } });
     } catch (error: unknown) {
       // Reword a WebAuthn failure from the shell's one table, keeping the
       // browser's error as the cause.
@@ -56,30 +35,21 @@ class PasskeyService {
    * List all passkeys for the authenticated user
    */
   async listPasskeys(): Promise<Passkey[]> {
-    const passkeys = await apiClient.get<Passkey[]>("/passkey/list");
-    return passkeys || [];
+    return passkeyApi.list();
   }
 
   /**
    * Delete a passkey
    */
   async deletePasskey(passkeyId: number): Promise<void> {
-    await apiClient.delete(`/passkey/${passkeyId}`);
+    await passkeyApi.remove({ params: { id: passkeyId } });
   }
 
   /**
    * Update passkey name
    */
   async updatePasskeyName(passkeyId: number, credentialName: string): Promise<Passkey> {
-    const passkey = await apiClient.patch<Passkey>(`/passkey/${passkeyId}`, {
-      credentialName,
-    });
-
-    if (!passkey) {
-      throw new Error("Failed to update passkey name");
-    }
-
-    return passkey;
+    return passkeyApi.rename({ params: { id: passkeyId }, body: { credentialName } });
   }
 }
 

@@ -1,12 +1,15 @@
 import { create } from "zustand";
 import { startAuthentication } from "@simplewebauthn/browser";
-import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { ApiError, apiClient } from "@groot/shell/lib/api";
+import { contractClient } from "@groot/shell/lib/contract-client";
 import { describeError } from "@groot/shell/lib/feedback";
-import type { SessionUser } from "@groot/core/auth/auth.schema";
+import { authContract, type SessionUser } from "@groot/core/auth/auth.schema";
+import { passkeyContract } from "@groot/core/passkey/passkey.schema";
 
-/** The signed-in user, as `/auth/me` and both sign-in routes return it.
- *  Defined once in `@groot/core` (type-only import, erased at build). */
+const authApi = contractClient(authContract);
+const passkeyApi = contractClient(passkeyContract);
+
+/** The signed-in user, as `/auth/me` and every sign-in route return it. */
 export type { SessionUser };
 
 /**
@@ -60,15 +63,10 @@ export function loginErrorDescription(error: unknown, fallback: string): string 
 }
 
 async function passkeySignIn(): Promise<SessionUser> {
-  const optionsJSON = await apiClient.post<PublicKeyCredentialRequestOptionsJSON>(
-    "/passkey/login/options",
-    {},
-  );
+  const optionsJSON = await passkeyApi.loginOptions({ body: {} });
   const response = await startAuthentication({ optionsJSON });
   try {
-    const { user } = await apiClient.post<{ user: SessionUser }>("/passkey/login/verify", {
-      response,
-    });
+    const { user } = await passkeyApi.loginVerify({ body: { response } });
     return user;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
@@ -129,16 +127,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     login: (email, password) =>
       signIn(async () => {
-        const { user } = await apiClient.post<{ user: SessionUser }>("/auth/login", {
-          email,
-          password,
-        });
+        const { user } = await authApi.login({ body: { email, password } });
         return user;
       }),
 
     setup: (values) =>
       signIn(async () => {
-        const { user } = await apiClient.post<{ user: SessionUser }>("/auth/setup", values);
+        const { user } = await authApi.setup({ body: values });
         return user;
       }),
 
@@ -146,7 +141,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     logout: async () => {
       try {
-        await apiClient.post("/auth/logout");
+        await authApi.logout();
       } catch (error) {
         // The local session ends either way. A 4xx (an expired cookie answers
         // 401) means there is no server session left; anything else may have
@@ -166,7 +161,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       const done = (async () => {
         let user: SessionUser | null = null;
         try {
-          user = await apiClient.get<SessionUser>("/auth/me");
+          user = await authApi.me();
         } catch {
           // No session cookie, or an expired one.
         }
