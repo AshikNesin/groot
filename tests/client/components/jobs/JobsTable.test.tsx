@@ -10,7 +10,8 @@ import type { Job, JobState } from "@groot/jobs/client/types";
 
 type Call = { method: string; url: string; body?: unknown };
 
-function stubJobsFetch() {
+/** Answer the dashboard's requests. A bulk re-run refuses each job in `refused` with that reason. */
+function stubJobsFetch(refused: Record<string, string> = {}) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -21,7 +22,11 @@ function stubJobsFetch() {
       return new Response(
         JSON.stringify({
           success: true,
-          data: jobIds.map((jobId) => ({ jobId, success: true, newJobId: "new-job" })),
+          data: jobIds.map((jobId) =>
+            refused[jobId]
+              ? { jobId, success: false, error: refused[jobId] }
+              : { jobId, success: true, newJobId: "new-job" },
+          ),
         }),
         { status: 200 },
       );
@@ -93,6 +98,7 @@ const row = (shortId: string) => screen.getByRole("row", { name: `Job report (${
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("JobsTable", () => {
@@ -124,6 +130,26 @@ describe("JobsTable", () => {
       await screen.findByText("Successfully triggered re-run for 1 of 1 jobs."),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Rerun/ })).toBeNull());
+  });
+
+  it.each([
+    { refusedIds: ["aaaaaaaa-1", "bbbbbbbb-2"], title: "Could not re-run 2 of 2 jobs" },
+    { refusedIds: ["bbbbbbbb-2"], title: "Could not re-run 1 of 2 jobs" },
+  ])("shows the reason instead of a success: $title", async ({ refusedIds, title }) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const reason = 'No job is registered as "report". Registered jobs: digest';
+    stubJobsFetch(Object.fromEntries(refusedIds.map((id) => [id, reason])));
+    const user = userEvent.setup();
+    renderTable();
+
+    await user.click(screen.getByRole("checkbox", { name: "Select all" }));
+    await user.click(screen.getByRole("button", { name: "Rerun 2" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Re-run" }));
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.queryByText("Bulk Action Completed")).not.toBeInTheDocument();
   });
 
   it("disables bulk re-run when no selected job can be re-run", async () => {
