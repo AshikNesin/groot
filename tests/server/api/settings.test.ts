@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createNamespaceKv } from "@groot/core/kv";
+import { configureLogger, getLoggerSettings, type LogRecord } from "@groot/core/logger";
 import { api, createTestApp, signIn } from "../helpers";
 
 const app = createTestApp();
@@ -64,5 +66,31 @@ describe("settings API", () => {
     });
     expect(saved.status).toBe(200);
     expect(saved.body.data).toMatchObject({ value: { beta: false } });
+  });
+
+  it("lists the good settings past malformed rows, and logs each bad one by key", async () => {
+    const { token } = await signIn(app);
+    const rows = createNamespaceKv("APP_SETTING");
+    await rows.clear();
+    await api(app, "/api/v1/settings/good", { method: "PUT", json: { value: 1 }, token });
+    // Rows that other code wrote, without the settings service.
+    await rows.set("null-metadata", { value: 2, metadata: null });
+    await rows.set("no-date", { value: "secret", metadata: {} });
+    await rows.set("extra-field", { value: 3, note: "not declared" });
+
+    const logged: LogRecord[] = [];
+    const original = { ...getLoggerSettings() };
+    configureLogger({ level: "error", write: (_level, _line, record) => logged.push(record) });
+    const all = await api<Array<{ key: string }>>(app, "/api/v1/settings", { token });
+    configureLogger(original);
+
+    expect(all.status).toBe(200);
+    expect(all.body.data?.map((s) => s.key).sort()).toEqual(["extra-field", "good"]);
+    expect(logged.map((record) => record.key).sort()).toEqual(["no-date", "null-metadata"]);
+    expect(JSON.stringify(logged)).not.toContain("secret");
+
+    // A row the list shows can be read on its own too.
+    const one = await api(app, "/api/v1/settings/extra-field", { token });
+    expect(one.body.data).toEqual({ key: "extra-field", value: 3 });
   });
 });

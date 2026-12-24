@@ -31,7 +31,7 @@ const appSettingMetadataSchema = z.object({
 
 export type AppSettingMetadata = z.infer<typeof appSettingMetadataSchema>;
 
-const appSettingSchema = z.object({
+export const appSettingSchema = z.object({
   key: z.string(),
   // Optional, because a setting that server code saved as `undefined` has no
   // `value` in its JSON, and one such row must not fail the whole list.
