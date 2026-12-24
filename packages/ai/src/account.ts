@@ -44,15 +44,30 @@ export interface GatewayEnv {
   CLOUDFLARE_GATEWAY_ID?: string;
 }
 
+/** Whether env names any part of a gateway, complete or not. */
+export function hasGatewayEnv(env: GatewayEnv): boolean {
+  return Boolean(
+    env.TINY_AIGW_BASE_URL ||
+    env.CLOUDFLARE_API_KEY ||
+    env.CLOUDFLARE_ACCOUNT_ID ||
+    env.CLOUDFLARE_GATEWAY_ID,
+  );
+}
+
 /**
  * The account of the gateway an app's env names: tiny-ai-gateway when
  * `TINY_AIGW_BASE_URL` is set (its key is optional), else Cloudflare AI Gateway.
+ * `appName` goes to tiny-ai-gateway with every call on the account.
  */
-export function gatewayAccount(env: GatewayEnv): ClientAccount {
+export function gatewayAccount(
+  env: GatewayEnv,
+  { appName }: { appName?: string } = {},
+): ClientAccount {
   if (env.TINY_AIGW_BASE_URL) {
     return providerAccount({
       kind: "tiny-ai-gateway",
       baseUrl: env.TINY_AIGW_BASE_URL,
+      ...(appName ? { settings: { appName } } : {}),
       ...(env.TINY_AIGW_API_KEY ? { apiKey: () => env.TINY_AIGW_API_KEY } : {}),
     });
   }

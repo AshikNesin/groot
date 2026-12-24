@@ -434,7 +434,8 @@ function tinyAiGatewayProvider(
 ): Provider | undefined {
   const root = tinyAiGatewayRoot(account.baseUrl ?? "");
   if (!root) return undefined;
-  const headers = appNameHeaders(appName);
+  const saved = account.settings.appName;
+  const headers = appNameHeaders(appName ?? (typeof saved === "string" ? saved : undefined));
   return createProvider({
     id: account.id,
     name: account.name,
