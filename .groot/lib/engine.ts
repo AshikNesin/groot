@@ -74,6 +74,8 @@ interface WriteItem {
 export interface ConflictItem {
   file: string;
   content: string;
+  /** Whether the merge had a base. Without one, resolve must not look for it. */
+  hasBase: boolean;
   conflicts: number;
   commits: string[];
 }
@@ -320,6 +322,7 @@ export async function runSync(projectRoot: string, opts: SyncOptions): Promise<S
             result.conflicts.push({
               file: path,
               content: outcome.content,
+              hasBase: baseContent !== null,
               conflicts: outcome.conflicts,
               commits: lastSyncReachable ? await fileCommits(cloneDir, lastSyncSha, path) : [],
             });
@@ -444,6 +447,7 @@ async function applyChanges(
     generatedAt: new Date().toISOString(),
     conflicts: result.conflicts.map((c) => ({
       file: c.file,
+      hasBase: c.hasBase,
       conflicts: c.conflicts,
       commits: c.commits,
     })),

@@ -93,6 +93,8 @@ const ConflictManifestSchema = z.object({
   conflicts: z.array(
     z.object({
       file: z.string(),
+      // False when the sync had no base for the file. Older syncs did not say.
+      hasBase: z.boolean().optional(),
       conflicts: z.number(),
       commits: z.array(z.string()).default([]),
     }),
