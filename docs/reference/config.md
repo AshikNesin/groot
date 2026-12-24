@@ -101,8 +101,8 @@ startWebApp({ env, db, storage, reportError, clientAddress, rateLimitStore })
     setDb(...)               the Drizzle handle (better-sqlite3 or D1)
     setStorageAdapter(...)   StorageAdapter (local, R2 or memory), if given
     setErrorReporter(...)    Sentry or anything else, if given
-  registerJobs([...])        every job the app runs
-  createWebApp({ clientAddress, rateLimitStore })   the Hono app; its own rate-limit counters
+  registerJobs([...])        the jobs of every feature
+  createWebApp({ clientAddress, rateLimitStore })   the Hono app: every feature behind its guard; its own rate-limit counters
 ```
 
 Called once per process on Node (`entry.node.ts`, `scripts/seed.ts`), once per

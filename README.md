@@ -59,8 +59,8 @@ The app runs at `http://localhost:3000`. For a named HTTPS URL
 ```
 Request → createApp()                    packages/core/src/app.ts
             ├─ request context + log line, CORS, 1 MB JSON limit, /health, /ready
-            ├─ routers: new Hono<AppEnv>() mounted in apps/web/src/server/app.ts
-            ├─ handler: await parseBody(c, schema) → service → ok(c, data, status?)
+            ├─ features listed in apps/web/src/server/app.ts, each behind the guard its `access` names
+            ├─ contract: parses the request → handler → service → parses the answer
             └─ service → Drizzle query builder → SQLite
           thrown error → { success: false, error: { code, message, details } }
 
@@ -79,13 +79,13 @@ A pnpm workspace. `packages/` is boilerplate (synced to child projects);
 apps/web/                      # App-owned — NOT synced
   src/client/                  # React app (App.tsx, pages/)
   src/server/
-    app.ts                     # startWebApp(): the boot sequence; createWebApp(): mounts every router
+    app.ts                     # the app's features; startWebApp(): the boot sequence
     config.ts                  # defineConfig() overrides
     entry.node.ts              # Node runtime: better-sqlite3, uploads on local disk, job poller
     entry.worker.ts            # Cloudflare Workers runtime: D1, R2, cron
     db/schema.ts               # app tables; re-exports core + jobs tables (drizzle-kit entry)
     db/node.ts                 # openDatabase(): better-sqlite3 + the migrations folder
-    api/<feature>/             # feature.routes.ts, .service.ts, .schema.ts (+ .jobs.ts, .mcp.ts)
+    api/<feature>/             # <feature>.feature.ts, .service.ts, .schema.ts (+ .jobs.ts, .mcp.ts)
   drizzle/                     # generated SQL migrations (+ meta/)
 
 packages/                      # Boilerplate — always synced

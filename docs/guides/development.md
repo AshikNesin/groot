@@ -38,7 +38,7 @@ feature end to end.
 | Runtime-neutral code | Web APIs in `packages/` and `apps/web/src/server/`; `node:` imports only in [the Node files](./architecture.md#bootstrap-and-the-two-runtimes)               |
 | Config and env       | Tunables from `config.*`, secrets from the validated `env`, never `process.env`; adding one: [Configuration](../reference/config.md#env-vs-config)           |
 | Imports              | `vite-plus/test` in tests; `@groot/core/<path>` to the module itself (`@groot/core/auth/auth.service`; feature folders have no barrel); `@groot/jobs/server` |
-| Auth guard           | Mount under the protected sub-app in `createWebApp()`; `requireUser(c)` for the caller                                                                       |
+| Auth guard           | `access` in the slice's `defineFeature()`: `"session"`, `"admin"` or `"public"`; `requireUser(c)` for the caller                                             |
 
 ## Adding a feature end to end
 
@@ -68,29 +68,50 @@ and tested on every PR, not from a doc. A feature's files go in
    throws `Boom.notFound()`. Another request can delete the row between a
    `findById` and the write: see
    [Writes that depend on a read](#writes-that-depend-on-a-read).
-4. **Routes**, after
-   [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts): one
-   handler per endpoint, which calls the service and returns its result. A
-   handler that acts on the user's own data takes `{ c }` and calls
-   `requireUser(c)` from `@groot/core/utils/controller.utils`.
-5. **Mount** the router in [`app.ts`](../../apps/web/src/server/app.ts), inside
-   `createWebApp()` next to `api.route(todosContract.base, todoRoutes)`. The
-   `api` sub-app runs `requireSession`.
-6. **MCP tools**, if agents should use the feature, after
-   [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts). Register
-   them in [`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts). See
-   [Adding tools](../features/mcp.md#adding-tools).
-7. **Tests** in `tests/server/app/`, after
+4. **Feature**, after
+   [`todo.feature.ts`](../../apps/web/src/server/api/todo/todo.feature.ts). Add
+   it to `features` in [`app.ts`](../../apps/web/src/server/app.ts). It declares:
+   - `access`, who may call it: `"session"`, `"admin"` or `"public"`.
+   - `base` and `routes`: `contractRoutes()` with one handler per endpoint, which
+     calls the service and returns its result. A handler that acts on the user's
+     own data takes `{ c }` and calls `requireUser(c)` from
+     `@groot/core/utils/controller.utils`.
+   - `jobs`, if it has any: see [Adding a background job](#adding-a-background-job).
+   - `tools`, if agents should use it: see
+     [Adding tools](../features/mcp.md#adding-tools).
+5. **Tests** in `tests/server/app/`, after
    [`todos.test.ts`](../../tests/server/app/todos.test.ts). It also checks the
    wire type against the table, so a new column fails the typecheck until the
    wire type has it. Every test file gets its own in-memory database with
    migrations applied. See [Testing](./testing.md).
-8. **Client.** Follow [Extending the client](../features/client.md#extending-the-client).
+6. **Client.** Follow [Extending the client](../features/client.md#extending-the-client).
 
-A path the app answers outside `/api/`, such as `/webhooks/*`, goes in both
-`isServerRoute` in `apps/web/src/server/static-assets.ts` and
-`run_worker_first` in `wrangler.jsonc`. `pnpm verify:static` fails when only
-one has it.
+What you leave out fails:
+
+| Left out                               | Fails                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------- |
+| `access`                               | `pnpm typecheck`                                                              |
+| The feature in `features`              | The boot, or `tests/server/core/app-features.test.ts` when no file imports it |
+| A job in `jobs`, a tool set in `tools` | The boot, or the same test and `tests/server/jobs/registration.test.ts`       |
+| `defineFeature()`: a route on the app  | `pnpm check` (lint rule R18)                                                  |
+
+### Endpoints that differ in who may call them
+
+A slice with signed-in and public endpoints, such as a form and its public
+submission, is two features. They may share a folder and a service. Add each
+public route to the list in
+[`web-app.test.ts`](../../tests/server/app/web-app.test.ts), which names
+every route that answers a signed-out caller.
+
+### Routes outside `/api/v1`
+
+A webhook or another path outside `/api/v1` is a public feature with a `path`
+from the root in place of `base`: `path: "/webhooks/stripe"`. Its routes check
+their own caller. Add the path to both `isServerRoute` in
+`apps/web/src/server/static-assets.ts` and `run_worker_first` in
+`wrangler.jsonc`, or the client answers it on Workers. `static-assets.test.ts`
+fails when `isServerRoute` misses a route, and `pnpm verify:static` when only
+one of the two has it.
 
 ## Writes that depend on a read
 
@@ -138,8 +159,7 @@ A clean run does not prove there is no race. R15 does not see:
    after [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts). What
    the handler returns is stored as the job's output, so it must be
    JSON-serialisable.
-2. Add it to the `registerJobs([...])` call in `startWebApp()`
-   (`apps/web/src/server/app.ts`). A job left out fails the boot.
+2. List it in the `jobs` of its feature. A job left out fails the boot.
 3. Queue it with its `enqueue()`, through `POST /api/v1/jobs`, or on a cron with
    its `schedule()`. [Background jobs](../features/jobs.md#queueing-and-managing)
    has the options.

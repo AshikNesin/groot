@@ -1,8 +1,8 @@
 # Todos feature
 
 The todo domain is the reference feature module: one table, an API contract, a
-service on Drizzle, the routes that answer the contract, three MCP tools, and
-two background jobs. To build a new feature the same way, follow
+service on Drizzle, three MCP tools, two background jobs, and the feature that
+declares them. To build a new feature the same way, follow
 [Adding a feature end to end](../guides/development.md#adding-a-feature-end-to-end).
 
 ## Files
@@ -12,19 +12,18 @@ two background jobs. To build a new feature the same way, follow
 | [`db/schema.ts`](../../apps/web/src/server/db/schema.ts)                | The `todos` table and its row type                                      |
 | [`todo.schema.ts`](../../apps/web/src/server/api/todo/todo.schema.ts)   | `todosContract`, its request schemas and the `Todo` wire type           |
 | [`todo.service.ts`](../../apps/web/src/server/api/todo/todo.service.ts) | Drizzle queries, `Boom` errors, and the one place that completes a todo |
-| [`todo.routes.ts`](../../apps/web/src/server/api/todo/todo.routes.ts)   | One handler per endpoint of `todosContract`                             |
 | [`todo.mcp.ts`](../../apps/web/src/server/api/todo/todo.mcp.ts)         | The `list_todos`, `create_todo` and `set_todo_completed` tools          |
 | [`todo.jobs.ts`](../../apps/web/src/server/api/todo/todo.jobs.ts)       | The `todo-cleanup` and `todo-summary` jobs                              |
+| [`todo.feature.ts`](../../apps/web/src/server/api/todo/todo.feature.ts) | `todosFeature`: who may call it, one handler per endpoint, jobs, tools  |
 
-[`app.ts`](../../apps/web/src/server/app.ts) mounts the router at
-`todosContract.base` on the protected sub-app, which runs `requireSession`, and
-passes both jobs to `registerJobs()`.
-[`mcp/server.ts`](../../apps/web/src/server/mcp/server.ts) registers the tools.
+[`app.ts`](../../apps/web/src/server/app.ts) lists `todosFeature` and says
+nothing else about todos. Its `access: "session"` mounts the routes behind
+`requireSession`.
 
 ## The contract
 
 `todosContract` in `todo.schema.ts` declares each endpoint once: its route, its
-request schema and what it returns. `todo.routes.ts` answers it with
+request schema and what it returns. `todo.feature.ts` answers it with
 `contractRoutes(todosContract, handlers)`, and `useTodos.ts` calls it with
 `contractClient(todosContract)`. Neither side repeats a path. A handler that
 does not return a declared field, a call that sends a wrong body and a client
@@ -89,7 +88,7 @@ reads `"false"` as true, and the check cannot see it in
 
 ## API
 
-Mounted under `/api/v1/todos`, JWT required.
+Mounted under `/api/v1/todos`, for signed-in callers.
 
 | Method   | Path   | Body                     | Returns                               |
 | -------- | ------ | ------------------------ | ------------------------------------- |
