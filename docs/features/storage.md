@@ -130,7 +130,8 @@ same. Anything else is a `400`.
 
 Every JSON route returns `200` with the `{ success, data }` envelope, except
 `DELETE /files` (`204`). One failed file in an upload does not fail the rest;
-it is listed in `failedFiles`. curl examples are in
+it is listed in `failedFiles`, and the cause goes to the server log only. curl
+examples are in
 [API requests](../reference/api-requests.md#storage-jwt).
 
 The response types `FileInfo` (with `lastModified` as an ISO string, or `null`
