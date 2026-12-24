@@ -18,10 +18,10 @@
  * matched by a package tsconfig that no script or CI step runs does not
  * count.
  *
- * What this guard does not own: scripts/, apps/web/drizzle/, and any
- * package directory without a src/ are outside the roots. Files there are
- * invisible to every gate. Adopting them is a follow-up, not a silent
- * default.
+ * What this guard does not own: the root tsconfig.json includes all of
+ * scripts/ (but the project's own seed.ts) and .groot/. apps/web/drizzle/ and
+ * any package directory without a src/ are outside the roots, and invisible to
+ * every gate. Adopting them is a follow-up, not a silent default.
  */
 
 import fs from "node:fs";

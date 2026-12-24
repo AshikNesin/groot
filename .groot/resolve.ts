@@ -147,11 +147,13 @@ export async function ensureMarkers(
   if (theirs === null) return "clean"; // deleted upstream — nothing to merge
   if (ours === theirs) return "clean";
 
-  const base = await readBase(sides, file);
+  const recorded = manifest.conflicts.find((c) => c.file === file);
+  const base = recorded?.hasBase === false ? null : await readBase(sides, file);
+  const merged = base === null ? null : await gitMergeFile(file, ours, base, theirs);
+  // The sync could not merge the file, so a clean merge used another base and
+  // may have dropped groot's side.
   const markers =
-    base === null
-      ? twoWayConflictMarkers(file, ours, theirs)
-      : (await gitMergeFile(file, ours, base, theirs)).content;
+    merged && !merged.clean ? merged.content : twoWayConflictMarkers(file, ours, theirs);
 
   await writeFile(localPath, markers);
   return "ready";
@@ -397,7 +399,7 @@ async function main() {
     base: () =>
       (base ??= sides
         .dir()
-        .then((dir) => openMergeBase(projectRoot, dir, manifest.fromCommit))
+        .then((dir) => openMergeBase(projectRoot, dir, { commit: manifest.fromCommit }))
         .catch(() => null)),
   };
 

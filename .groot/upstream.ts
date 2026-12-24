@@ -333,7 +333,7 @@ async function main() {
   });
   let plan: UpstreamPlan;
   try {
-    plan = await planUpstream(projectRoot, repo.dir);
+    plan = await planUpstream(projectRoot, repo);
   } finally {
     await releaseBoilerplate(repo);
   }
@@ -372,6 +372,12 @@ async function main() {
     return;
   }
 
+  if (!plan.baseIsExact) {
+    console.log(
+      "⚠ The last sync did not record which files it covered, so a file below may be an old groot\n" +
+        "  version with your changes. Run `pnpm groot:sync` first to find out.\n",
+    );
+  }
   console.log(`### Modified Synced Files (candidates for upstream)`);
   candidates.forEach((c, i) => {
     console.log(`  ${i + 1}. ${c.item.file} (+${c.stats.added} -${c.stats.removed})`);
