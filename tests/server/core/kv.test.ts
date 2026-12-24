@@ -97,6 +97,18 @@ describe("kv", () => {
     expect(await kv.get("lapsed")).toBeUndefined();
   });
 
+  it("refuses an update to something it cannot store, and keeps the entry", async () => {
+    await kv.set("kept", 5, 60_000);
+    const [before] = await db.select().from(kvTable).where(eq(kvTable.key, "kept"));
+
+    // @ts-expect-error `undefined` is not a stored value.
+    await expect(kv.update("kept", () => undefined)).rejects.toThrow("returned undefined");
+    // @ts-expect-error a promise is not a stored value.
+    await expect(kv.update("kept", () => Promise.resolve(6))).rejects.toThrow("a promise");
+
+    expect(await db.select().from(kvTable).where(eq(kvTable.key, "kept"))).toEqual([before]);
+  });
+
   it("does not take an expired entry", async () => {
     await kv.set("stale", "old", 1);
     vi.setSystemTime(Date.now() + 5);

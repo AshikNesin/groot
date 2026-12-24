@@ -26,24 +26,25 @@ const cache = createNamespaceKv("cache"); // keys stored as "cache:<key>", retur
 await cache.set("users", [1, 2, 3], 60_000);
 ```
 
-| Method                        | Behaviour                                                                                                                         |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `get(key)`                    | `undefined` when missing or expired (an expired row is deleted on read)                                                           |
-| `set(key, value, ttlMs?)`     | Upsert; the value is `JSON.stringify`-ed                                                                                          |
-| `add(key, value, ttlMs?)`     | Insert only, in one statement: `false` (nothing written) when a live entry holds the key; an expired one is replaced              |
-| `update(key, change, ttlMs?)` | Write `change(current)` only if the entry is still `current`, else run `change` again on the new value; returns the value written |
-| `has(key)`                    | Deprecated. The answer can be out of date by the next line                                                                        |
-| `delete(key)`                 | `true` when a row existed                                                                                                         |
-| `take(key)`                   | Delete a live entry and return its value in one `DELETE … RETURNING`                                                              |
-| `claim(key, intervalMs)`      | One compare-and-set upsert: `true` at most once per interval                                                                      |
-| `list(prefix?)`               | Live entries whose key starts with `prefix` (`_`/`%` are escaped)                                                                 |
-| `clear(prefix?)`              | Delete every key with the prefix, expired or not; returns the count                                                               |
+| Method                        | Behaviour                                                                                                                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get(key)`                    | `undefined` when missing or expired (an expired row is deleted on read)                                                                                                                |
+| `set(key, value, ttlMs?)`     | Upsert; the value is `JSON.stringify`-ed                                                                                                                                               |
+| `add(key, value, ttlMs?)`     | Insert only, in one statement: `false` (nothing written) when a live entry holds the key; an expired one is replaced                                                                   |
+| `update(key, change, ttlMs?)` | Write `change(current)` only if the entry is still `current`, else run `change` again on the new value; returns the value written. Throws if `change` returns `undefined` or a promise |
+| `has(key)`                    | Deprecated. The answer can be out of date by the next line                                                                                                                             |
+| `delete(key)`                 | `true` when a row existed                                                                                                                                                              |
+| `take(key)`                   | Delete a live entry and return its value in one `DELETE … RETURNING`                                                                                                                   |
+| `claim(key, intervalMs)`      | One compare-and-set upsert: `true` at most once per interval                                                                                                                           |
+| `list(prefix?)`               | Live entries whose key starts with `prefix` (`_`/`%` are escaped)                                                                                                                      |
+| `clear(prefix?)`              | Delete every key with the prefix, expired or not; returns the count                                                                                                                    |
 
-Never read a key and then write it. Another request can change it in between,
-and D1 has no transactions. Each decision has one call that makes it: `take`
-uses a value once, `add` writes a free key, `update` changes a value and
-`claim` runs a task once per interval. Lint rule R15 fails on a `get` or `has`
-followed by a `set` or `delete` of the same key.
+Never read a key and then write it: another request can change it in between.
+Each decision has one call that makes it: `take` uses a value once, `add`
+writes a free key, `update` changes a value and `claim` runs a task once per
+interval. Lint rule R15 fails on a `get` or `has` followed by a `set` or
+`delete` of the same key. It has
+[blind spots and one escape](../guides/development.md#writes-that-depend-on-a-read).
 
 `take` is how a single-use value is consumed: of any number of concurrent
 `take`s of one key, exactly one gets the value, so a challenge or one-time code

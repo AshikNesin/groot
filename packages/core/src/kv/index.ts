@@ -19,11 +19,12 @@ export interface KvStore {
    * Change an entry based on its value: write what `change` returns for the
    * live value (`undefined` when missing or expired) and resolve with it. When
    * another write lands in between, `change` runs again on the new value, so
-   * no update is lost. `ttlMs` works as in `set`.
+   * no update is lost. `ttlMs` works as in `set`. Throws, writing nothing, when
+   * `change` returns `undefined` or a promise: neither can be stored.
    */
-  update<T = unknown>(
+  update<T extends NonNullable<unknown> | null>(
     key: string,
-    change: (current: T | undefined) => T,
+    change: (current: T | undefined) => T extends PromiseLike<unknown> ? never : T,
     ttlMs?: number,
   ): Promise<T>;
   /**
@@ -106,7 +107,7 @@ export function createKvStore(namespace = ""): KvStore {
       return written.length > 0;
     },
 
-    async update<T>(
+    async update<T extends NonNullable<unknown> | null>(
       key: string,
       change: (current: T | undefined) => T,
       ttlMs?: number,
@@ -119,7 +120,13 @@ export function createKvStore(namespace = ""): KvStore {
           .limit(1);
         const live = row && !(row.expiresAt && row.expiresAt.getTime() <= Date.now());
         const next = change(live ? (JSON.parse(row.value) as T) : undefined);
-        const value = JSON.stringify(next);
+        const isPromise = typeof (next as { then?: unknown } | null)?.then === "function";
+        const value = isPromise ? undefined : JSON.stringify(next);
+        if (value === undefined) {
+          throw new TypeError(
+            `kv.update("${full(key)}"): change() returned ${isPromise ? "a promise" : typeof next}, which cannot be stored. Return the new value, or call delete(key) to remove the entry.`,
+          );
+        }
         const expiresAt = ttlMs ? dayjs().add(ttlMs, "millisecond").toDate() : null;
         const written = row
           ? await db
