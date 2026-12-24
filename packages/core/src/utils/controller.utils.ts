@@ -8,7 +8,8 @@ import { defaultClientAddress } from "./client-ip";
  * structured 400 on failure, so handlers read like: parse, call service, return.
  */
 
-function parseInput<S extends ZodType>(input: unknown, schema: S): z.output<S> {
+/** Validate any input the same way, such as `{ id: params.id }` from a contract's handler. */
+export function parseInput<S extends ZodType>(input: unknown, schema: S): z.output<S> {
   const result = schema.safeParse(input ?? {});
   if (!result.success) {
     const details: Record<string, string[]> = {};

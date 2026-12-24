@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { contractRoutes } from "../contract-routes";
 import { routeBodyLimit } from "../middlewares/body-limit.middleware";
 import { storageRateLimiter, uploadRateLimiter } from "../middlewares/rate-limit.middleware";
-import { parseParams } from "../utils/controller.utils";
+import { parseInput } from "../utils/controller.utils";
 import * as storageService from "./storage.service";
 import { deleteFolderSchema, isActiveContentType, storageContract } from "./storage.schema";
 import { sanitizeFileName } from "./storage.utils";
@@ -74,10 +74,10 @@ router.route(
       });
     },
 
-    deleteFolder: async ({ c }) => {
-      const params = parseParams(c, deleteFolderSchema);
-      return storageService.deleteFolder({ folderPath: params.folderPath });
-    },
+    deleteFolder: async ({ params }) =>
+      storageService.deleteFolder(
+        parseInput({ folderPath: params.folderPath }, deleteFolderSchema),
+      ),
   }),
 );
 

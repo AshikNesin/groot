@@ -77,6 +77,9 @@ describe("settings API", () => {
     await rows.set("null-metadata", { value: 2, metadata: null });
     await rows.set("no-date", { value: "secret", metadata: {} });
     await rows.set("extra-field", { value: 3, note: "not declared" });
+    await rows.set("bare-text", "secret");
+    await rows.set("bare-list", ["secret"]);
+    await rows.set("bare-number", 7);
 
     const logged: LogRecord[] = [];
     const original = { ...getLoggerSettings() };
@@ -86,11 +89,21 @@ describe("settings API", () => {
 
     expect(all.status).toBe(200);
     expect(all.body.data?.map((s) => s.key).sort()).toEqual(["extra-field", "good"]);
-    expect(logged.map((record) => record.key).sort()).toEqual(["no-date", "null-metadata"]);
+    expect(logged.map((record) => record.key).sort()).toEqual([
+      "bare-list",
+      "bare-number",
+      "bare-text",
+      "no-date",
+      "null-metadata",
+    ]);
     expect(JSON.stringify(logged)).not.toContain("secret");
 
     // A row the list shows can be read on its own too.
     const one = await api(app, "/api/v1/settings/extra-field", { token });
     expect(one.body.data).toEqual({ key: "extra-field", value: 3 });
+    // And one it leaves out is not answered as a setting with no value.
+    const bare = await api(app, "/api/v1/settings/bare-text", { token });
+    expect(bare.status).toBe(500);
+    expect(JSON.stringify(bare.body)).not.toContain("secret");
   });
 });
