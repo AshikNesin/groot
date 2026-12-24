@@ -7,6 +7,8 @@ import {
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
 import { Input } from "@groot/ui/input";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
+import { QueryView } from "@groot/shell/lib/query-view";
 import { useAvailableJobs } from "@groot/jobs/client/queries";
 import type { JobName } from "@groot/jobs/client/types";
 import { useState } from "react";
@@ -58,13 +60,23 @@ export function JobTypeSelect({ id, value, onChange, disabled }: Props) {
         </div>
         <DropdownMenuSeparator />
         <div className="max-h-[180px] overflow-y-auto">
-          {availableJobs.map((job) =>
-            job.toLowerCase().includes(search.toLowerCase()) ? (
-              <DropdownMenuItem key={job} onSelect={() => onChange(job)}>
-                {job}
-              </DropdownMenuItem>
-            ) : null,
-          )}
+          <QueryView
+            query={availableJobs}
+            loading={<SkeletonList rows={3} leading="none" trailing={false} />}
+            subject="the job types"
+            compact
+            empty={<p className="px-4 py-2 text-xs text-muted-foreground">No job types yet</p>}
+          >
+            {(names) =>
+              names.map((job) =>
+                job.toLowerCase().includes(search.toLowerCase()) ? (
+                  <DropdownMenuItem key={job} onSelect={() => onChange(job)}>
+                    {job}
+                  </DropdownMenuItem>
+                ) : null,
+              )
+            }
+          </QueryView>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

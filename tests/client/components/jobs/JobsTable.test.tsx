@@ -80,14 +80,7 @@ function renderTable(
     <ShellQueryProvider client={createShellQueryClient({ queries: { retry: false } })}>
       <GrootUIProvider>
         <MemoryRouter>
-          <JobsTable
-            jobs={jobs}
-            total={total}
-            loading={false}
-            state="all"
-            page={page}
-            onPage={onPage}
-          />
+          <JobsTable jobs={jobs} total={total} state="all" page={page} onPage={onPage} />
         </MemoryRouter>
       </GrootUIProvider>
     </ShellQueryProvider>,

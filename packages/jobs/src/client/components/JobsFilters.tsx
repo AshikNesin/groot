@@ -8,7 +8,9 @@ import {
   DropdownMenuTrigger,
 } from "@groot/ui/dropdown-menu";
 import { Input } from "@groot/ui/input";
+import { SkeletonList } from "@groot/ui/loading-skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@groot/ui/tabs";
+import { QueryView } from "@groot/shell/lib/query-view";
 import { primaryOptions, secondaryOptions, STATE_TABS } from "@groot/jobs/client/constants";
 import { useAvailableJobs } from "@groot/jobs/client/queries";
 import type { JobsDatePreset, JobsFilter } from "@groot/jobs/client/useJobsFilter";
@@ -95,48 +97,56 @@ export function JobsFilters({ filter }: Props) {
             className="pl-9"
           />
         </div>
-        {availableJobs.length > 0 && (
-          <DropdownMenu
-            onOpenChange={(open) => {
-              if (!open) setQueueSearch("");
-            }}
-          >
-            <DropdownMenuTrigger render={<Button variant="outline" />}>
-              <Filter className="size-4" />
-              <span className="hidden md:inline max-w-[6rem] truncate">
-                {filter.queue !== "all" ? filter.queue : "Queue"}
-              </span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <div className="px-2 pt-1">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-                  <Input
-                    placeholder="Search queues..."
-                    value={queueSearch}
-                    onChange={(e) => setQueueSearch(e.target.value)}
-                    className="pl-7 h-8 border-0 bg-transparent focus-visible:ring-0"
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
-                  />
-                </div>
+        <DropdownMenu
+          onOpenChange={(open) => {
+            if (!open) setQueueSearch("");
+          }}
+        >
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <Filter className="size-4" />
+            <span className="hidden md:inline max-w-[6rem] truncate">
+              {filter.queue !== "all" ? filter.queue : "Queue"}
+            </span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <div className="px-2 pt-1">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search queues..."
+                  value={queueSearch}
+                  onChange={(e) => setQueueSearch(e.target.value)}
+                  className="pl-7 h-8 border-0 bg-transparent focus-visible:ring-0"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                />
               </div>
-              <DropdownMenuSeparator />
-              <div className="max-h-[200px] overflow-y-auto">
-                <DropdownMenuItem onSelect={() => filter.setQueue("all")}>
-                  All Queues
-                </DropdownMenuItem>
-                {availableJobs.map((jobName) =>
-                  jobName.toLowerCase().includes(queueSearch.toLowerCase()) ? (
-                    <DropdownMenuItem key={jobName} onSelect={() => filter.setQueue(jobName)}>
-                      {jobName}
-                    </DropdownMenuItem>
-                  ) : null,
-                )}
-              </div>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+            </div>
+            <DropdownMenuSeparator />
+            <div className="max-h-[200px] overflow-y-auto">
+              <DropdownMenuItem onSelect={() => filter.setQueue("all")}>
+                All Queues
+              </DropdownMenuItem>
+              <QueryView
+                query={availableJobs}
+                loading={<SkeletonList rows={3} leading="none" trailing={false} />}
+                subject="the queues"
+                compact
+                empty={<p className="px-4 py-2 text-xs text-muted-foreground">No queues yet</p>}
+              >
+                {(names) =>
+                  names.map((jobName) =>
+                    jobName.toLowerCase().includes(queueSearch.toLowerCase()) ? (
+                      <DropdownMenuItem key={jobName} onSelect={() => filter.setQueue(jobName)}>
+                        {jobName}
+                      </DropdownMenuItem>
+                    ) : null,
+                  )
+                }
+              </QueryView>
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
             <CalendarIcon className="size-4" />

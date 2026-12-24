@@ -1,7 +1,9 @@
 import { Card } from "@groot/ui/card";
 import { StatTile } from "@groot/ui/stat-tile";
+import { QueryView } from "@groot/shell/lib/query-view";
 import { useJobStats } from "@groot/jobs/client/queries";
 import type { StateTab } from "@groot/jobs/client/constants";
+import type { JobStats } from "@groot/jobs/client/types";
 import type { JobsFilter } from "@groot/jobs/client/useJobsFilter";
 import { Activity, CheckCircle, Clock, X, XCircle } from "lucide-react";
 import { JobsStatsSkeleton } from "./skeletons";
@@ -21,11 +23,19 @@ type Props = {
 
 /** Compact, clickable stat row that filters the jobs list by state. */
 export function JobsStats({ filter }: Props) {
-  const { data: stats } = useJobStats();
-  if (!stats) {
-    return <JobsStatsSkeleton />;
-  }
+  return (
+    <QueryView
+      query={useJobStats()}
+      loading={<JobsStatsSkeleton />}
+      subject="the job counts"
+      compact
+    >
+      {(stats) => <StatRow stats={stats} filter={filter} />}
+    </QueryView>
+  );
+}
 
+function StatRow({ stats, filter }: Props & { stats: JobStats }) {
   const items: StatItem[] = [
     {
       key: "all",

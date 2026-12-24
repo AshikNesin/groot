@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { usePageQuery } from "@groot/shell/lib/query-view";
 import { jobsApi } from "./api";
 
 /** React Query keys for the dashboard; every key starts with "jobs". */
@@ -16,8 +16,10 @@ export const jobsKeys = {
 // from `@groot/shell/lib/query-client`).
 export const JOBS_STALE_TIME = 0;
 
+// Each hook below returns a query to show with `QueryView`.
+
 export function useJobStats() {
-  return useQuery({
+  return usePageQuery({
     queryKey: jobsKeys.stats,
     queryFn: jobsApi.getJobStats,
     staleTime: JOBS_STALE_TIME,
@@ -25,17 +27,16 @@ export function useJobStats() {
 }
 
 /** Job names seen in the queue plus every registered handler. */
-export function useAvailableJobs(): string[] {
-  const query = useQuery({
+export function useAvailableJobs() {
+  return usePageQuery({
     queryKey: jobsKeys.available,
     queryFn: jobsApi.getAvailableJobs,
     staleTime: JOBS_STALE_TIME,
   });
-  return query.data ?? [];
 }
 
 export function useScheduledJobs() {
-  return useQuery({
+  return usePageQuery({
     queryKey: jobsKeys.scheduled,
     queryFn: jobsApi.getScheduledJobs,
     staleTime: JOBS_STALE_TIME,
