@@ -13,6 +13,7 @@
     "./config": "./src/config.ts",
     "./discovery": "./src/discovery.ts",
     "./messages": "./src/messages.ts",
+    "./node": "./src/node.ts",
     "./prompt": "./src/prompt.ts",
     "./providers": "./src/providers.ts",
     "./schema": "./src/schema.ts",

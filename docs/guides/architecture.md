@@ -142,9 +142,9 @@ its env source and adapters:
 `packages/` and `apps/web/src/server/` stay runtime-neutral: Web APIs only
 (`crypto.subtle`, `fetch`, `TextEncoder`), plus `node:async_hooks` and
 `node:buffer`, which Workers provide under `nodejs_compat`. Lint rule R2 allows
-other `node:` imports only in core's `database/node.ts` and `storage/node.ts`
-and the app's `db/node.ts` and `entry.node.ts`, and stops neutral code from
-importing those four files.
+other `node:` imports only in core's `database/node.ts` and `storage/node.ts`,
+`packages/ai/src/node.ts` and the app's `db/node.ts` and `entry.node.ts`, and
+stops neutral code from importing those files.
 
 ### An app that runs only on Node
 

@@ -45,6 +45,7 @@ const WORKER_ENTRY = "apps/web/src/server/entry.worker.ts";
 
 /** The files that run only on Node: exempt from R2 and R7, and R2 stops other code importing them. */
 const NODE_FILES = [
+  "packages/ai/src/node.ts",
   "packages/core/src/database/node.ts",
   "packages/core/src/storage/node.ts",
   "apps/web/src/server/db/node.ts",

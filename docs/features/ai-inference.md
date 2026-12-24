@@ -30,6 +30,8 @@ for await (const chunk of ai.stream("Write a short story...")) {
 
 `AI` is an alias of `AIClient`. `gatewayAccount(env)` returns the tiny-ai-gateway account when `TINY_AIGW_BASE_URL` is set, else the Cloudflare AI Gateway one, which needs `CLOUDFLARE_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_GATEWAY_ID`; with neither it throws. The variables are listed in the [setup guide](../setup-guide.md).
 
+On Node, `gatewayAccountOrTailnet` also [looks on the tailnet](#on-your-tailnet) when none of these is set.
+
 Any other provider is a `providerAccount`:
 
 ```typescript
@@ -67,6 +69,29 @@ The base URL may be the gateway's root or end in `/v1`. Model names go out as wr
 The key is optional. The gateway refuses a wrong key rather than fall back to knowing the caller by network, so an account without one sends no auth header at all.
 
 An alias says nothing about the model behind it, so it goes to Chat Completions. For one that reaches Claude, pass `model: { upstreamId: "my-alias", compat: { api: "anthropic-messages" } }`; discovery sets that by itself.
+
+#### On your tailnet
+
+A gateway that [joined your tailnet](https://github.com/AshikNesin/tiny-ai-gateway#reach-it-over-your-tailnet) needs no configuration. In the Node entry:
+
+```typescript
+import { gatewayAccountOrTailnet } from "@groot/ai/node";
+
+const account = await gatewayAccountOrTailnet(env, {
+  appName: config.app.name,
+  get: async (url, headers) => {
+    const signal = AbortSignal.timeout(2_000);
+    const response = await fetch(url, { headers, redirect: "error", signal });
+    return { status: response.status, body: await response.text() };
+  },
+});
+```
+
+Env wins: the search runs only when no `TINY_AIGW_BASE_URL` or `CLOUDFLARE_*` gateway variable is set. The app name is kept on the account, so every client built on it sends `X-App-Name`. `gatewayAccount(env, { appName })` does the same without a search.
+
+`findTailnetGateway({ appName, get })` is the search alone. It asks the Tailscale CLI for online machines named `tiny-ai-gateway` (or `tiny-ai-gateway-1`, …) and, where there is no CLI, as in a container, tries the MagicDNS name `tiny-ai-gateway`. It trusts only names of your own tailnet at Tailscale addresses, so another network's DNS cannot take the app's prompts. The result says whether the gateway is `keyless`; one that wants a key is reported but never used by itself.
+
+`@groot/ai/node` runs only on Node, so lint rule R2 keeps it out of code that also runs on Workers.
 
 ### Cloudflare AI Gateway
 
