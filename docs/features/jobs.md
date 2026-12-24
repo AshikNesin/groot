@@ -120,17 +120,27 @@ A definition that is not in the list fails:
 
 - `registerJobs()` throws when the app imports a definition it was not given, so
   the server does not start and no server test runs.
-- `tests/server/jobs/registration.test.ts` loads every source file that calls
-  `defineJob` and fails on one the app does not register, for a file the app
-  never imports.
+- `tests/server/jobs/registration.test.ts` finds a definition in a file the app
+  never imports. It loads each `.ts` file under `apps/web/src` and
+  `packages/*/src` that mentions `defineJob`, and fails on a job the app does
+  not register. Keep definitions in those folders.
 
 ### Changing a payload
 
 Rows queued by the previous release are parsed with the new schema. One that no
 longer parses is `failed` on its first run, without retries, and its error names
 the field: `Invalid payload for job "digest". data.userId: Invalid input:
-expected number, received undefined`. The handler never sees it. To keep queued
-rows and saved schedules valid, add a field as optional or with a `.default()`.
+expected number, received undefined`. The handler never sees it. Retry, resume
+and rerun refuse such a job too (`400`, `JOB_PAYLOAD_INVALID`).
+
+A saved schedule keeps its stored payload. When the new schema refuses that
+payload, every fire queues a job that fails, until you call `schedule()` again
+with a valid one.
+
+To keep queued rows and saved schedules valid, add a field with `.optional()` or
+`.default()`. That covers a row without the field. The schema still refuses a
+row that holds `null` or a string such as `"30"` for a number, one outside a new
+limit, and, under `z.strictObject()`, one with an extra field.
 
 ### Queueing from a process that runs no jobs
 
