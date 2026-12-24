@@ -165,10 +165,12 @@ const ITERATORS = new Set(["map", "flatMap", "forEach"]);
 const KV_MODULE = /(^|\/)kv(\/index)?(\.[cm]?[jt]s)?$/;
 const KV_FACTORIES = new Set(["createKvStore", "createNamespaceKv"]);
 
+const RACE_ESCAPE =
+  "If the write does not depend on the read, put `// oxlint-disable-next-line repo/no-read-then-write -- <reason>` above it.";
 const tableWriteMessage = (table, line) =>
-  `R15: ${table} is read at line ${line}, and another request can change it before this write. D1 has no transactions, so let the write decide. Put what the read checked in its WHERE, as in and(eq(id), eq(status, "open")), or add onConflictDoNothing() to an insert. An empty RETURNING means the write did not apply, and a read after it can say why.`;
+  `R15: ${table} is read at line ${line}, and another request can change it before this write, so let the write decide. Put what the read checked in its WHERE, as in and(eq(id), eq(status, "open")), or add onConflictDoNothing() to an insert. An empty RETURNING means the write did not apply, and a read after it can say why. ${RACE_ESCAPE}`;
 const kvWriteMessage = (line) =>
-  `R15: this key is read at line ${line}, and another request can change it before this write. Make one call: take(key) uses a value once, add(key, value) writes a free key, and update(key, change) changes a value.`;
+  `R15: this key is read at line ${line}, and another request can change it before this write. Make one call: take(key) uses a value once, add(key, value) writes a free key, and update(key, change) changes a value. ${RACE_ESCAPE}`;
 
 /** The calls chained onto `call`, by method name, and the outermost of them. */
 const chainFrom = (call) => {
@@ -207,6 +209,19 @@ const settledBy = (node, fn) => {
   }
   return how ?? (child.type === "BlockStatement" ? null : "return");
 };
+
+/** Where the code after `node` can no longer run: the end of an `if` branch that returns or throws. */
+const branchEnd = (node, fn) => {
+  for (let block = node.parent; block !== fn; block = block.parent) {
+    if (block.type !== "BlockStatement" || block.parent.type !== "IfStatement") continue;
+    const last = block.body.at(-1).type;
+    if (last === "ReturnStatement" || last === "ThrowStatement") return block.end;
+  }
+  return Infinity;
+};
+
+const isLiteral = (node) =>
+  node?.type === "Literal" || (node?.type === "ArrayExpression" && node.elements.every(isLiteral));
 
 export default {
   meta: { name: "repo" },
@@ -433,7 +448,11 @@ export default {
           if (!owner) return;
           const how = settledBy(node, owner);
           const line = node.loc.start.line;
-          steps.set(owner, [...(steps.get(owner) ?? []), { ...step, how, line, end: node.end }]);
+          const until = branchEnd(node, owner);
+          steps.set(owner, [
+            ...(steps.get(owner) ?? []),
+            { ...step, how, line, until, end: node.end },
+          ]);
         };
 
         const isDb = (node) =>
@@ -443,7 +462,10 @@ export default {
         const matchedColumns = (where) => {
           if (!where) return [];
           const name = where.type === "CallExpression" && where.callee.name;
-          if (name === "eq" || name === "inArray") return [text(where.arguments[0])];
+          if (name === "eq" || name === "inArray") {
+            const [column, value] = where.arguments;
+            return [{ name: text(column), literal: isLiteral(value) }];
+          }
           if (name !== "and") return null;
           const columns = where.arguments.map(matchedColumns);
           return columns.includes(null) ? null : columns.flat();
@@ -490,10 +512,16 @@ export default {
             return step.kind === "call" ? readsOf(functions.get(step.name), seen) : [];
           });
         };
-        /** True when nothing in the write's WHERE goes beyond finding the row that was read. */
-        const isBlind = (write, read) =>
-          write.columns !== null &&
-          (write.columns.length < 2 || write.columns.every((c) => read.columns?.includes(c)));
+        /**
+         * True when the write's WHERE only finds the row that was read. A literal, as in
+         * `eq(todos.completed, true)`, tests its state, unless it is the key both look up.
+         */
+        const isBlind = ({ columns }, read) => {
+          if (!columns) return false;
+          const sameKey = columns.every((c) => read.columns?.some((r) => r.name === c.name));
+          const testsState = columns.some((c) => c.literal);
+          return columns.length < 2 ? sameKey || !testsState : sameKey && !testsState;
+        };
 
         return {
           ImportDeclaration(node) {
@@ -527,12 +555,13 @@ export default {
               for (const step of own.toSorted((a, b) => a.end - b.end)) {
                 if (step.store && !kvStores.has(step.store)) continue;
                 if (step.kind === "write") {
-                  const read = reads.find((r) => r.target === step.target && isBlind(step, r));
+                  const read = reads.find(
+                    (r) => r.target === step.target && step.end < r.until && isBlind(step, r),
+                  );
                   if (read) context.report({ node: step.node, message: step.message(read.line) });
                 } else if (step.how === "await") {
-                  reads.push(
-                    ...(step.kind === "read" ? [step] : readsOf(functions.get(step.name))),
-                  );
+                  const found = step.kind === "read" ? [step] : readsOf(functions.get(step.name));
+                  reads.push(...found.map((read) => ({ ...read, until: step.until })));
                 }
               }
             }

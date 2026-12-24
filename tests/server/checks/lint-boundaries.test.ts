@@ -746,6 +746,88 @@ export async function touch(id: string) {
 `,
     rules: [],
   },
+  // The increment is atomic, but two requests can both spend the last credit.
+  "apps/web/src/server/r15-check-then-decrement-fail.ts": {
+    source: `
+import { eq, sql } from "drizzle-orm";
+import { db, users } from "@groot/core/database";
+export async function spend(id: number) {
+  const [user] = await db.select().from(users).where(eq(users.id, id));
+  if (user.credits < 1) throw new Error("none left");
+  await db.update(users).set({ credits: sql\`\${users.credits} - 1\` }).where(eq(users.id, id));
+}
+`,
+    rules: ["R15"],
+  },
+  "apps/web/src/server/r15-literal-key-fail.ts": {
+    source: `
+import { eq } from "drizzle-orm";
+import { db, settings } from "@groot/core/database";
+export async function toggle() {
+  const [row] = await db.select().from(settings).where(eq(settings.key, "theme"));
+  await db.update(settings).set({ value: !row.value }).where(eq(settings.key, "theme"));
+}
+`,
+    rules: ["R15"],
+  },
+  "apps/web/src/server/r15-state-column-pass.ts": {
+    source: `
+import { and, eq, inArray } from "drizzle-orm";
+import { db, todos } from "@groot/core/database";
+export async function clearCompleted() {
+  const rows = await db.select().from(todos);
+  await db.delete(todos).where(eq(todos.completed, true));
+  await db.delete(todos).where(inArray(todos.state, ["done", "stale"]));
+  return rows.length;
+}
+export async function close(id: number) {
+  const [open] = await db.select().from(todos).where(and(eq(todos.id, id), eq(todos.state, "open")));
+  await db.update(todos).set({ state: "done" }).where(and(eq(todos.id, id), eq(todos.state, "open")));
+  return open;
+}
+`,
+    rules: [],
+  },
+  "apps/web/src/server/r15-early-return-pass.ts": {
+    source: `
+import { eq } from "drizzle-orm";
+import { db, todos } from "@groot/core/database";
+export async function save(id: number, dryRun: boolean) {
+  if (dryRun) {
+    const [row] = await db.select().from(todos).where(eq(todos.id, id));
+    return row;
+  }
+  await db.update(todos).set({ completed: true }).where(eq(todos.id, id));
+}
+`,
+    rules: [],
+  },
+  "apps/web/src/server/r15-branch-fail.ts": {
+    source: `
+import { eq } from "drizzle-orm";
+import { db, todos } from "@groot/core/database";
+export async function save(id: number, check: boolean) {
+  if (check) {
+    const [row] = await db.select().from(todos).where(eq(todos.id, id));
+    if (!row) throw new Error("missing");
+  }
+  await db.update(todos).set({ completed: true }).where(eq(todos.id, id));
+}
+`,
+    rules: ["R15"],
+  },
+  "apps/web/src/server/r15-disabled-pass.ts": {
+    source: `
+import { eq } from "drizzle-orm";
+import { db, todos } from "@groot/core/database";
+export async function duplicate(id: number) {
+  const [row] = await db.select().from(todos).where(eq(todos.id, id));
+  // oxlint-disable-next-line repo/no-read-then-write -- the copy is a new row
+  await db.insert(todos).values({ title: row.title });
+}
+`,
+    rules: [],
+  },
   "tests/server/r15-test-pass.ts": {
     source: `
 import { db, users } from "@groot/core/database";
