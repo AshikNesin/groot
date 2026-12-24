@@ -13,14 +13,11 @@ of `groot` makes it an error. In groot itself it is an error now.
 
 To upgrade a child project:
 
-1. Add R17 to the rule table in your `AGENTS.md`, or the "Rule table" gate fails:
-   "An API slice's server and client share one `defineContract()`, never raw
-   `apiClient`."
-2. Before that major, move each slice that R17 names, in any order. Write its
+1. Before that major, move each slice that R17 names, in any order. Write its
    `defineContract()` in the slice's `*.schema.ts`, answer it with
    `contractRoutes()`, and replace each `apiClient` call with the function that
    `contractClient()` gives. `docs/features/todos.md` shows each step.
-3. A contract cannot send a request header of its own (a step-up token). Keep
+2. A contract cannot send a request header of its own (a step-up token). Keep
    such a call on `apiClient`, under
    `// oxlint-disable-next-line repo/no-raw-api-client -- <why>`.
 
