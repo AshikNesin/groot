@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { Link, RouterProvider, createBrowserRouter } from "react-router-dom";
-import { GrootUIProvider } from "@groot/ui";
+import { GrootUIProvider } from "@groot/ui/provider";
 import { Dialog, DialogContent, DialogTitle } from "@groot/ui/dialog";
 
 function Home() {

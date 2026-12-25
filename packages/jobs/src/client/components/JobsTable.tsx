@@ -10,7 +10,7 @@ import {
 import { EmptyState } from "@groot/ui/empty-state";
 import { tableColumnHeaderClass } from "@groot/ui/table";
 import { listRowGridClass } from "@groot/ui/list-row";
-import { StatusBadge } from "@groot/ui";
+import { StatusBadge } from "@groot/ui/status-badge";
 import { cn } from "@groot/ui/lib/utils";
 import { Section } from "@groot/shell/components/layout/Section";
 import { formatLocaleDateTime, formatRelativeTime } from "@groot/shell/lib/utils";

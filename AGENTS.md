@@ -10,46 +10,47 @@ Guides start at [`docs/README.md`](./docs/README.md).
 
 Each R id is a lint rule in `scripts/lint/boundaries.ts`, run by `pnpm check`.
 
-| Rule                                                                                            | Enforcer                                   |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Packages never import from `apps/`.                                                             | R1                                         |
-| Server code and `packages/` use Web APIs, never `node:` modules; they also run on Workers.      | R2                                         |
-| Read env through core `env`, never `process.env`.                                               | R3                                         |
-| Import `cn` from `@groot/ui/lib/utils`.                                                         | R4                                         |
-| Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                              | R5a, R5b, R5c                              |
-| UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; pages use `@groot/ui`. | R10                                        |
-| A `*.schema`, `wire-types` or contract module imports only `zod` and others like it.            | R14                                        |
-| Mount every route through a `defineFeature()` in the app's `features`, never on the app.        | R18                                        |
-| Every feature and MCP tool set that the app loads is in that list.                              | `createApp()` fails the boot               |
-| Each route of a public feature has a guard before it, or is named in the feature's `open`.      | `createApp()` fails the boot               |
-| An API slice's server and client share one `defineContract()`, never raw `apiClient`.           | R17, and `pnpm typecheck`                  |
-| Code, `scripts/`, `.groot/` and every test under `tests/` typecheck.                            | `pnpm typecheck`, run by the pre-push hook |
-| No unused file or export.                                                                       | `pnpm check:dead`                          |
-| Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                      |
-| Every GitHub Action is pinned to a commit SHA, never a tag.                                     | `pnpm check:action-pinning`                |
-| UI colors come from design tokens.                                                              | `pnpm check:tokens`                        |
-| A new check is one line in `scripts/gates.mjs`, never a step in `test.yml`.                     | `pnpm check:coverage`                      |
-| The server bundle starts with only production dependencies installed.                           | `pnpm check:boot`, after `pnpm build`      |
-| Add a server path to both `isServerRoute` and `run_worker_first` in `wrangler.jsonc`.           | `scripts/check-server-routes.ts`           |
-| Every key of `envSchema` is in `.env.example`.                                                  | `scripts/check-env-example.ts`             |
-| Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.                                     | Migrations gate in `scripts/gates.mjs`     |
-| Never edit an applied migration.                                                                | `pnpm check:migrations-immutable`          |
-| A managed-path change adds a changeset or `.no-release/` reason.                                | `pnpm check:changesets`                    |
-| Remove or rename a kit export only in a major, after a deprecation.                             | `scripts/check-kit-exports.ts`             |
-| No transactions in `packages/` or server code; D1 has none.                                     | R7                                         |
-| Never read a row or key, then write it: make one guarded write, or kv `take`, `add`, `update`.  | R15                                        |
-| Only `bootstrap()` sets `db`; never open a driver.                                              | R8a, R8b                                   |
-| Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.                                    | `tests/server/setup.ts` freezes `Date`     |
-| Only the session guard sets the `SESSION_INVALID` code.                                         | R9                                         |
-| Use `dayjs` for date/time manipulation, arithmetic, and part extraction.                        | R11                                        |
-| Never import `useMutation` or `MutationObserver` from React Query; use `useAction` instead.     | R12                                        |
-| Load page data with `usePageQuery` and show it with `<QueryView>`, never raw `useQuery`.        | R16                                        |
-| Define a job with `defineJob`, list it in its feature's `jobs`, queue it with its `enqueue()`.  | R13, and `registerJobs()` fails the boot   |
-| Await or return every promise, Drizzle ones too; `void` only one that reports its own failure.  | `pnpm check`, set in `vite.config.ts`      |
-| A new test fails on the old code and checks an observable result.                               | Testing, below                             |
-| Once authorized, merge when `pnpm verify` passes with nothing SKIPPED. Do not wait for CI.      | `pnpm verify`, `pnpm check:coverage`       |
-| Synced files work in a child project: its own app and `AGENTS.md`, no todo demo.                | `scripts/check-child-project.ts`           |
-| Turn each operator correction into a row here.                                                  | Judgment, see below                        |
+| Rule                                                                                            | Enforcer                                                       |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Packages never import from `apps/`.                                                             | R1                                                             |
+| Server code and `packages/` use Web APIs, never `node:` modules; they also run on Workers.      | R2                                                             |
+| Read env through core `env`, never `process.env`.                                               | R3                                                             |
+| Import `cn` from `@groot/ui/lib/utils`.                                                         | R4                                                             |
+| Render breadcrumbs with `Breadcrumbs` from `@groot/ui/breadcrumb`.                              | R5a, R5b, R5c                                                  |
+| UI primitives (Base UI, Radix, cmdk) are imported only in `packages/ui`; pages use `@groot/ui`. | R10                                                            |
+| A `*.schema`, `wire-types` or contract module imports only `zod` and others like it.            | R14                                                            |
+| Mount every route through a `defineFeature()` in the app's `features`, never on the app.        | R18                                                            |
+| Every feature and MCP tool set that the app loads is in that list.                              | `createApp()` fails the boot                                   |
+| Each route of a public feature has a guard before it, or is named in the feature's `open`.      | `createApp()` fails the boot                                   |
+| An API slice's server and client share one `defineContract()`, never raw `apiClient`.           | R17, and `pnpm typecheck`                                      |
+| Code, `scripts/`, `.groot/` and every test under `tests/` typecheck.                            | `pnpm typecheck`, run by the pre-push hook                     |
+| No unused file or export.                                                                       | `pnpm check:dead`                                              |
+| Every path, link and `pnpm` script a doc names exists.                                          | `pnpm check:doc-refs`                                          |
+| Every GitHub Action is pinned to a commit SHA, never a tag.                                     | `pnpm check:action-pinning`                                    |
+| UI colors come from design tokens.                                                              | `pnpm check:tokens`                                            |
+| A new check is one line in `scripts/gates.mjs`, never a step in `test.yml`.                     | `pnpm check:coverage`                                          |
+| The server bundle starts with only production dependencies installed.                           | `pnpm check:boot`, after `pnpm build`                          |
+| Add a server path to both `isServerRoute` and `run_worker_first` in `wrangler.jsonc`.           | `scripts/check-server-routes.ts`                               |
+| Every key of `envSchema` is in `.env.example`.                                                  | `scripts/check-env-example.ts`                                 |
+| Change a `schema.ts`, then commit `pnpm db:generate`'s SQL.                                     | Migrations gate in `scripts/gates.mjs`                         |
+| Never edit an applied migration.                                                                | `pnpm check:migrations-immutable`                              |
+| A managed-path change adds a changeset or `.no-release/` reason.                                | `pnpm check:changesets`                                        |
+| Remove or rename a kit export only in a major, after a deprecation.                             | `scripts/check-kit-exports.ts`                                 |
+| No transactions in `packages/` or server code; D1 has none.                                     | R7                                                             |
+| Never read a row or key, then write it: make one guarded write, or kv `take`, `add`, `update`.  | R15                                                            |
+| Only `bootstrap()` sets `db`; never open a driver.                                              | R8a, R8b                                                       |
+| Test dates derive from `FIXED_NOW` in `tests/test-clock.ts`.                                    | `tests/server/setup.ts` freezes `Date`                         |
+| A server test file leaves no env, global, server, socket, child process or due timer behind.    | `tests/server/fixtures/file-isolation.ts`, run after each file |
+| Only the session guard sets the `SESSION_INVALID` code.                                         | R9                                                             |
+| Use `dayjs` for date/time manipulation, arithmetic, and part extraction.                        | R11                                                            |
+| Never import `useMutation` or `MutationObserver` from React Query; use `useAction` instead.     | R12                                                            |
+| Load page data with `usePageQuery` and show it with `<QueryView>`, never raw `useQuery`.        | R16                                                            |
+| Define a job with `defineJob`, list it in its feature's `jobs`, queue it with its `enqueue()`.  | R13, and `registerJobs()` fails the boot                       |
+| Await or return every promise, Drizzle ones too; `void` only one that reports its own failure.  | `pnpm check`, set in `vite.config.ts`                          |
+| A new test fails on the old code and checks an observable result.                               | Testing, below                                                 |
+| Once authorized, merge when `pnpm verify` passes with nothing SKIPPED. Do not wait for CI.      | `pnpm verify`, `pnpm check:coverage`                           |
+| Synced files work in a child project: its own app and `AGENTS.md`, no todo demo.                | `scripts/check-child-project.ts`                               |
+| Turn each operator correction into a row here.                                                  | Judgment, see below                                            |
 
 Wire types are R1's one exception: `import type` from `@groot/core` or
 `@groot/jobs` into `@groot/shell` is erased at build. Publish each slice's wire
