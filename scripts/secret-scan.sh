@@ -25,11 +25,16 @@ case "$(uname -s)-$(uname -m)" in
   *) without_gitleaks "No pinned gitleaks for $(uname -sm): add its checksum to scripts/secret-scan.sh." ;;
 esac
 
+cleanup_paths=()
+cleanup() { rm -rf "${cleanup_paths[@]}"; }
+trap cleanup EXIT
+
+repo_root=$(pwd)
 cache=node_modules/.cache/gitleaks-$version
-gitleaks=$cache/gitleaks
+gitleaks="$repo_root/$cache/gitleaks"
 if [ ! -x "$gitleaks" ]; then
   download=$(mktemp -d)
-  trap 'rm -rf "$download"' EXIT
+  cleanup_paths+=("$download")
   asset=gitleaks_${version}_$platform.tar.gz
   url=https://github.com/gitleaks/gitleaks/releases/download/v$version/$asset
   # github.com release-asset downloads 504 at the CDN edge at times (seen
@@ -67,3 +72,16 @@ fi
 
 echo "Scanning $range"
 "$gitleaks" git --config .gitleaks.toml --redact --verbose --no-banner --log-opts="$range"
+
+# The commit range covers what this push adds. Scan the whole working tree too,
+# so a credential that was already in the checkout (or in an old commit) is
+# caught by the same gate. Export the commit git would make now (`$head`) rather
+# than scanning the directory, so git-ignored local files such as `.env` or
+# `.dev.vars` stay out of it.
+echo "Scanning the working tree"
+tree=$(mktemp -d)
+cleanup_paths+=("$tree")
+git archive "$head" | tar -x -C "$tree"
+# Run from inside the exported tree so report paths are relative to it and the
+# config's path allowlists match as they do for the git scan.
+(cd "$tree" && "$gitleaks" dir --config "$repo_root/.gitleaks.toml" --redact --verbose --no-banner .)

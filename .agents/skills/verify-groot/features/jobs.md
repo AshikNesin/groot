@@ -20,7 +20,7 @@ enqueue a job by name from `Add job`. The in-process worker polls every 5 s
 
 ## How to get to it (user POV)
 
-- Account menu (`Demo User`), then `Jobs`.
+- Account menu (`Verify User`), then `Jobs`.
 - ⌘K, then type `Jobs`.
 - Go to `/jobs` directly.
 

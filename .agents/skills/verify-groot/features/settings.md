@@ -17,7 +17,7 @@ a JSON value editor and a description.
 
 ## How to get to it (user POV)
 
-- Account menu (`Demo User`), then `Settings`.
+- Account menu (`Verify User`), then `Settings`.
 - Keyboard shortcut `mod+,` (Ctrl+, on Linux, ⌘, on macOS).
 - Go to `/settings` (redirects to `/settings/account`) or any
   `/settings/<section>`.

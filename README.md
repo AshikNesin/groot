@@ -34,8 +34,10 @@ pnpm install
 pnpm dev          # migrates + seeds SQLite, starts Hono + Vite (HMR) on one port
 ```
 
-Sign in with `demo@example.com` / `demo@example.com`. No `.env` is needed:
-every variable has a development default (see [`.env.example`](./.env.example)).
+On a fresh database, `/login` sends you to `/setup` to create your first
+account. No `.env` is needed: every variable has a development default, and
+unset development secrets are generated randomly per process (see
+[`.env.example`](./.env.example)).
 
 The app runs at `http://localhost:3000`. For a named HTTPS URL
 (`https://groot.localhost`), see the optional [Portless & HTTPS](./docs/guides/portless-https.md) guide.

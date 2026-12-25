@@ -119,10 +119,13 @@ const note = (text) => md(`  - ${text}`);
 let error = null;
 try {
   if (journey.login !== false) {
-    await step("log in as demo user", async () => {
+    await step("log in as the run's user", async () => {
+      if (!inst.user?.email || !inst.user?.password) {
+        throw new Error("instance.json has no generated user credentials; relaunch the run");
+      }
       await page.goto("/login");
-      await page.getByLabel(/email/i).fill("demo@example.com");
-      await page.getByLabel(/password/i).fill("demo@example.com");
+      await page.getByLabel(/email/i).fill(inst.user.email);
+      await page.getByLabel(/password/i).fill(inst.user.password);
       await page.getByRole("button", { name: "Sign In", exact: true }).click();
       await page.waitForURL(/\/todos$/);
     });

@@ -22,11 +22,12 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` creates `data/dev.db`, applies migrations, seeds a demo user and
-three todos, then starts the Node server with Vite in middleware mode (HMR on
-the same port). Nothing to configure: every environment variable has a
-development default. Copy `.env.example` to `.env` only when you want to
-override something.
+`pnpm dev` creates `data/dev.db`, applies migrations, seeds three todos, then
+starts the Node server with Vite in middleware mode (HMR on the same port).
+Nothing to configure: every environment variable has a development default,
+and unset development secrets are generated randomly per process. Copy
+`.env.example` to `.env` only when you want to override something or keep the
+same development secrets across restarts.
 
 The app is served at **`http://localhost:3000`**. If you want a named HTTPS
 URL such as `https://groot.localhost`, `pnpm dev:portless` runs it through
@@ -37,14 +38,18 @@ Worker name, `RP_NAME`).
 
 ## 2. Sign in
 
-Email `demo@example.com`, password `demo@example.com` (from `scripts/seed.ts`).
+No account is seeded. On a fresh database the app redirects to `/setup`; choose
+your email and password there, and the first account becomes an admin. Set
+`JWT_SECRET_KEY` and `ADMIN_AUTH_KEY` in `.env` if you want development
+sessions and admin API keys that survive a restart.
 
-To create another user, call the admin endpoint with the development admin key:
+To create another user, set `ADMIN_AUTH_KEY` in `.env`, then call the admin
+endpoint with that key:
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/auth/users \
   -H "Content-Type: application/json" \
-  -H "X-Admin-Auth-Key: dev-only-admin-key" \
+  -H "X-Admin-Auth-Key: $ADMIN_AUTH_KEY" \
   -d '{"email":"you@example.com","password":"a-long-password"}'
 ```
 

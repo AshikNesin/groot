@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { signInWithTestUser } from "./test-user";
 
 test.describe("Jobs page selection", () => {
   // null = job created but id not yet captured; undefined = nothing to clean.
@@ -36,11 +37,7 @@ test.describe("Jobs page selection", () => {
   }
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/login");
-    await page.getByLabel(/email/i).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await page.waitForURL(/\/(todos|dashboard)/);
+    await signInWithTestUser(page);
   });
 
   test.afterEach(async ({ page }) => {

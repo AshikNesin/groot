@@ -47,6 +47,14 @@ afterEach(() => {
 });
 
 describe("Login sign-in", () => {
+  it("starts with an empty form and never shows or prefills credentials", async () => {
+    renderLogin();
+    expect(await screen.findByLabelText("Email")).toHaveValue("");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.queryByText(/demo credentials/i)).toBeNull();
+    expect(screen.queryByText(/demo@example\.com/i)).toBeNull();
+  });
+
   it("runs one passkey sign-in at a time and holds the password form meanwhile", async () => {
     const pending = deferred();
     const loginWithPasskey = vi.fn(() => pending.promise);
@@ -92,7 +100,6 @@ describe("Login sign-in", () => {
     const user = userEvent.setup();
     renderLogin();
 
-    // Development builds prefill the demo account; type over it.
     const email = await screen.findByLabelText("Email");
     await user.clear(email);
     await user.type(email, "demo@example.com");

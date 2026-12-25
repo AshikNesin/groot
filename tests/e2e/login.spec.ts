@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { signInWithTestUser } from "./test-user";
 
 test.describe("Login page", () => {
   test("login page loads", async ({ page }) => {
@@ -7,11 +8,7 @@ test.describe("Login page", () => {
   });
 
   test("can login with test user", async ({ page }) => {
-    await page.goto("/login");
-
-    await page.getByLabel(/email/i).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await signInWithTestUser(page);
 
     // Should redirect after successful login
     await expect(page).not.toHaveURL(/.*login.*/);

@@ -57,8 +57,8 @@ Set these on the host; defaults and the full list are in the
   [Sentry source maps](./sentry-source-maps.md); the SDK costs ~50 MB of
   RSS — see [Memory](#memory)).
 
-The server refuses to start in production with the development fallbacks or
-with any of the required variables missing, and lists what is wrong.
+The server refuses to start in production with any required secret unset or
+too short, or with any other required variable missing, and lists what is wrong.
 
 ## First user
 

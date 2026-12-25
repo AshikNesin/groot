@@ -6,8 +6,9 @@ import { PRIVATE_NETWORKS, proxyEntryProblem } from "./utils/client-address";
  *
  * The same schema runs on Node (`process.env`, with `.env` loaded by the Node
  * entry) and on Cloudflare Workers (the `env` bindings object). Outside
- * production, unset secrets fall back to development defaults so a fresh
- * checkout boots with zero configuration. Production refuses the defaults.
+ * production, unset secrets are generated randomly for the process, so a fresh
+ * checkout boots with zero configuration and no credential is baked into the
+ * codebase. Production requires both secrets to be set explicitly.
  *
  * Only secrets and deployment facts belong here, and every key is read
  * through the validated `env` (or surfaced through `defaultConfig()`), never
@@ -18,11 +19,26 @@ import { PRIVATE_NETWORKS, proxyEntryProblem } from "./utils/client-address";
 
 export const LOG_LEVELS = ["trace", "debug", "info", "warn", "error", "fatal", "silent"] as const;
 
-/** Development-only fallbacks. `parseEnv` rejects them in production. */
+/** 32 random bytes as hex: a secret with enough entropy for HS256 and quick tests. */
+function randomSecret(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Development-only fallbacks, generated at load rather than written into the
+ * source. `parseEnv` refuses them in production. Each process gets fresh
+ * secrets, so restarting the server ends development sessions; set
+ * `JWT_SECRET_KEY` and `ADMIN_AUTH_KEY` in `.env` for stable local values.
+ *
+ * @deprecated Read `parseEnv({}).JWT_SECRET_KEY` or `parseEnv({}).ADMIN_AUTH_KEY`
+ * directly. The name stays exported so code that imported it keeps working.
+ */
 export const DEV_DEFAULTS = {
-  JWT_SECRET_KEY: "dev-only-jwt-secret-change-me-before-you-ship-0000",
-  ADMIN_AUTH_KEY: "dev-only-admin-key",
-} as const;
+  JWT_SECRET_KEY: randomSecret(),
+  ADMIN_AUTH_KEY: randomSecret(),
+};
 
 /**
  * Where the Node runtime keeps SQLite when `DATABASE_URL` is unset: `data/dev.db`

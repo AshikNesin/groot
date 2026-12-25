@@ -60,9 +60,10 @@ pnpm check:worker                                     # dry-run bundle into tmp/
 
 `wrangler dev` uses `vars` from `wrangler.jsonc`, which set `NODE_ENV=production`,
 so the production checks apply locally too. Copy `.dev.vars.example` to the
-git-ignored `.dev.vars`: it supplies local secrets and points `RP_ID` and
-`ORIGIN` at `localhost:8787`. Adding `NODE_ENV=development` to `.dev.vars`
-instead lets the env fall back to the dev-only secrets.
+git-ignored `.dev.vars`, fill both secret values (generate them with the
+command in the template), and keep the `RP_ID` and `ORIGIN` it points at
+`localhost:8787`. The template ships no values, so the Worker refuses to boot
+until you fill them in.
 
 The client is served from `dist/client` without HMR; rerun
 `pnpm build:client` (or `pnpm dev:worker`) after client changes. To fire the

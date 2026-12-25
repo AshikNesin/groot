@@ -10,9 +10,10 @@ feature file as the recipe.
   `node .agents/skills/verify-groot/scripts/launch.mjs <run>`, so it has a
   fresh database and uploads folder.
 - `node .agents/skills/verify-groot/scripts/doctor.mjs <run>` exits 0.
-- Seed state: user `demo@example.com` (password `demo@example.com`, name
-  `Demo User`); todos `Learn Drizzle` (done), `Build an API` and `Write tests`
-  (pending); no files, settings or jobs.
+- Seed state: no account until launch creates one through `/api/v1/auth/setup`
+  (name `Verify User`, generated credentials in the run's `tmp/verify-groot/<run>/instance.json`);
+  todos `Learn Drizzle` (done), `Build an API` and `Write tests` (pending); no
+  files, settings or jobs.
 - Never drive an instance this run did not launch, such as the developer's
   `pnpm dev` on port 3000.
 
