@@ -1,15 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { testUser } from "./test-user";
+import { signInWithTestUser } from "./test-user";
 
 test.describe("Todos page (authenticated)", () => {
   test.beforeEach(async ({ page }) => {
-    // Login before each test
-    await page.goto("/login");
-    await page.getByLabel(/email/i).fill(testUser.email);
-    await page.getByLabel(/password/i).fill(testUser.password);
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    // Wait for redirect to a specific page after login
-    await page.waitForURL(/\/(todos|dashboard)/);
+    await signInWithTestUser(page);
   });
 
   test("can view todos page", async ({ page }) => {
