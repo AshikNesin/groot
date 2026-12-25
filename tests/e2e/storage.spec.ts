@@ -2,13 +2,14 @@ import { Buffer } from "node:buffer";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
+import { testUser } from "./test-user";
 
 test.describe("Storage page (authenticated)", () => {
   test.beforeEach(async ({ page }) => {
     // Login before each test
     await page.goto("/login");
-    await page.getByLabel(/email/i).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
+    await page.getByLabel(/email/i).fill(testUser.email);
+    await page.getByLabel(/password/i).fill(testUser.password);
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
     await page.waitForURL(/\/(todos|dashboard)/);
   });

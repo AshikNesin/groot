@@ -31,11 +31,13 @@ programs from scratch.
 `pnpm verify`, here and in the Tests workflow, scans with a pinned gitleaks
 that `scripts/secret-scan.sh` downloads once into `node_modules/.cache/`. If
 the download fails, a local run skips the scan and says so, and CI fails.
-Locally it covers `origin/main..HEAD` plus everything you have not committed.
-In CI it covers the commits each event adds: `origin/<base>..HEAD` on a PR and
-`<before>..HEAD` on a push. When `<before>` is all zeros (a new branch) or is
-not in the checkout (a force-push), the script scans `origin/main..HEAD`. When
-that range is empty, it scans `HEAD` alone.
+Locally it covers `origin/main..HEAD` plus everything you have not committed,
+then scans the whole working tree. In CI it covers the commits each event adds:
+`origin/<base>..HEAD` on a PR and `<before>..HEAD` on a push, then the whole
+working tree. When `<before>` is all zeros (a new branch) or is not in the
+checkout (a force-push), the script scans `origin/main..HEAD`. When that range
+is empty, it scans `HEAD` alone. The working-tree scan catches a credential
+that already existed before the range, including one in an untracked file.
 
 ## Setup
 
@@ -75,8 +77,9 @@ pnpm exec vp staged                              # only the staged checks
   (`password`/`passwd`/`pwd` followed by `=` or `:` and 4+ characters) and
   `generic-secret-assignment` (`secret`, `api_key`, `token`, ... with 8+
   characters).
-- The global allowlist skips `.env.example`, everything under `docs/`, and
-  `*.test.*` / `*.spec.*` files.
+- The global allowlist skips `.env.example`, everything under `docs/`,
+  `*.test.*` / `*.spec.*` files, and `CHANGELOG.md` files (prose false
+  positives of the built-in generic-api-key rule).
 
 For a false positive elsewhere, add a path regex to `paths` under
 `[allowlist]`, or end the line with a `gitleaks:allow` comment.

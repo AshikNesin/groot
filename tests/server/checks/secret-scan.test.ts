@@ -4,9 +4,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-// Stands in for the gitleaks binary: finds LEAK in the commits it is told to scan.
-const GITLEAKS = `for arg; do case $arg in --log-opts=*) range=\${arg#--log-opts=} ;; esac; done
-if git log -p $range | grep -q '^+LEAK'; then echo "leaks found"; exit 1; fi
+// Stands in for the gitleaks binary: finds LEAK in the commits it is told to
+// scan, or anywhere in the working tree when gitleaks is asked to scan `dir`.
+const GITLEAKS = `mode=git; for arg; do case $arg in --log-opts=*) range=\${arg#--log-opts=} ;; dir) mode=dir ;; esac; done
+if [ "$mode" = dir ]; then
+  last=""; for arg; do last=$arg; done
+  if grep -rq --exclude-dir=.git --exclude-dir=node_modules '^LEAK' "$last"; then echo "leaks found"; exit 1; fi
+else
+  if git log -p $range | grep -q '^+LEAK'; then echo "leaks found"; exit 1; fi
+fi
 echo "no leaks found"`;
 const LEAKS_FOUND = "leaks found";
 
@@ -85,7 +91,9 @@ describe("the secret scan among the static gates", () => {
     expect(first.status).toBe(1);
     expect(first.out).toContain(LEAKS_FOUND);
 
-    commit("fixed.ts", "\n");
+    // The fix removes the leaked credential from the working tree too, so the
+    // whole-tree scan passes as well as the new commit range.
+    commit("config.ts", "clean\n");
     stub("pnpm", "exit 0");
     expect(staticGates({ base: leaked, ci: "CI" })).toMatchObject({ status: 0 });
   });
@@ -97,6 +105,26 @@ describe("the secret scan among the static gates", () => {
     const { status, out } = staticGates({ base });
     expect(status).toBe(1);
     expect(out).toContain(LEAKS_FOUND);
+  });
+
+  it("finds a credential that predates the scanned commit range, anywhere in the working tree", () => {
+    installGitleaks();
+    commit("old.ts", "LEAK\n");
+    const base = commit(".gitignore", "node_modules\n");
+    const { status, out } = staticGates({ base });
+    expect(status).toBe(1);
+    expect(out).toContain(LEAKS_FOUND);
+  });
+
+  it("keeps git-ignored local files out of the working-tree scan", () => {
+    installGitleaks();
+    const base = commit(".gitignore", "node_modules\n.env\n/tmp/\n");
+    mkdirSync(path.join(root, "tmp"), { recursive: true });
+    writeFileSync(path.join(root, ".env"), "LEAK=local\n");
+    writeFileSync(path.join(root, "tmp", "leak.txt"), "LEAK\n");
+    const { status, out } = staticGates({ base });
+    expect(status).toBe(0);
+    expect(out.split("\n")).not.toContain(LEAKS_FOUND);
   });
 
   it("is skipped on a machine that cannot download gitleaks, and the last line says so", () => {

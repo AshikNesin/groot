@@ -25,4 +25,13 @@ tags = ["secret", "key"]
 
 # Global allowlist - paths to ignore
 [allowlist]
-paths = ['''^\.env\.example$''', '''^docs/''', '''\.test\.''', '''\.spec\.''']
+# Changelogs quote past commits and rule names in prose; the built-in
+# generic-api-key rule false-positives on a sentence there, and no changelog
+# holds a credential.
+paths = [
+  '''^\.env\.example$''',
+  '''^docs/''',
+  '''\.test\.''',
+  '''\.spec\.''',
+  '''(^|/)CHANGELOG\.md$''',
+]

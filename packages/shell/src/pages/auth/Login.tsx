@@ -13,10 +13,6 @@ import { loginSchema } from "@groot/core/auth/auth.schema";
 import { toast } from "sonner";
 import { LayoutDashboard, ShieldCheck, Zap, ArrowRight, KeyRound, Loader2 } from "lucide-react";
 
-const isDev = import.meta.env.DEV;
-
-const DEMO_CREDENTIALS = { email: "demo@example.com", password: "demo@example.com" }; // gitleaks:allow (dev-only demo account)
-
 // The server's own loginSchema: auth.schema.ts is zod-only, so the client
 // validates with the same rules and messages.
 type LoginValues = z.infer<typeof loginSchema>;
@@ -136,16 +132,9 @@ export function Login() {
           <h1 className={h1Class}>Welcome back</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to your account to continue.</p>
 
-          {isDev && (
-            <div className="mt-6 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">Demo credentials:</span>{" "}
-              demo@example.com / demo@example.com
-            </div>
-          )}
-
           <Form
             schema={loginSchema}
-            defaultValues={isDev ? DEMO_CREDENTIALS : { email: "", password: "" }}
+            defaultValues={{ email: "", password: "" }}
             onSubmit={onSubmit}
             className="mt-6 space-y-4"
           >

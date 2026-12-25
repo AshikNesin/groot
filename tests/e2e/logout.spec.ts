@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { testUser } from "./test-user";
 
 test.describe("Logout (authenticated)", () => {
   test.beforeEach(async ({ page }) => {
     // Login before each test
     await page.goto("/login");
-    await page.getByLabel(/email/i).fill("demo@example.com");
-    await page.getByLabel(/password/i).fill("demo@example.com");
+    await page.getByLabel(/email/i).fill(testUser.email);
+    await page.getByLabel(/password/i).fill(testUser.password);
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
     await page.waitForURL(/\/(todos|dashboard)/);
   });
@@ -13,7 +14,7 @@ test.describe("Logout (authenticated)", () => {
   async function openUserMenu(page: import("@playwright/test").Page) {
     // Sidebar footer trigger: avatar initial + user name + ellipsis icon
     await page
-      .getByRole("button", { name: /demo user/i })
+      .getByRole("button", { name: /e2e user/i })
       .last()
       .click();
   }

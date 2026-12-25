@@ -2,13 +2,21 @@ import { describe, expect, it } from "vite-plus/test";
 import { DEV_DEFAULTS, defaultDatabaseUrl, parseEnv } from "@groot/core/env";
 
 describe("env", () => {
-  it("boots with development defaults when nothing is set", () => {
+  it("boots with generated development secrets when nothing is set", () => {
     const env = parseEnv({});
     expect(env.NODE_ENV).toBe("development");
     expect(env.DATABASE_URL).toBe("file:./data/dev.db");
     expect(env.PORT).toBe(3000);
     expect(env.JWT_SECRET_KEY).toBe(DEV_DEFAULTS.JWT_SECRET_KEY);
     expect(env.ADMIN_AUTH_KEY).toBe(DEV_DEFAULTS.ADMIN_AUTH_KEY);
+  });
+
+  it("generates development secrets instead of hardcoded literals", () => {
+    expect(DEV_DEFAULTS.JWT_SECRET_KEY).toMatch(/^[0-9a-f]{64}$/);
+    expect(DEV_DEFAULTS.ADMIN_AUTH_KEY).toMatch(/^[0-9a-f]{64}$/);
+    expect(DEV_DEFAULTS.JWT_SECRET_KEY).not.toBe(DEV_DEFAULTS.ADMIN_AUTH_KEY);
+    expect(DEV_DEFAULTS.JWT_SECRET_KEY).not.toMatch(/dev-only|change-me/);
+    expect(DEV_DEFAULTS.ADMIN_AUTH_KEY).not.toMatch(/dev-only|change-me/);
   });
 
   it("treats empty strings as unset", () => {
@@ -18,6 +26,14 @@ describe("env", () => {
     expect(env.JWT_SECRET_KEY).toBe(DEV_DEFAULTS.JWT_SECRET_KEY);
   });
 
+  it("keeps explicitly configured secrets", () => {
+    const jwt = "x".repeat(40);
+    const admin = "a-strong-admin-key-with-enough-entropy";
+    const env = parseEnv({ JWT_SECRET_KEY: jwt, ADMIN_AUTH_KEY: admin });
+    expect(env.JWT_SECRET_KEY).toBe(jwt);
+    expect(env.ADMIN_AUTH_KEY).toBe(admin);
+  });
+
   it("coerces and validates values", () => {
     expect(parseEnv({ PORT: "8080" }).PORT).toBe(8080);
     expect(() => parseEnv({ PORT: "nope" })).toThrow(/PORT/);
@@ -25,7 +41,7 @@ describe("env", () => {
     expect(() => parseEnv({ JWT_SECRET_KEY: "short" })).toThrow(/32 characters/);
   });
 
-  it("refuses development fallbacks in production", () => {
+  it("requires explicit secrets in production", () => {
     expect(() => parseEnv({ NODE_ENV: "production" })).toThrow(
       /JWT_SECRET_KEY, ADMIN_AUTH_KEY, ORIGIN$/m,
     );

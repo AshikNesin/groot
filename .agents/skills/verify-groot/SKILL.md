@@ -27,10 +27,13 @@ node .agents/skills/verify-groot/scripts/launch.mjs <run> [--port 3100]
 ```
 
 What it does: creates `tmp/verify-groot/<run>/` with a fresh `app.db` and
-`uploads/`, runs `scripts/seed.ts` against it (all migrations, user
-`demo@example.com` / `demo@example.com`, todos `Learn Drizzle` (done),
-`Build an API`, `Write tests`), then starts `apps/web/src/server/entry.node.ts`
-under tsx in its own process group with `NODE_ENV=development`.
+`uploads/`, runs `scripts/seed.ts` against it (all migrations and todos
+`Learn Drizzle` (done), `Build an API`, `Write tests`), starts
+`apps/web/src/server/entry.node.ts` under tsx in its own process group with
+`NODE_ENV=development`, then creates a fresh admin for the run through
+`POST /api/v1/auth/setup`. The generated email and password are stored in
+`tmp/verify-groot/<run>/instance.json` (`user`), which `drive.mjs` reads to
+sign in; no credential is committed.
 
 It needs **two** free ports: `PORT` for HTTP and `PORT+1` for Vite's HMR
 websocket. If either is taken it refuses and names the owner; pick another
@@ -38,9 +41,9 @@ websocket. If either is taken it refuses and names the owner; pick another
 
 Ready means usable, and launch prints `READY http://localhost:<port>` only
 when all three hold: `/ready` returns `{"ready":true}`, `GET
-/api/v1/auth/setup` reports `needsSetup: false` (the demo user exists), and
-`/login` serves the SPA shell with `/src/client/main.tsx`. It gives up after
-120 s and prints the tail of `tmp/verify-groot/<run>/server.log`.
+/api/v1/auth/setup` reports `needsSetup: false` (the run's account exists),
+and `/login` serves the SPA shell with `/src/client/main.tsx`. It gives up
+after 120 s and prints the tail of `tmp/verify-groot/<run>/server.log`.
 
 The server does **not** reload on code changes. After editing app code,
 clean up and launch again; doctor flags a stale build.
@@ -56,7 +59,8 @@ node .agents/skills/verify-groot/scripts/doctor.mjs <run>
 Read-only (it never logs in, because login is rate limited). Run it first
 whenever anything looks off. It checks that the process group is alive, the
 port is held by a process in this run's group (via `lsof`), `/ready` is ready,
-the demo user is seeded, the run's database file exists, and the checkout's
+the run's account exists (setup closed) and its generated credentials are
+saved in `tmp/verify-groot/<run>/instance.json`, the run's database file exists, and the checkout's
 build id (HEAD plus a hash of uncommitted tracked changes) matches the one
 launched. Exit 0 means drive it; anything else means fix it, or clean up and
 relaunch.
@@ -111,7 +115,7 @@ handles in this app:
   `getByRole("button", { name: "Sign In", exact: true })`.
 - Page headings: `getByRole("heading", { name: "<Page>", level: 1 })`.
 - The sidebar shows only Todos. Reach Storage, Jobs and Settings by URL, the
-  account menu (`getByRole("button", { name: /demo user/i }).last()`), or ⌘K.
+  account menu (`getByRole("button", { name: /verify user/i }).last()`), or ⌘K.
 - Settings shortcut: `mod+,`.
 
 **Chromium.** The driver uses the browser that matches the repo's Playwright.

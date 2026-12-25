@@ -20,7 +20,7 @@ feature end to end.
 | `pnpm check:worker`                                                                                 | Dry-run the Workers bundle into `tmp/worker-build`                                                                          |
 | `pnpm db:generate [--name x]`                                                                       | drizzle-kit: schema diff → `apps/web/drizzle/NNNN_x.sql`, then refreshes `apps/web/drizzle/index.ts` for the Worker         |
 | `pnpm db:migrate` · `pnpm db:migrate:worker`                                                        | Apply migrations to the local SQLite file · to remote D1 ahead of a deploy (optional; the Worker migrates on first request) |
-| `pnpm db:seed`                                                                                      | Demo user + three todos (idempotent; also applies migrations)                                                               |
+| `pnpm db:seed`                                                                                      | Three todos (idempotent; also applies migrations)                                                                           |
 | `pnpm db:studio`                                                                                    | Drizzle Studio on the local database                                                                                        |
 | `pnpm check:tokens` · `check:closure` · `check:coverage` · `check:changesets` · `check:pnpm-policy` | Design tokens · bundle imports are declared deps · test-area ownership coverage · changeset gate · install-hardening policy |
 

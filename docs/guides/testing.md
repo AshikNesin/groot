@@ -184,14 +184,15 @@ config, so the import aliases are the build's own.
 headless when `CI` is set (`playwright test -c playwright.headless.config.ts`
 forces headless with a list reporter). Playwright starts the server itself on
 `http://localhost:3000` against a throwaway database: it deletes
-`data/e2e.db*`, seeds it with `scripts/seed.ts` and runs
+`data/e2e.db*`, seeds its todos with `scripts/seed.ts` and runs
 `tsx watch apps/web/src/server/entry.node.ts` with
-`DATABASE_URL=file:./data/e2e.db`; `tests/e2e/global-setup.ts` runs the same
-`seed()`, so the demo user exists. Your `data/dev.db` is never touched.
+`DATABASE_URL=file:./data/e2e.db`; `tests/e2e/global-setup.ts` then creates a
+fresh admin through `/api/v1/auth/setup` with a random password written to
+`tmp/e2e-user.json`. No credential is committed. Your `data/dev.db` is never
+touched.
 
-Outside CI an already running server on port 3000 is reused (for example
-`pnpm dev`); the specs then run against that server's database.
-CI does not run Playwright.
+Playwright always starts its own server, so stop `pnpm dev` first if it holds
+port 3000. CI does not run Playwright.
 
 ## Continuous integration
 
@@ -224,10 +225,11 @@ that production requires. If your app requires more, list them in your own
 "check:boot": "node scripts/check-pruned-boot.mjs BILLING_URL=https://billing.test"
 ```
 
-The secret scan comes first because it covers only the commits a push adds. It
+The secret scan comes first because it checks the commits a push adds and the
+whole working tree, so a credential that predates the range is caught too. It
 downloads gitleaks once per worktree. When the download fails outside CI, the
-scan is skipped, and the last line of the run says so. In CI (`CI=true`
-or `GITHUB_ACTIONS=true`) a failed download fails the run.
+scan is skipped, and the last line of the run says so. In CI (`CI=true` or
+`GITHUB_ACTIONS=true`) a failed download fails the run.
 
 `pnpm verify` runs the tests with `CI=true`, so a stray `it.only` fails here
 too. Three differences remain:

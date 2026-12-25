@@ -17,17 +17,18 @@ pnpm dev
 ```
 
 Every environment variable has a development default, so no `.env` is needed.
-To override, copy `.env.example` to `.env` (git-ignored); `pnpm dev`,
-`pnpm db:seed`, `pnpm db:migrate` and `entry.node.ts` load it with
-`process.loadEnvFile` when present. Sign in with
-`demo@example.com` / `demo@example.com`.
+Unset development secrets are generated randomly per process. To override,
+copy `.env.example` to `.env` (git-ignored); `pnpm dev`, `pnpm db:seed`,
+`pnpm db:migrate` and `entry.node.ts` load it with `process.loadEnvFile` when
+present. No account is seeded: on a fresh database `/login` sends you to
+`/setup` to create the first user.
 
 ## Environment variables
 
 Validated once at boot by `parseEnv()` in `packages/core/src/env.ts`; the same
 schema runs on Node (`process.env`) and Workers (bindings). Empty strings count
 as unset. In production (`NODE_ENV=production`) the variables marked
-**required** must be set and the development fallbacks are refused.
+**required** must be set; unset secrets are never generated there.
 
 | Variable                                                                                | Dev default                                     | Production                       | Notes                                                                                                                                                                                                 |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,8 +36,8 @@ as unset. In production (`NODE_ENV=production`) the variables marked
 | `DATABASE_URL`                                                                          | `file:./data/dev.db`                            | `file:/data/prod.db` (default)   | Node only; Workers bind D1. `:memory:` is accepted                                                                                                                                                    |
 | `UPLOADS_DIR`                                                                           | `./local/uploads`                               | `/data/uploads` (default)        | Node only; uploads folder. Production default sits beside the database                                                                                                                                |
 | `PORT`                                                                                  | `3000`                                          | injected by the host             | Node only                                                                                                                                                                                             |
-| `JWT_SECRET_KEY`                                                                        | dev-only fallback                               | **required**, ≥ 32 characters    | HS256 signing key                                                                                                                                                                                     |
-| `ADMIN_AUTH_KEY`                                                                        | dev-only fallback                               | **required**, ≥ 32 characters    | Value of the `X-Admin-Auth-Key` header                                                                                                                                                                |
+| `JWT_SECRET_KEY`                                                                        | random per process                              | **required**, ≥ 32 characters    | HS256 signing key                                                                                                                                                                                     |
+| `ADMIN_AUTH_KEY`                                                                        | random per process                              | **required**, ≥ 32 characters    | Value of the `X-Admin-Auth-Key` header; set it in `.env` to use the admin API locally                                                                                                                 |
 | `RP_NAME`                                                                               | `Groot`                                         | optional                         | Passkey display name                                                                                                                                                                                  |
 | `RP_ID`                                                                                 | `ORIGIN`'s hostname                             | optional, defaults from `ORIGIN` | Passkey relying party id; under portless see [Portless & HTTPS](./guides/portless-https.md)                                                                                                           |
 | `ORIGIN`                                                                                | `http://localhost:3000`                         | **required**, `https://…`        | Passkey origin; must be a URL                                                                                                                                                                         |
@@ -112,10 +113,12 @@ in [Background jobs](./features/jobs.md).
 
 ```bash
 BASE=http://localhost:3000   # https://groot.localhost under pnpm dev:portless
+EMAIL=you@example.com        # the account you created at /setup
+PASSWORD=                         # and the password you chose for it
 curl $BASE/health
 TOKEN=$(curl -s -X POST $BASE/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"demo@example.com","password":"demo@example.com"}' | jq -r .data.token)
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | jq -r .data.token)
 curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/todos
 curl -H "Authorization: Bearer $TOKEN" -X POST $BASE/api/v1/jobs \
   -H "Content-Type: application/json" -d '{"jobName":"todo-summary","data":{}}'

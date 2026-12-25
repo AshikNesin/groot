@@ -17,7 +17,7 @@ uploads folder.
 
 ## How to get to it (user POV)
 
-- Account menu (`Demo User` in the sidebar footer), then `Storage`.
+- Account menu (`Verify User` in the sidebar footer), then `Storage`.
 - ⌘K, then type `Storage`.
 - Go to `/storage` directly.
 

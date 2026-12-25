@@ -42,8 +42,13 @@ check(ready.body?.ready === true, "/ready", JSON.stringify(ready.body ?? ready.e
 const setup = await getJson(`${inst.baseURL}/api/v1/auth/setup`);
 check(
   setup.body?.data?.needsSetup === false,
-  "demo user seeded (setup closed)",
+  "run user created (setup closed)",
   JSON.stringify(setup.body ?? setup.error),
+);
+check(
+  Boolean(inst.user?.email && inst.user?.password),
+  "run user credentials saved",
+  inst.user?.email ?? "missing",
 );
 
 check(existsSync(inst.dbFile), "run database exists", inst.dbFile);
