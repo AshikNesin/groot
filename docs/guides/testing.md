@@ -33,21 +33,64 @@ as a child process selects nothing, so name the test file.
 
 ## Server test setup
 
-`tests/server/setup.ts` runs once per test file and boots the app through the
-same `startWebApp()` as the entries, with:
+`tests/server/setup.ts` runs before every test file and boots the app through
+the same `startWebApp()` as the entries, with:
 
 - `NODE_ENV=test`, `DATABASE_URL=":memory:"`, `LOG_LEVEL=silent`
-- `openDatabase(":memory:")`: a fresh database per file with every migration applied
+- a fresh in-memory database per file: a copy of one database per worker that
+  `openDatabase(":memory:")` migrated once (`tests/server/fixtures/test-db.ts`)
 - `memoryStorage()` for uploads
 - `jobs.enabled = false` (a `NODE_ENV=test` default), so nothing runs in the
   background; tests call `runTick()` when they want jobs processed
 
-Files are isolated from each other for free. Within a file, clear what you
-need in `beforeEach` (e.g. `await db.delete(todos)`, `jobRunner.reset()`).
+Within a file, clear what you need in `beforeEach` (e.g. `await db.delete(todos)`,
+`jobRunner.reset()`).
 
 The setup calls two names in the project's own code: `startWebApp(runtime)` in
 `apps/web/src/server/app.ts` and `openDatabase(url)` in
 `apps/web/src/server/db/node.ts`.
+
+## Isolation between files
+
+The `server` project runs with `isolate: false`: each worker loads the app's
+modules once and runs file after file in them, instead of reloading the app for
+every file. What one file leaves in module or process state is there for the
+next file in its worker, so after every file
+`tests/server/fixtures/file-isolation.ts`:
+
+1. Undoes Vitest's own changes: `vi.useRealTimers()`, `vi.unstubAllEnvs()`,
+   `vi.unstubAllGlobals()`, `vi.restoreAllMocks()`.
+2. Stops and resets shared server state: stops `jobRunner`, flushes in-flight
+   job logs, calls `jobRunner.reset()`, clears the error reporter and log
+   scrubber, and restores the logger writer.
+3. Closes the file's database (`closeTestDatabase()`). The next file gets a
+   fresh in-memory copy from the worker's migrated template.
+4. Fails the file if it left behind anything the reset cannot undo:
+   - `process.env` changed without `vi.stubEnv`
+   - a global added without `vi.stubGlobal`
+   - a server, socket, child process, pipe, watcher, signal listener or TTY it
+     opened and did not close
+   - a ref'd timer (`setTimeout`/`setInterval`) it set that is still due
+
+The rules that follow:
+
+- Set env vars with `vi.stubEnv` and globals with `vi.stubGlobal`, never by
+  assignment.
+- Close every server, socket and child process the file opens, in the test or
+  in `afterAll`, and await the close.
+- Clear a timer you race against (`Promise.race([work, timeout])`): put the
+  `clearTimeout` in a `finally`. An unref'd timer does not count, so
+  `AbortSignal.timeout()` after a finished fetch is fine.
+- A file that calls `vi.mock`, `vi.doMock`, `vi.unmock`, `vi.doUnmock`, or
+  `vi.resetModules` — or mutates/audits module-load registries
+  (`listedFeatures()`, `jobRunner.unregistered()`, `defineFeature()`) — runs in
+  the `server:isolated` project, which loads modules per file.
+  `vitest.config.server.ts` discovers module-mock and registry-audit files
+  through `tests/server/fixtures/isolated-suites.ts`, so a new one lands in the
+  right project automatically.
+
+`tests/server/checks/file-isolation.test.ts` runs a probe file for each kind of
+leak through the real setup and checks that each one fails.
 
 ## Helpers
 

@@ -2,7 +2,6 @@ import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createApp, type CreateAppOptions } from "@groot/core/app";
 import { authFeature } from "@groot/core/auth/auth.feature";
-import { setConfig } from "@groot/core/config";
 import { mcpAccountFeature } from "@groot/core/mcp/mcp-account.feature";
 import { mcpFeature } from "@groot/core/mcp/mcp.feature";
 import type { McpCaller } from "@groot/core/mcp/mcp.routes";
@@ -10,10 +9,8 @@ import { passkeyFeature } from "@groot/core/passkey/passkey.feature";
 import { appSettingsFeature } from "@groot/core/settings/app-settings.feature";
 import { storageFeature } from "@groot/core/storage/storage.feature";
 import { jobsFeature } from "@groot/jobs/server/feature";
+import { resetBootConfigToKitDefaults } from "../fixtures/test-db";
 import type { TestApp } from "./client";
-
-// `tests/server/setup.ts` boots the project's own app, so its config is in force until here.
-setConfig();
 
 function createMcpServer(caller: McpCaller): McpServer {
   const server = new McpServer({ name: "kit", version: "1.0.0" });
@@ -41,6 +38,10 @@ function createMcpServer(caller: McpCaller): McpServer {
 export function createTestApp(
   options: Omit<CreateAppOptions, "features" | "routes"> = {},
 ): TestApp {
+  // `tests/server/setup.ts` boots the project's own app, so its config is in
+  // force until the first kit app is created for this file (unless the test
+  // already called `setConfig(overrides)`).
+  resetBootConfigToKitDefaults();
   return createApp({
     ...options,
     features: [

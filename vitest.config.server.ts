@@ -1,12 +1,32 @@
 import { defineConfig } from "vite-plus";
+import { existsSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
+import {
+  MODULE_MOCK,
+  PROCESS_REGISTRY_AUDIT,
+  suitesMatching,
+} from "./tests/server/fixtures/isolated-suites";
 
 const rootDir = path.resolve();
 // Most server test files wait on timers and child processes, not the CPU.
 const WORKERS_PER_CORE = 2;
 // Vitest's own 5 s and 10 s fail correct tests while other agents load the machine.
 const LOADED_MACHINE_TIMEOUT_MS = 60_000;
+
+// Files that mutate process-wide registries without a reset seam (e.g.
+// defineFeature/defineTools adding synthetic features to `listedFeatures()`).
+const REGISTRY_MUTATION_SUITES = ["tests/server/core/feature.test.ts"].filter((file) =>
+  existsSync(path.join(rootDir, file)),
+);
+
+const ISOLATED_SUITES = [
+  ...new Set([
+    ...suitesMatching("tests/server", MODULE_MOCK),
+    ...suitesMatching("tests/server", PROCESS_REGISTRY_AUDIT),
+    ...REGISTRY_MUTATION_SUITES,
+  ]),
+];
 
 // Never reach real services from tests, whatever the shell exports: with real
 // Pushover keys in the environment, notification tests can send actual
@@ -36,12 +56,51 @@ for (const key of [
 export default defineConfig({
   root: ".",
   test: {
-    include: ["tests/server/**/*.test.ts"],
     environment: "node",
     setupFiles: ["./tests/server/setup.ts"],
     maxWorkers: availableParallelism() * WORKERS_PER_CORE,
     testTimeout: LOADED_MACHINE_TIMEOUT_MS,
     hookTimeout: LOADED_MACHINE_TIMEOUT_MS,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "server",
+          include: ["tests/server/**/*.test.ts"],
+          exclude: ISOLATED_SUITES,
+          // Load the app once per worker, not once per file: the setup gives
+          // each file a fresh database copy and fails a file that leaves state
+          // behind (tests/server/fixtures/file-isolation.ts).
+          isolate: false,
+        },
+      },
+      ...(ISOLATED_SUITES.length > 0
+        ? [
+            {
+              extends: true,
+              test: {
+                name: "server:isolated",
+                include: ISOLATED_SUITES,
+              },
+            },
+          ]
+        : []),
+      // Files that each leave one thing behind, so tests/server/checks/
+      // file-isolation.test.ts can watch the setup fail them. Only that test
+      // turns them on.
+      ...(process.env.ISOLATION_PROBES === "1"
+        ? [
+            {
+              extends: true,
+              test: {
+                name: "server:isolation-probes",
+                include: ["tests/server/checks/isolation-probes/*.probe.ts"],
+                isolate: false,
+              },
+            },
+          ]
+        : []),
+    ],
   },
   resolve: {
     alias: {

@@ -5,7 +5,7 @@ import { ErrorState } from "@groot/ui/empty-state";
 import { Skeleton } from "@groot/ui/loading-skeleton";
 import { DataField, DataFields } from "@groot/ui/display";
 import { monoClass } from "@groot/ui/typography";
-import { StatusBadge } from "@groot/ui";
+import { StatusBadge } from "@groot/ui/status-badge";
 import { PageContainer } from "@groot/shell/components/layout/PageContainer";
 import { PageLayout } from "@groot/shell/components/layout/PageLayout";
 import { QueryView } from "@groot/shell/lib/query-view";
