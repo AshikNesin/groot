@@ -271,15 +271,25 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     upload: async (list) => {
       if (list.length > 0) await upload.run(list);
     },
-    createFolder: async (name) => void (await createFolder.run(name)),
-    rename: async (file, newName) => void (await rename.run({ file, newName })),
-    removeFile: async (file) => void (await removeFiles.run([file.key])),
-    removeFolder: async (folder) => void (await removeFolder.run(folder.key)),
+    createFolder: async (name) => {
+      await createFolder.run(name);
+    },
+    rename: async (file, newName) => {
+      await rename.run({ file, newName });
+    },
+    removeFile: async (file) => {
+      await removeFiles.run([file.key]);
+    },
+    removeFolder: async (folder) => {
+      await removeFolder.run(folder.key);
+    },
     view: async (file) => {
       if (onView) onView(file);
       else await view.run(file);
     },
-    download: async (file) => void (await download.run(file)),
+    download: async (file) => {
+      await download.run(file);
+    },
     downloadFolder: (folderKey) => void downloadZip.run(folderKey),
   };
 

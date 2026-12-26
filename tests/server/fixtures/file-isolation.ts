@@ -102,7 +102,7 @@ function stillOpen(open: Opened): string[] {
 
 // Well-known one-time globals installed by runtime/SDK modules on first lazy import.
 const INSTALLED_ON_IMPORT =
-  /^(Symbol\()?(__[a-zA-Z]+|_sentryDebugIds|openai\.node\.[a-zA-Z0-9.]+|opentelemetry\.js\.api\.\d+|undici\.globalDispatcher\.\d+|graceful-fs\.queue|signal-exit emitter)\)?$/;
+  /^(Symbol\()?(__[a-zA-Z]+|_sentryDebugIds|openai\.node\.[a-zA-Z0-9.]+|opentelemetry\.js\.api\.\d+|undici\.globalDispatcher\.\d+|graceful-fs\.queue|signal-exit emitter|vite-plus:raw-config-scope)\)?$/;
 
 type Snapshot = {
   env: Record<string, string | undefined>;
@@ -152,9 +152,9 @@ async function resetAppState(): Promise<void> {
 export function guardFileIsolation(closeDatabase: () => void): void {
   // Touch stdio lazily before the hook starts, so first-write TTY/pipe creation
   // inside a test is not blamed on that file.
-  void process.stdin;
-  void process.stdout;
-  void process.stderr;
+  if (!process.stdin || !process.stdout || !process.stderr) {
+    throw new Error("stdio streams are missing");
+  }
   const before: Snapshot = {
     env: { ...process.env },
     globals: new Set(Reflect.ownKeys(globalThis)),

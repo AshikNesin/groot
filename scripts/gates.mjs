@@ -15,7 +15,7 @@ const staticGates = [
   // First, so it runs on every push. The scan covers only the commits a push
   // adds, so a push that stopped at an earlier gate would never be scanned.
   { name: "Secret scan (gitleaks)", run: "bash scripts/secret-scan.sh" },
-  { name: "Typecheck (server)", run: "pnpm exec tsc --noEmit" },
+  { name: "Typecheck (server)", run: "pnpm exec tsrs --noEmit --fast" },
   { name: "Typecheck (client)", run: "pnpm typecheck:client" },
   { name: "Typecheck (e2e tests)", run: "pnpm typecheck:e2e" },
   { name: "Typecheck coverage", run: "pnpm exec tsx scripts/check-typecheck-coverage.ts" },

@@ -93,7 +93,9 @@ export function usePageQuery<TFetched, T = TFetched, TKey extends QueryKey = Que
 
   return {
     [RESULT]: { data: error && !loaded ? undefined : result.data, error },
-    refetch: async () => void (await result.refetch()),
+    refetch: async () => {
+      await result.refetch();
+    },
     // A getter, so only a page that reads it renders again on every refetch.
     get dataUpdatedAt() {
       return result.dataUpdatedAt;
