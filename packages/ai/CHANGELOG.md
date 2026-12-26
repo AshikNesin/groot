@@ -1,5 +1,27 @@
 # @groot/ai
 
+## 2.0.0
+
+### Major Changes
+
+- [#195](https://github.com/AshikNesin/groot/pull/195) [`f813025`](https://github.com/AshikNesin/groot/commit/f813025cc74b5bd3d2fe9ed78f0c37fbaf1e90fb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `@groot/ai` takes over tiny-agents' provider layer, and `AIClient` is rebuilt on it. New: provider accounts and model rows (`buildProviders`, `createModelCatalog` with roles the app declares, extra provider kinds), a `tiny-ai-gateway` kind that sends `X-App-Name`, model discovery and endpoint detection at `@groot/ai/discovery`, and test calls. PDFs now reach Claude as `document` blocks on every route, `generateObject` forces the tool where the model allows it and reads JSON written as text, and a file the model cannot read is refused before sending.
+  
+  **Breaking:** `new AI({ provider, model, apiKey, baseUrl, headers })` becomes `new AI({ account, model, appName })`. Build the account with `gatewayAccount(env)` or `providerAccount({ kind, baseUrl, apiKey: () => key })`; no key is read from `process.env` any more. `resolveModel`, `@groot/ai/model`, `AnyModel` and the `provider`, `reasoning` and `input` options are gone (pass `model: { upstreamId, reasoning, imageInput }`), `raw()` returns `{ models, model, validateToolCall }`, and `registerFauxProvider` is replaced by `createFauxAI`. pi-ai is pinned to 1.6.0. `@groot/core`'s env gains the optional `TINY_AIGW_BASE_URL` and `TINY_AIGW_API_KEY`.
+
+### Minor Changes
+
+- [#238](https://github.com/AshikNesin/groot/pull/238) [`44ee741`](https://github.com/AshikNesin/groot/commit/44ee7414614a9a301840ce5ee5deafc569fb12f9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - An app can use the tiny-ai-gateway on its tailnet with no configuration. `gatewayAccountOrTailnet(env, { appName, get })` from the new Node-only `@groot/ai/node` uses the gateway env names, else the keyless one it finds; `findTailnetGateway` is the search alone. `gatewayAccount` takes an `appName` that is sent as `X-App-Name` on every call of the account.
+
+### Patch Changes
+
+- [#199](https://github.com/AshikNesin/groot/pull/199) [`5ca3a4a`](https://github.com/AshikNesin/groot/commit/5ca3a4a9dbb060bd18b3fcc60efa71eefedb9c6c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A GPT model that tiny-ai-gateway lists under another provider's name (`reseller/gpt-5.4-mini`) is sent `max_completion_tokens`. It was sent `max_tokens`, which OpenAI answers with a 400.
+
+- [#197](https://github.com/AshikNesin/groot/pull/197) [`cd8c9c3`](https://github.com/AshikNesin/groot/commit/cd8c9c35d6a91434a8070de60deb171babf4f82a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `generateObject` keeps the JSON parse error as the `cause` when a model answers in text that is not JSON.
+
+- [#198](https://github.com/AshikNesin/groot/pull/198) [`8a7d35e`](https://github.com/AshikNesin/groot/commit/8a7d35e36494dbe5e9f014a16e84f408c76567d0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `@groot/ai` is marked free of side effects, so an app that never uses `AIClient` or embeddings no longer bundles the OpenAI SDK (1.1 MB in tiny-agents' server).
+
+- [#196](https://github.com/AshikNesin/groot/pull/196) [`66553c2`](https://github.com/AshikNesin/groot/commit/66553c2722042f22a6fbc4316daaf66082e1ccc9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A PDF for a GPT model is refused before it is sent instead of coming back as a bare 400: `getModelCapabilities` reports images only for GPT models, and `AIClient` sends a document over Chat Completions only to Gemini or where the app's `capabilityRules` allow it. The server tests also clear `TINY_AIGW_BASE_URL` and `TINY_AIGW_API_KEY`, so a gateway in the shell is never called.
+
 ## 1.2.0
 
 ### Minor Changes

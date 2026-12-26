@@ -1,5 +1,204 @@
 # @groot/shell
 
+## 4.0.0
+
+### Major Changes
+
+- [#216](https://github.com/AshikNesin/groot/pull/216) [`39c9c1c`](https://github.com/AshikNesin/groot/commit/39c9c1c5f2a9a3ba5d8b2203eeb6eda4df95671a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A page cannot show a failed or loading request as an empty one. Load data with `usePageQuery` and show it with `<QueryView>`, both from `@groot/shell/lib/query-view`. The query has no `data` to read, and the view requires a loading state, a `subject` that a failure names and, for a list, an empty state. A failure shows the server's message, or the offline sentence, with a Retry button. A failed refetch keeps the data on screen under a line that says so. When the app answers `403`, `404` or `410`, the failure replaces the data. With `neverStale`, any failure does.
+  
+  The Retry button of `ErrorState` is now `RetryButton` (`@groot/ui/empty-state`): when `onRetry` returns a promise, it is busy until the promise settles, ignores a second click and keeps the keyboard focus.
+  
+  Pages that showed nothing, or the wrong thing, on a failed request now say so: Configuration settings ("No settings yet"), the job counts (a skeleton forever), the scheduled jobs (no panel), the queue filter (no button), the job-type picker (an empty menu) and the todo counts ("0 total"). `JobDetail` and the app-connection page report "not found" only when the server says so. A request made while the browser is offline fails at once instead of loading until it is back. The form that adds a passkey now shows while the passkey list loads.
+  
+  **Breaking: hooks return the query, not its data.**
+  
+  | Hook                                                        | Was                                                                         | Now                                                                                                                                                 |
+  | ----------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `useAppSettingsData()`                                      | `settings: AppSetting[]`, `isLoading`, `isError`, `get`                     | `settings` is a `PageQuery`; the other three are gone. For `get(key)`, use `list.find((s) => s.key === key)` on the list that `QueryView` hands you |
+  | `useStorageFiles(folder)`                                   | React Query result                                                          | `PageQuery`                                                                                                                                         |
+  | `useStorageBrowser()`                                       | `files`, `isLoading`, `loadError`, `selection`, `actions.removeSelection()` | `listing` (a `PageQuery`), `selectionIn(files)`, `selectionIn(files).remove()`                                                                      |
+  | `useJobs()`                                                 | `jobs: Job[]`, `total`, `loading`, `error`                                  | `jobs` is a `PageQuery` of `{ jobs, total }`                                                                                                        |
+  | `useJobDetail()`                                            | `job`, `logs`, `loading`, `error`                                           | `PageQuery` of `{ job, logs }`                                                                                                                      |
+  | `useJobStats()`, `useScheduledJobs()`, `useAvailableJobs()` | React Query result, or `string[]`                                           | `PageQuery`                                                                                                                                         |
+  
+  `JobsTable` no longer takes `loading`, `error` and `onErrorRetry`: render it inside a `QueryView`.
+  
+  Upgrade a child project:
+  
+  1. New lint rule R16: `pnpm check` fails on an import of `useQuery`, `useQueries`, `useInfiniteQuery`, their suspense variants or a query observer from `@tanstack/react-query`. Expect one finding for each file that loads data: groot had 9 files with 13 queries. For each one:
+     - replace `useQuery` with `usePageQuery` and return its result from your hook as it is;
+     - replace the `isLoading` / `isError` / `length === 0` branches with `<QueryView query={…} subject="todos" loading={…} empty={…}>{(data) => …}</QueryView>`, one prop for each branch;
+     - move anything computed from `data` into the children function, or into a component it renders.
+  2. `pnpm typecheck` then names each option `usePageQuery` refuses. For `enabled`, move the call into a component that is rendered once the query can run. Drop `initialData`, and any `placeholderData` other than `keepPreviousData`.
+  3. Set `neverStale` on data a person grants something on, such as a consent or a permission.
+  4. An infinite query has no wrapper yet. Import `useInfiniteQuery` in its own statement, under `// oxlint-disable-next-line no-restricted-imports -- <why>`, and render its failed state yourself.
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** the names deprecated in shell 3.0 are gone. Replace each:
+  
+  - `useToastMutation(fn, { success, error, onSuccess })` (`@groot/shell/hooks/useToastMutation`): `useAction(fn, { success, errorTitle, fallback, onSuccess, invalidate })` from `@groot/shell/lib/feedback`. Its `run()` never rejects; check the `ok` of the result.
+  - `useAppSettings()` (`@groot/shell/hooks/useAppSettings`): `useAppSettingsData()` from `@groot/shell/hooks/useAppSettingsData` for the settings, and `useSettingDraft(setting)` from `@groot/shell/hooks/useSettingDraft` for an editor.
+  - `useStorageActions()` (`@groot/shell/pages/storage/hooks/useStorageActions`): `useStorageBrowser()` from `@groot/shell/pages/storage/hooks/useStorageBrowser`.
+  - `handleDownload(filePath, name)` (same module): `actions.download(file)` of `useStorageBrowser()`. Alone, `downloadFile(filePath, name)` from `@groot/shell/pages/storage/hooks/useStorage`, which rejects instead of toasting.
+  - `handleView(filePath)` (same module): `actions.view(file)` of `useStorageBrowser()`. Alone, `viewFile(filePath)` from `@groot/shell/pages/storage/hooks/useStorage`, which rejects instead of toasting.
+  - `ThemeMenu` (`@groot/shell/components/Layout`): the theme picker is in Settings › Appearance and in ⌘K. For a menu of your own, use `useTheme()` and `THEME_OPTIONS` from `@groot/shell/lib/theme`.
+  
+  Import the type `AppSetting` from `@groot/shell/hooks/useAppSettingsData`. The old path still works, and is deprecated.
+
+### Minor Changes
+
+- [#207](https://github.com/AshikNesin/groot/pull/207) [`760373e`](https://github.com/AshikNesin/groot/commit/760373e8521cff359a3218af9d77bb0e731fe034) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A failed action always tells the person.
+  
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and `useRenameFile` (`@groot/shell/pages/storage/hooks/useStorage`) toast a failure; they showed nothing. Their signatures are unchanged and `mutateAsync` still rejects, so drop a failure toast of your own around them. They are deprecated in favour of `useStorageBrowser()` or `useAction`.
+  - An upload that stored only some files names at most three of the others. `failedFiles[].error` in the upload response no longer carries the storage error, which could name a path on the server's disk; the server logs it instead.
+  - While the browser is offline, the hooks above fail at once and say so. They used to wait and send the write on reconnect.
+  - New lint rule R12: `pnpm check` fails on an import of `useMutation` or `MutationObserver` from `@tanstack/react-query`.
+  
+  To upgrade a child project: move each raw `useMutation` to `useAction` from `@groot/shell/lib/feedback`.
+
+- [#211](https://github.com/AshikNesin/groot/pull/211) [`e792241`](https://github.com/AshikNesin/groot/commit/e792241d670f50d2b367dc5a44d800be37decf8d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - One contract per API slice, shared by the server and the client. `apiClient`
+  and plain Hono routers still work, so nothing has to change.
+  
+  - `defineContract("/posts", { … })` from `@groot/core/contract` declares each
+    endpoint's route, request schemas and response schema. `contractRoutes`
+    (`@groot/core/contract-routes`) answers it, and `contractClient`
+    (`@groot/shell/lib/contract-client`) calls it. A wrong path, a wrong body and
+    a missing or renamed response field are type errors. The server parses each
+    answer with its schema, and `z.object()` drops the fields it does not name.
+    `z.custom<T>()` and `z.looseObject()` drop nothing: a `users` row returned
+    through one sends its password hash. An answer that does not match is a `500`.
+    Uploads (`form`), downloads and streams (`returns: bytes`) are covered. ADR
+    0007 has the reasons.
+  - Lint rule R14 fails a `*.schema.ts`, `wire-types.ts` or contract module that
+    imports server code, because the browser bundles it. To upgrade a child
+    project, move the Drizzle tables of any `*.schema.ts` of yours to a
+    `schema.ts`.
+  - The todos slice uses a contract and is the one to copy.
+
+- [#220](https://github.com/AshikNesin/groot/pull/220) [`6d0475a`](https://github.com/AshikNesin/groot/commit/6d0475abce871f1b5a41f2d47988f532e1f604bc) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Auth (`/api/v1/auth`) and passkeys (`/api/v1/passkey`) have one contract each,
+  `authContract` (`@groot/core/auth/auth.schema`) and `passkeyContract`
+  (`@groot/core/passkey/passkey.schema`), which the server answers and the shell
+  calls. The requests, the answers, the cookie, the rate limits and every export
+  are the same as before, so nothing has to change, with two exceptions for code
+  of your own:
+  
+  - `response` in `verifyRegistrationSchema` and `verifyAuthenticationSchema` has
+    the WebAuthn library's type, and was `any`. It is still not checked at run
+    time. Code that reads a field the library does not name stops compiling.
+  - The API sends the fields that the two contracts name. If you added a public
+    field to an account or a passkey in the kit's services, name it there too, or
+    it is left out of the answer.
+
+- [#217](https://github.com/AshikNesin/groot/pull/217) [`06d7139`](https://github.com/AshikNesin/groot/commit/06d71399eeadb8454391d5d25be5b4548c9c4691) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The settings API and the MCP account API (`/api/v1/settings`, `/api/v1/mcp`)
+  each have one contract, `appSettingsContract` and `mcpAccountContract`, which
+  the server answers and the shell calls. The requests, the answers and the
+  routers' exports are the same as before, so nothing has to change.
+  
+  - `mcpAccountApi` (`@groot/shell/services/mcp`) calls the MCP account API, and
+    `mcpService` is deprecated. Replace `mcpService.deleteKey(id)` with
+    `mcpAccountApi.deleteKey({ params: { id } })`, `mcpService.createKey(input)`
+    with `mcpAccountApi.createKey({ body: input })`, and
+    `mcpService.decide(id, approve)` with
+    `mcpAccountApi.decide({ params: { id }, body: { approve } })`.
+
+- [#218](https://github.com/AshikNesin/groot/pull/218) [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The storage API (`/api/v1/storage`) has one contract, `storageContract`
+  (`@groot/core/storage/storage.schema`), which the server answers and
+  `storageApi` calls. The requests, the answers, `storageRoutes` and `storageApi`
+  are the same as before, so nothing has to change. Three calls that the server
+  always refused, `storageApi.deleteFolder` with `""`, `"."` or `".."`, now reject
+  before a request is sent.
+
+- [#239](https://github.com/AshikNesin/groot/pull/239) [`ef665c8`](https://github.com/AshikNesin/groot/commit/ef665c87f5a4949264f80de613622d6079ac2943) Thanks [@AshikNesin](https://github.com/AshikNesin)! - No credential is hardcoded in the repository or its development defaults.
+  
+  - Unset development `JWT_SECRET_KEY` and `ADMIN_AUTH_KEY` values are now
+    generated randomly per process instead of fixed `dev-only-*` literals.
+    Production still requires both to be set. Set them in `.env` for development
+    sessions or admin API keys that survive a restart.
+  - `scripts/seed.ts` seeds only the three todos; no demo account or password is
+    created. On a fresh database `/login` sends you to `/setup` to create your
+    first account.
+  - The login page no longer prefills or displays demo credentials, and
+    `.dev.vars.example` ships empty secret values with generation instructions.
+  - The gitleaks gate also scans the whole working tree, so a credential that
+    predates the pushed commit range or sits in an untracked file fails `pnpm
+    verify`. Changelogs are allowlisted because the built-in generic-api-key rule
+    false-positives on prose there.
+  - E2E tests and the verify-groot harness create a fresh random-password admin
+    through `/api/v1/auth/setup` instead of signing in with a committed demo
+    account.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - UI improvements from tiny-agents:
+  
+  - Browser Back closes an open dialog or command menu instead of leaving the page (`useBackToClose` in `@groot/ui/use-back-to-close`; `Dialog` takes `closeOnBack={false}` to opt out).
+  - `ErrorState` takes `onRetry` for a Retry button; the Storage page shows "Couldn't load files" with Retry instead of an empty folder when the listing fails.
+  - `DialogFooter` takes `start` for secondary actions on its left edge; the job dialogs keep Cancel and Save pinned in the footer while their body scrolls.
+  - The command menu leads with "Best matches" (labels that start with the query) while typing.
+  - Focus rings are solid (`ring-2 ring-ring`) so they meet 3:1 contrast, and `Loading…` has one spelling; `pnpm check:tokens` enforces both.
+  - Dropdown menus are as wide as their items, not their trigger.
+  - Concurrent `checkAuth()` calls share one `/auth/me` request.
+
+### Patch Changes
+
+- [#221](https://github.com/AshikNesin/groot/pull/221) [`bfec0d4`](https://github.com/AshikNesin/groot/commit/bfec0d4ec4b652b730aaffdc44d079275d90ec05) Thanks [@AshikNesin](https://github.com/AshikNesin)! - New lint rule R17: call an API through `contractClient(contract)`, never through
+  `apiClient`. `apiClient.onUnauthorized` stays allowed, and so do tests.
+  
+  In a child project R17 is a warning, so `pnpm check` still passes. It prints one
+  line for each place in your own code that uses `apiClient`. The next major
+  of `groot` makes it an error. In groot itself it is an error now.
+  
+  To upgrade a child project:
+  
+  1. Before that major, move each slice that R17 names, in any order. Write its
+     `defineContract()` in the slice's `*.schema.ts`, answer it with
+     `contractRoutes()`, and replace each `apiClient` call with the function that
+     `contractClient()` gives. `docs/features/todos.md` shows each step.
+  2. A contract cannot send a request header of its own (a step-up token). Keep
+     such a call on `apiClient`, under
+     `// oxlint-disable-next-line repo/no-raw-api-client -- <why>`.
+  
+  If your todos slice, or one copied from it, has `createdAt: z.string()` in its
+  response schema, make it and `updatedAt` `z.string().nullable()`. One row with a
+  date that cannot be read otherwise makes the whole list a `500`. The server
+  typecheck passes before you do, because the sync deletes
+  `tests/server/api/todos.test.ts`, which tested groot's own todos. If you kept a
+  copy of that test, change its `Json` type in the same commit, or the typecheck
+  fails on it:
+  
+  ```ts
+  type Json<T> = T extends Date ? string | null : T;
+  ```
+  
+  When an answer does not match its contract, the `500` carries no cookie that the
+  handler set, so a sign-in that fails this way leaves no session behind.
+  
+  - `POST /auth/logout` clears the session cookie with the attributes it was set
+    with (`HttpOnly`, `SameSite`, and `Secure` in production).
+  - `POST /passkey/login/verify` answers `400` when the credential id in `response`
+    is missing or not text. It was a `500` or a `401`.
+
+- [#208](https://github.com/AshikNesin/groot/pull/208) [`40af159`](https://github.com/AshikNesin/groot/commit/40af15969531f6e4797b84d1c54a6938282c0f41) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm check` fails on a promise nobody awaits, a Drizzle statement included.
+  
+  - `no-floating-promises` (with `checkThenables`) and `no-misused-promises` are
+    on, through Vite+'s type-aware lint. `pnpm check` takes a few seconds longer.
+  - Type-aware linting also turns on other rules as warnings, such as
+    `await-thenable` and `no-array-delete`. A warning does not fail the gate.
+  - `Form` shows a "Something went wrong" toast when `onSubmit` rejects. It used
+    to do nothing. If your `onSubmit` already toasts its own failure, catch the
+    rejection or use `useAction`. Otherwise the person sees two toasts.
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and
+    `useRenameFile` stay pending, and `mutateAsync` settles, only once the listing
+    has refetched.
+  
+  Child projects: `pnpm check` may report existing code. Await or return the
+  promise. Use `void` only for a call that reports its own failure, such as
+  `useAction`'s `run`, React Query's `refetch` or `navigate`.
+
+- [#203](https://github.com/AshikNesin/groot/pull/203) [`ae56f6f`](https://github.com/AshikNesin/groot/commit/ae56f6fd4faea3eff391c835d8e6a71f4d662290) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `PageLayout`'s `actions` wrap onto more rows on narrow screens. With several buttons they ran off the right edge of a phone, out of reach.
+
+- [#244](https://github.com/AshikNesin/groot/pull/244) [`2ba972a`](https://github.com/AshikNesin/groot/commit/2ba972a54707e66a8e34a5c185e26385789a6d35) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Upgrade Vite+ from 1.5.0 to 1.12.0 (Vite 8.4.5, Rolldown 1.5.1, Oxlint 1.99, Oxfmt 0.84, Vitest 5.1.2, tsrs 7.1). Type-aware lint now runs on tsrs, and `pnpm typecheck` uses `tsrs --fast` instead of `tsc`. Storage and query helpers await action results directly, and the fluid shape transition still forces a layout read before it animates.
+- Updated dependencies [[`760373e`](https://github.com/AshikNesin/groot/commit/760373e8521cff359a3218af9d77bb0e731fe034), [`f813025`](https://github.com/AshikNesin/groot/commit/f813025cc74b5bd3d2fe9ed78f0c37fbaf1e90fb), [`e792241`](https://github.com/AshikNesin/groot/commit/e792241d670f50d2b367dc5a44d800be37decf8d), [`2bcf17a`](https://github.com/AshikNesin/groot/commit/2bcf17ac465e7783dc68c3535ffa5a919e1356fb), [`2367dbb`](https://github.com/AshikNesin/groot/commit/2367dbb2975c05b298659efa2823c4faa8410194), [`6d0475a`](https://github.com/AshikNesin/groot/commit/6d0475abce871f1b5a41f2d47988f532e1f604bc), [`bfec0d4`](https://github.com/AshikNesin/groot/commit/bfec0d4ec4b652b730aaffdc44d079275d90ec05), [`06d7139`](https://github.com/AshikNesin/groot/commit/06d71399eeadb8454391d5d25be5b4548c9c4691), [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4), [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9), [`f5c18b6`](https://github.com/AshikNesin/groot/commit/f5c18b606804ccba8df56ba1d35042d838a80262), [`98e4573`](https://github.com/AshikNesin/groot/commit/98e4573332dec3614d5c37482bfc45af96005da8), [`40af159`](https://github.com/AshikNesin/groot/commit/40af15969531f6e4797b84d1c54a6938282c0f41), [`ef665c8`](https://github.com/AshikNesin/groot/commit/ef665c87f5a4949264f80de613622d6079ac2943), [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9), [`71d9754`](https://github.com/AshikNesin/groot/commit/71d975400c951e11dfff71b467c0c4dd9469f4a3), [`39c9c1c`](https://github.com/AshikNesin/groot/commit/39c9c1c5f2a9a3ba5d8b2203eeb6eda4df95671a), [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38), [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38), [`5cadb34`](https://github.com/AshikNesin/groot/commit/5cadb341ecf3a9f511ac3592427d5bbced46bc4b), [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4), [`9fd5e9e`](https://github.com/AshikNesin/groot/commit/9fd5e9ee4df1bc004712eac16613a9d31cd310ab), [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9), [`2ba972a`](https://github.com/AshikNesin/groot/commit/2ba972a54707e66a8e34a5c185e26385789a6d35)]:
+  - @groot/core@3.0.0
+  - @groot/ui@3.0.0
+
 ## 3.3.0
 
 ### Minor Changes

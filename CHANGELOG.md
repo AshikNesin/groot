@@ -1,5 +1,431 @@
 # Changelog
 
+## 3.7.0
+
+### Minor Changes
+
+- [#207](https://github.com/AshikNesin/groot/pull/207) [`760373e`](https://github.com/AshikNesin/groot/commit/760373e8521cff359a3218af9d77bb0e731fe034) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A failed action always tells the person.
+  
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and `useRenameFile` (`@groot/shell/pages/storage/hooks/useStorage`) toast a failure; they showed nothing. Their signatures are unchanged and `mutateAsync` still rejects, so drop a failure toast of your own around them. They are deprecated in favour of `useStorageBrowser()` or `useAction`.
+  - An upload that stored only some files names at most three of the others. `failedFiles[].error` in the upload response no longer carries the storage error, which could name a path on the server's disk; the server logs it instead.
+  - While the browser is offline, the hooks above fail at once and say so. They used to wait and send the write on reconnect.
+  - New lint rule R12: `pnpm check` fails on an import of `useMutation` or `MutationObserver` from `@tanstack/react-query`.
+  
+  To upgrade a child project: move each raw `useMutation` to `useAction` from `@groot/shell/lib/feedback`.
+
+- [#195](https://github.com/AshikNesin/groot/pull/195) [`f813025`](https://github.com/AshikNesin/groot/commit/f813025cc74b5bd3d2fe9ed78f0c37fbaf1e90fb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `@groot/ai` takes over tiny-agents' provider layer, and `AIClient` is rebuilt on it. New: provider accounts and model rows (`buildProviders`, `createModelCatalog` with roles the app declares, extra provider kinds), a `tiny-ai-gateway` kind that sends `X-App-Name`, model discovery and endpoint detection at `@groot/ai/discovery`, and test calls. PDFs now reach Claude as `document` blocks on every route, `generateObject` forces the tool where the model allows it and reads JSON written as text, and a file the model cannot read is refused before sending.
+  
+  **Breaking:** `new AI({ provider, model, apiKey, baseUrl, headers })` becomes `new AI({ account, model, appName })`. Build the account with `gatewayAccount(env)` or `providerAccount({ kind, baseUrl, apiKey: () => key })`; no key is read from `process.env` any more. `resolveModel`, `@groot/ai/model`, `AnyModel` and the `provider`, `reasoning` and `input` options are gone (pass `model: { upstreamId, reasoning, imageInput }`), `raw()` returns `{ models, model, validateToolCall }`, and `registerFauxProvider` is replaced by `createFauxAI`. pi-ai is pinned to 1.6.0. `@groot/core`'s env gains the optional `TINY_AIGW_BASE_URL` and `TINY_AIGW_API_KEY`.
+
+- [#238](https://github.com/AshikNesin/groot/pull/238) [`44ee741`](https://github.com/AshikNesin/groot/commit/44ee7414614a9a301840ce5ee5deafc569fb12f9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - An app can use the tiny-ai-gateway on its tailnet with no configuration. `gatewayAccountOrTailnet(env, { appName, get })` from the new Node-only `@groot/ai/node` uses the gateway env names, else the keyless one it finds; `findTailnetGateway` is the search alone. `gatewayAccount` takes an `appName` that is sent as `X-App-Name` on every call of the account.
+
+- [#211](https://github.com/AshikNesin/groot/pull/211) [`e792241`](https://github.com/AshikNesin/groot/commit/e792241d670f50d2b367dc5a44d800be37decf8d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - One contract per API slice, shared by the server and the client. `apiClient`
+  and plain Hono routers still work, so nothing has to change.
+  
+  - `defineContract("/posts", { … })` from `@groot/core/contract` declares each
+    endpoint's route, request schemas and response schema. `contractRoutes`
+    (`@groot/core/contract-routes`) answers it, and `contractClient`
+    (`@groot/shell/lib/contract-client`) calls it. A wrong path, a wrong body and
+    a missing or renamed response field are type errors. The server parses each
+    answer with its schema, and `z.object()` drops the fields it does not name.
+    `z.custom<T>()` and `z.looseObject()` drop nothing: a `users` row returned
+    through one sends its password hash. An answer that does not match is a `500`.
+    Uploads (`form`), downloads and streams (`returns: bytes`) are covered. ADR
+    0007 has the reasons.
+  - Lint rule R14 fails a `*.schema.ts`, `wire-types.ts` or contract module that
+    imports server code, because the browser bundles it. To upgrade a child
+    project, move the Drizzle tables of any `*.schema.ts` of yours to a
+    `schema.ts`.
+  - The todos slice uses a contract and is the one to copy.
+
+- [#213](https://github.com/AshikNesin/groot/pull/213) [`2bcf17a`](https://github.com/AshikNesin/groot/commit/2bcf17ac465e7783dc68c3535ffa5a919e1356fb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A write no longer trusts an earlier read that another request can outdate.
+  
+  - New `KvStore.update(key, change, ttlMs?)` changes a value based on its current one without losing a racing update. It throws if `change` returns `undefined` or a promise. `KvStore.has` is deprecated: decide with `take`, `add`, `update` or `claim`, and read with `get`.
+  - Of two racing passkey sign-ins that send the same signature count, as a cloned authenticator does, one signs in. Both did.
+  - A login that re-hashes an old password no longer overwrites a password changed meanwhile.
+  - First-run setup inserts one account however many requests race. It used to insert each and delete the losers, and a request that stopped halfway left a second admin.
+  - The loser of a race answers the right error: 409 "User with this email already exists" for one email created twice, 404 for one passkey deleted twice, and 404 for a file deleted while it is copied.
+  - `enqueue` with a `singletonKey` queues the job when the holder of the key finishes meanwhile. It used to throw.
+  - New lint rule R15: `pnpm check` fails when a function reads a table or kv key and then writes it, unless the write's `WHERE` checks more than the row's identity.
+  
+  To upgrade a child project: where R15 fires, put what the read checked in the write's `WHERE`, or add `onConflictDoNothing()` to an insert, and treat an empty `RETURNING` as "someone else got there first". Where the write does not depend on the read, disable the line with `// oxlint-disable-next-line repo/no-read-then-write -- <reason>`. "Writes that depend on a read" in `docs/guides/development.md` has the cases.
+
+- [#214](https://github.com/AshikNesin/groot/pull/214) [`a92b05e`](https://github.com/AshikNesin/groot/commit/a92b05eb30a8f0d4eb4413d3cb5034469934a209) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Groot tests a sync before it releases one.
+  
+  - `pnpm verify:static` has a "Child project" gate. It generates a child project in a temp folder, upgrades it to the working tree with `groot:sync`, and runs the child's static gates and every synced test. In a child project the gate is skipped.
+  - `tests/kit-consumers/**`, `tests/server/fixtures/**` and `tests/e2e/tsconfig.json` sync now. The synced gates and tests read them.
+  - `knip.config.ts` replaces `knip.json` and syncs, so `pnpm check:dead` knows which synced files are used. In a child it does not report unused exports of your `tests/server/helpers.ts`.
+  - `groot:sync` updates a file it did not sync before when your copy is one that groot once shipped. It used to report a conflict, or say nothing in a clone without `refs/groot/baseline`, such as CI. It lists each such file under "Old Copies". A copy with changes of your own stays, and is listed as a conflict, or as "Unconfirmed" where the sync cannot tell whether it is up to date.
+  - The synced tests run the kit on an app of their own (`tests/server/api/kit-app.ts`), so they no longer need the todo demo or your app's routes. Tests of your own pages go in `tests/client-app`, which never syncs.
+  - `groot:sync` writes an added dependency in sorted order in `package.json`. It went last, so `pnpm check` failed on the child's formatting after any sync that added one.
+  - The "Rule table" gate is skipped in a child project. Every lint rule comes from groot, so your `AGENTS.md` need not list them.
+  
+  To upgrade a child project, sync twice, because the first sync still runs your old sync tool:
+  
+  1. Run `pnpm groot:sync` and commit, or merge the PR that `groot-sync.yml` opens. `pnpm typecheck` and `pnpm typecheck:kit` can fail at this point, on old copies of `tests/kit-consumers/consumer.tsx` and `tests/server/fixtures/passkey.ts`.
+  2. Do the same again, or let the workflow open its next PR. It brings the paths that sync now, and both commands pass.
+  3. If you added entries to `knip.json`, move them to `knip.config.ts`. Then delete `knip.json`: nothing reads it.
+  
+  Copies you did not change need nothing. If you changed one of these files, the second sync reports it as a conflict or as unconfirmed. Take groot's copy, then:
+  
+  - `tests/kit-consumers/consumer.tsx` and `tests/kit-consumers/tsconfig.json` compile the kit's public API. Put code of your own in a project that your `typecheck:app` script names.
+  - `tests/server/checks/changesets-gate.test.ts`, `tests/server/checks/kit-exports.test.ts`, `tests/server/checks/typecheck-coverage.test.ts` and `tests/server/scripts/check-runtime-closure.test.ts` test groot's scripts. Move cases of your own to `tests/server/app`.
+  
+  If you keep a synced file at an older groot version on purpose, check the "Old Copies" that the second sync lists. It keeps a file when your git history has a newer groot version of it. It cannot know about a file that was old from your first commit, and replaces it. Restore such a file after the sync, and later syncs leave it alone.
+  
+  Your `tests/server/helpers.ts` stays yours. `tests/server/setup.ts` still needs `startWebApp` from `apps/web/src/server/app.ts` and `openDatabase` from `apps/web/src/server/db/node.ts`.
+
+- [#220](https://github.com/AshikNesin/groot/pull/220) [`6d0475a`](https://github.com/AshikNesin/groot/commit/6d0475abce871f1b5a41f2d47988f532e1f604bc) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Auth (`/api/v1/auth`) and passkeys (`/api/v1/passkey`) have one contract each,
+  `authContract` (`@groot/core/auth/auth.schema`) and `passkeyContract`
+  (`@groot/core/passkey/passkey.schema`), which the server answers and the shell
+  calls. The requests, the answers, the cookie, the rate limits and every export
+  are the same as before, so nothing has to change, with two exceptions for code
+  of your own:
+  
+  - `response` in `verifyRegistrationSchema` and `verifyAuthenticationSchema` has
+    the WebAuthn library's type, and was `any`. It is still not checked at run
+    time. Code that reads a field the library does not name stops compiling.
+  - The API sends the fields that the two contracts name. If you added a public
+    field to an account or a passkey in the kit's services, name it there too, or
+    it is left out of the answer.
+
+- [#219](https://github.com/AshikNesin/groot/pull/219) [`71d9754`](https://github.com/AshikNesin/groot/commit/71d975400c951e11dfff71b467c0c4dd9469f4a3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The jobs API (`/api/v1/jobs`) has one contract, `jobsContract`
+  (`@groot/jobs/server/wire-types`), which `jobRoutes` answers and `jobsApi`
+  calls. Every export of `@groot/jobs` is still there, and the requests and the
+  answers are the same as before, so nothing has to change, with five exceptions
+  at the edges:
+  
+  - `jobsApi` calls with an empty id, `.` or `..` reject before a request is sent.
+    An id or a schedule name with a slash is now encoded.
+  - `jobsApi` calls reject with `NO_DATA` when a success has no data, where they
+    used to resolve. The server always sends data, but a test that stubs one of
+    them with an empty `204` has to answer as the server does, with
+    `{ success: true, data: { success: true } }`.
+  - `GET /jobs/stats` counts only the states in `@groot/jobs/lifecycle`. A row that
+    your code wrote in another state used to add a count of its own.
+  - The API sends the columns that `wire-types.ts` names. If you added a column to
+    the kit's `jobs`, `job_schedules` or `job_logs` table, the typecheck fails
+    there until you name it.
+  - `z.infer<typeof createJobSchema>["data"]` is `JSONType`, and was `unknown`, in
+    `scheduleJobSchema` too. Code that assigns an `unknown` to it stops compiling:
+    parse the value, or cast it to `z.JSONType`.
+
+- [#221](https://github.com/AshikNesin/groot/pull/221) [`bfec0d4`](https://github.com/AshikNesin/groot/commit/bfec0d4ec4b652b730aaffdc44d079275d90ec05) Thanks [@AshikNesin](https://github.com/AshikNesin)! - New lint rule R17: call an API through `contractClient(contract)`, never through
+  `apiClient`. `apiClient.onUnauthorized` stays allowed, and so do tests.
+  
+  In a child project R17 is a warning, so `pnpm check` still passes. It prints one
+  line for each place in your own code that uses `apiClient`. The next major
+  of `groot` makes it an error. In groot itself it is an error now.
+  
+  To upgrade a child project:
+  
+  1. Before that major, move each slice that R17 names, in any order. Write its
+     `defineContract()` in the slice's `*.schema.ts`, answer it with
+     `contractRoutes()`, and replace each `apiClient` call with the function that
+     `contractClient()` gives. `docs/features/todos.md` shows each step.
+  2. A contract cannot send a request header of its own (a step-up token). Keep
+     such a call on `apiClient`, under
+     `// oxlint-disable-next-line repo/no-raw-api-client -- <why>`.
+  
+  If your todos slice, or one copied from it, has `createdAt: z.string()` in its
+  response schema, make it and `updatedAt` `z.string().nullable()`. One row with a
+  date that cannot be read otherwise makes the whole list a `500`. The server
+  typecheck passes before you do, because the sync deletes
+  `tests/server/api/todos.test.ts`, which tested groot's own todos. If you kept a
+  copy of that test, change its `Json` type in the same commit, or the typecheck
+  fails on it:
+  
+  ```ts
+  type Json<T> = T extends Date ? string | null : T;
+  ```
+  
+  When an answer does not match its contract, the `500` carries no cookie that the
+  handler set, so a sign-in that fails this way leaves no session behind.
+  
+  - `POST /auth/logout` clears the session cookie with the attributes it was set
+    with (`HttpOnly`, `SameSite`, and `Secure` in production).
+  - `POST /passkey/login/verify` answers `400` when the credential id in `response`
+    is missing or not text. It was a `500` or a `401`.
+
+- [#217](https://github.com/AshikNesin/groot/pull/217) [`06d7139`](https://github.com/AshikNesin/groot/commit/06d71399eeadb8454391d5d25be5b4548c9c4691) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The settings API and the MCP account API (`/api/v1/settings`, `/api/v1/mcp`)
+  each have one contract, `appSettingsContract` and `mcpAccountContract`, which
+  the server answers and the shell calls. The requests, the answers and the
+  routers' exports are the same as before, so nothing has to change.
+  
+  - `mcpAccountApi` (`@groot/shell/services/mcp`) calls the MCP account API, and
+    `mcpService` is deprecated. Replace `mcpService.deleteKey(id)` with
+    `mcpAccountApi.deleteKey({ params: { id } })`, `mcpService.createKey(input)`
+    with `mcpAccountApi.createKey({ body: input })`, and
+    `mcpService.decide(id, approve)` with
+    `mcpAccountApi.decide({ params: { id }, body: { approve } })`.
+
+- [#218](https://github.com/AshikNesin/groot/pull/218) [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The storage API (`/api/v1/storage`) has one contract, `storageContract`
+  (`@groot/core/storage/storage.schema`), which the server answers and
+  `storageApi` calls. The requests, the answers, `storageRoutes` and `storageApi`
+  are the same as before, so nothing has to change. Three calls that the server
+  always refused, `storageApi.deleteFolder` with `""`, `"."` or `".."`, now reject
+  before a request is sent.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fixes from tiny-agents: `Boom.upstreamFailed` (424) for a failed dependency, and the error handler answers 502/504 as 424, which Cloudflare's proxy passes through instead of replacing with its own page. `RP_ID` now defaults to `ORIGIN`'s hostname, so production needs only `ORIGIN`. Login accepts any non-empty password, so a short wrong one is "invalid credentials", not a length-policy error.
+
+- [#222](https://github.com/AshikNesin/groot/pull/222) [`f5c18b6`](https://github.com/AshikNesin/groot/commit/f5c18b606804ccba8df56ba1d35042d838a80262) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A feature is one declaration. `defineFeature({ name, access, base, routes, jobs, tools })` from `@groot/core/feature` says who may call a slice and names its routes, jobs and MCP tools. `createApp({ features })` mounts each one behind the guard that its `access` names: `"public"`, `"session"` or `"admin"`. Leaving out `access` is a type error. A feature, a job or an MCP tool set (`defineTools()`) that no app lists stops the boot. ADR 0008 has the reasons.
+  
+  The kit's slices are features too: `authFeature`, `passkeyFeature`, `storageFeature`, `appSettingsFeature`, `mcpAccountFeature`, `mcpFeature()` and `jobsFeature`. Every route answers as before. `jobRoutes` is deprecated and works as before. `Contract["base"]` is now typed `` `/${string}` ``, which `defineContract` already asked for.
+  
+  Nothing has to move at once. `createApp({ routes })`, every router export and `registerJobs()` still work, alone or next to `features`. The new lint rule R18 reports `routes` in a `createApp()` call and a route mounted on the app it returns. In a child project it is a warning, so `pnpm check` still passes, and the next major of `groot` makes it an error. To upgrade a child project in one step, or feature by feature:
+  
+  1. In `app.ts`, list the kit features you mount: `const features = [authFeature, passkeyFeature, storageFeature, …]`. Each is next to its router, such as `@groot/core/storage/storage.feature`. Pass them as `createApp({ features: [...features, mcpFeature(features, createMcpServer)] })`. Drop `MCP_OPEN_CORS_PATHS` from `openCorsPaths`, because `mcpFeature` brings it, and drop the routers from `routes(app)`.
+  2. Wrap each router of your own: `export const postsFeature = defineFeature({ name: "posts", access, base: "/posts", routes })`. A router on the guarded `api` sub-app is `"session"`, and one that also ran `requireAdmin` is `"admin"`. A router mounted on `app` itself is `"public"`, with a `path` from the root in place of `base` when it is outside `/api/v1`. Name its unguarded routes in `open`. The boot error lists them, so check that each one is meant to be open before you copy it.
+  3. First give each job a `defineJob()` definition, as this release's notes on typed jobs say. Then list the definitions in the feature's `jobs`, and call `registerJobs(features.flatMap((feature) => feature.jobs))`.
+  4. Turn `registerPostTools(server, caller)` into `export const postTools = defineTools("posts", (server, caller) => { … })`, set it as the feature's `tools`, and drop its call in `mcp/server.ts`.
+  5. Keep a router that has not moved in `routes(app)`. It is mounted before the session guard, so it needs a guard of its own. While that guard covers `/api/v1`, a request to a feature checks the session twice.
+
+- [#237](https://github.com/AshikNesin/groot/pull/237) [`98e4573`](https://github.com/AshikNesin/groot/commit/98e4573332dec3614d5c37482bfc45af96005da8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A public feature names each of its routes that answers a signed-out caller: `defineFeature({ access: "public", open: ["POST /login"], … })`. Every other route of it needs `requireSession`, `requireAdmin` or `adminAuthMiddleware` before it. `createApp()` reads the route table, wildcards and patterns such as `/by/:tag{[a-z]+}` included. It does not boot when a route has no guard and no name in `open`, or when `open` names a route that is not open. So a feature made public by mistake fails the typecheck and every server test, in a child project too.
+  
+  - The boot also refuses two features with one name or one path, and a `base` or `path` that does not start with `/`.
+  - `openRoutes(router)` from `@groot/core/open-routes` lists the routes of any router or app that have no guard before them. Use it in a test of your own app.
+  - `tests/server/core/app-features.test.ts` also finds a feature that no file imports in `packages/<name>/src`, and in `.tsx`, `.mts` and `.cts` files. In a child project it leaves out the kit's packages, because you list only the kit features that you need.
+  - R18 also reports `routes` in an options variable, a spread or a quoted key, and an app reached through a cast, an alias or a namespace import. Only a file named `entry.*` may answer `*`, because it serves the client. In a child project these are warnings, as the rest of R18 is.
+
+- [#212](https://github.com/AshikNesin/groot/pull/212) [`96cebe4`](https://github.com/AshikNesin/groot/commit/96cebe4e7cd0f1b473640cdec93dc1e370890e22) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The kit export guard covers every kit package. `scripts/check-kit-exports.ts` lists each name of each module that a `@groot/*` package's `exports` map reaches, on the base and in the working tree, and fails when a name, a value or an entrypoint is gone, unless the base already marks it `@deprecated` and the branch adds a changeset that names the package `major`. It used to compare `@groot/ui` and `@groot/jobs` only. `scripts/kit-export-removals.json` is for an export that never shipped in a release, and every entry needs a `reason`. Removals are still checked in groot, not in a child project.
+  
+  The guard no longer reads `tests/kit-consumers/consumer.tsx`, so a new entrypoint needs no import there. A child project's copy of that directory does not sync. If "Typecheck coverage" names a kit file after a sync, set `"include": ["./consumer.tsx", "../../packages/*/src"]` in `tests/kit-consumers/tsconfig.json`; the imports that only listed entrypoints can then go.
+
+- [#206](https://github.com/AshikNesin/groot/pull/206) [`5d756e8`](https://github.com/AshikNesin/groot/commit/5d756e8bc04604b118f2984b94361f33d677aeb5) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Two new static gates, and docs that link to the todo files instead of copying
+  them.
+  
+  - `scripts/check-server-routes.ts` fails when `isServerRoute` and
+    `run_worker_first` in `wrangler.jsonc` send different paths to the app. A
+    child project's gate compares its own two files, and passes when it has only
+    one of them.
+  - `scripts/check-env-example.ts` fails when an `envSchema` key is missing from
+    `.env.example`. A child that trimmed its template adds the keys back, commented
+    or not, or lists `.env.example` in `additional_exclusions`.
+  - `.env.example` has `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`.
+  - The feature guides are checklists that point at the todo slice. The R8 lint
+    messages name `@groot/core/database`, the one place to import `db` from.
+
+- [#208](https://github.com/AshikNesin/groot/pull/208) [`40af159`](https://github.com/AshikNesin/groot/commit/40af15969531f6e4797b84d1c54a6938282c0f41) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm check` fails on a promise nobody awaits, a Drizzle statement included.
+  
+  - `no-floating-promises` (with `checkThenables`) and `no-misused-promises` are
+    on, through Vite+'s type-aware lint. `pnpm check` takes a few seconds longer.
+  - Type-aware linting also turns on other rules as warnings, such as
+    `await-thenable` and `no-array-delete`. A warning does not fail the gate.
+  - `Form` shows a "Something went wrong" toast when `onSubmit` rejects. It used
+    to do nothing. If your `onSubmit` already toasts its own failure, catch the
+    rejection or use `useAction`. Otherwise the person sees two toasts.
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and
+    `useRenameFile` stay pending, and `mutateAsync` settles, only once the listing
+    has refetched.
+  
+  Child projects: `pnpm check` may report existing code. Await or return the
+  promise. Use `void` only for a call that reports its own failure, such as
+  `useAction`'s `run`, React Query's `refetch` or `navigate`.
+
+- [#239](https://github.com/AshikNesin/groot/pull/239) [`ef665c8`](https://github.com/AshikNesin/groot/commit/ef665c87f5a4949264f80de613622d6079ac2943) Thanks [@AshikNesin](https://github.com/AshikNesin)! - No credential is hardcoded in the repository or its development defaults.
+  
+  - Unset development `JWT_SECRET_KEY` and `ADMIN_AUTH_KEY` values are now
+    generated randomly per process instead of fixed `dev-only-*` literals.
+    Production still requires both to be set. Set them in `.env` for development
+    sessions or admin API keys that survive a restart.
+  - `scripts/seed.ts` seeds only the three todos; no demo account or password is
+    created. On a fresh database `/login` sends you to `/setup` to create your
+    first account.
+  - The login page no longer prefills or displays demo credentials, and
+    `.dev.vars.example` ships empty secret values with generation instructions.
+  - The gitleaks gate also scans the whole working tree, so a credential that
+    predates the pushed commit range or sits in an untracked file fails `pnpm
+    verify`. Changelogs are allowlisted because the built-in generic-api-key rule
+    false-positives on prose there.
+  - E2E tests and the verify-groot harness create a fresh random-password admin
+    through `/api/v1/auth/setup` instead of signing in with a committed demo
+    account.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Logs can be exported to an OpenTelemetry collector over OTLP/HTTP, turned on by the standard `OTEL_EXPORTER_OTLP_(LOGS_)ENDPOINT` variables (`@groot/core/logger/otlp`, wired into the Node entry). The logger gains `addLogForwarder`, which ships every record the console gets to any other destination. See `docs/guides/log-export.md`.
+
+- [#219](https://github.com/AshikNesin/groot/pull/219) [`71d9754`](https://github.com/AshikNesin/groot/commit/71d975400c951e11dfff71b467c0c4dd9469f4a3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `parseInput(input, schema)` is exported from
+  `@groot/core/utils/controller.utils`. It validates any input the way `parseBody`
+  and `parseQuery` do, with the same `400`. In a handler of `contractRoutes`, use
+  it for a route param that needs a schema, and name the param:
+  `parseInput({ id: params.id }, schema)`. Renaming the param in the contract then
+  fails the typecheck, which `parseParams(c, schema)` cannot do.
+
+- [#216](https://github.com/AshikNesin/groot/pull/216) [`39c9c1c`](https://github.com/AshikNesin/groot/commit/39c9c1c5f2a9a3ba5d8b2203eeb6eda4df95671a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A page cannot show a failed or loading request as an empty one. Load data with `usePageQuery` and show it with `<QueryView>`, both from `@groot/shell/lib/query-view`. The query has no `data` to read, and the view requires a loading state, a `subject` that a failure names and, for a list, an empty state. A failure shows the server's message, or the offline sentence, with a Retry button. A failed refetch keeps the data on screen under a line that says so. When the app answers `403`, `404` or `410`, the failure replaces the data. With `neverStale`, any failure does.
+  
+  The Retry button of `ErrorState` is now `RetryButton` (`@groot/ui/empty-state`): when `onRetry` returns a promise, it is busy until the promise settles, ignores a second click and keeps the keyboard focus.
+  
+  Pages that showed nothing, or the wrong thing, on a failed request now say so: Configuration settings ("No settings yet"), the job counts (a skeleton forever), the scheduled jobs (no panel), the queue filter (no button), the job-type picker (an empty menu) and the todo counts ("0 total"). `JobDetail` and the app-connection page report "not found" only when the server says so. A request made while the browser is offline fails at once instead of loading until it is back. The form that adds a passkey now shows while the passkey list loads.
+  
+  **Breaking: hooks return the query, not its data.**
+  
+  | Hook                                                        | Was                                                                         | Now                                                                                                                                                 |
+  | ----------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `useAppSettingsData()`                                      | `settings: AppSetting[]`, `isLoading`, `isError`, `get`                     | `settings` is a `PageQuery`; the other three are gone. For `get(key)`, use `list.find((s) => s.key === key)` on the list that `QueryView` hands you |
+  | `useStorageFiles(folder)`                                   | React Query result                                                          | `PageQuery`                                                                                                                                         |
+  | `useStorageBrowser()`                                       | `files`, `isLoading`, `loadError`, `selection`, `actions.removeSelection()` | `listing` (a `PageQuery`), `selectionIn(files)`, `selectionIn(files).remove()`                                                                      |
+  | `useJobs()`                                                 | `jobs: Job[]`, `total`, `loading`, `error`                                  | `jobs` is a `PageQuery` of `{ jobs, total }`                                                                                                        |
+  | `useJobDetail()`                                            | `job`, `logs`, `loading`, `error`                                           | `PageQuery` of `{ job, logs }`                                                                                                                      |
+  | `useJobStats()`, `useScheduledJobs()`, `useAvailableJobs()` | React Query result, or `string[]`                                           | `PageQuery`                                                                                                                                         |
+  
+  `JobsTable` no longer takes `loading`, `error` and `onErrorRetry`: render it inside a `QueryView`.
+  
+  Upgrade a child project:
+  
+  1. New lint rule R16: `pnpm check` fails on an import of `useQuery`, `useQueries`, `useInfiniteQuery`, their suspense variants or a query observer from `@tanstack/react-query`. Expect one finding for each file that loads data: groot had 9 files with 13 queries. For each one:
+     - replace `useQuery` with `usePageQuery` and return its result from your hook as it is;
+     - replace the `isLoading` / `isError` / `length === 0` branches with `<QueryView query={…} subject="todos" loading={…} empty={…}>{(data) => …}</QueryView>`, one prop for each branch;
+     - move anything computed from `data` into the children function, or into a component it renders.
+  2. `pnpm typecheck` then names each option `usePageQuery` refuses. For `enabled`, move the call into a component that is rendered once the query can run. Drop `initialData`, and any `placeholderData` other than `keepPreviousData`.
+  3. Set `neverStale` on data a person grants something on, such as a consent or a permission.
+  4. An infinite query has no wrapper yet. Import `useInfiniteQuery` in its own statement, under `// oxlint-disable-next-line no-restricted-imports -- <why>`, and render its failed state yourself.
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** the sign-in, JWT and cookie names deprecated in core 2.2 are gone, and so is the `uploadPaths` option. Replace each:
+  
+  - `login(data)` (`@groot/core/auth/auth.service`): `startSession(c, await authenticate(data))`, with `authenticate` from the same module and `startSession` from `@groot/core/session`.
+  - `createFirstUser(data)` (`@groot/core/auth/auth.service`): `startSession(c, await setupFirstUser(data))`, with `setupFirstUser` from the same module.
+  - `verifyAuthentication({ response })` (`@groot/core/passkey/passkey.service`): `startSession(c, await authenticatePasskey({ response }))`, with `authenticatePasskey` from the same module.
+  - `jwtAuthMiddleware` (`@groot/core/middlewares/jwt-auth.middleware`): `requireSession` from `@groot/core/session`.
+  - `generateToken` (`@groot/core/utils/jwt.utils`): `signSessionToken` from `@groot/core/session/token`.
+  - `verifyToken` (`@groot/core/utils/jwt.utils`): `verifySessionToken` from `@groot/core/session`.
+  - `jwtExpiresInMs` (`@groot/core/utils/jwt.utils`): `sessionLifetimeMs` from `@groot/core/session/token`.
+  - `setAuthCookie` (`@groot/core/utils/auth-cookie.utils`): `startSession` sets the cookie. Alone, `setSessionCookie` from `@groot/core/session/cookie`.
+  - `clearAuthCookie` (`@groot/core/utils/auth-cookie.utils`): `endSession` from `@groot/core/session` clears it. Alone, `clearSessionCookie` from `@groot/core/session/cookie`.
+  - `extractAuthToken` (`@groot/core/utils/auth-cookie.utils`): `requireSession` reads the token. Alone, `readSessionToken` from `@groot/core/session/cookie`.
+  - `createApp({ uploadPaths })`: put `routeBodyLimit(bytes)` from `@groot/core/middlewares/body-limit.middleware` on the upload route.
+  
+  `startSession` returns the `{ token, user }` that the old sign-ins returned. With no request at hand, `issueSession(account)` from `@groot/core/session/token` returns it without setting a cookie. The `skip` argument of `defaultBodyLimit` is now deprecated.
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** the names deprecated in jobs 3.0 are gone. Replace each:
+  
+  - `clearJobHandlers()` (`@groot/jobs/server`): `jobRunner.reset()` from the same module.
+  - `withJobToast(action, successDescription, fallback, onSuccess)` (`@groot/jobs/client/utils`): `useAction(action, { success, fallback, onSuccess })` from `@groot/shell/lib/feedback`, then call its `run()`.
+  - `JobsQueryPatch` (`@groot/jobs/client/constants`): the setters of `useJobsFilter()` from `@groot/jobs/client/useJobsFilter`.
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** the names deprecated in shell 3.0 are gone. Replace each:
+  
+  - `useToastMutation(fn, { success, error, onSuccess })` (`@groot/shell/hooks/useToastMutation`): `useAction(fn, { success, errorTitle, fallback, onSuccess, invalidate })` from `@groot/shell/lib/feedback`. Its `run()` never rejects; check the `ok` of the result.
+  - `useAppSettings()` (`@groot/shell/hooks/useAppSettings`): `useAppSettingsData()` from `@groot/shell/hooks/useAppSettingsData` for the settings, and `useSettingDraft(setting)` from `@groot/shell/hooks/useSettingDraft` for an editor.
+  - `useStorageActions()` (`@groot/shell/pages/storage/hooks/useStorageActions`): `useStorageBrowser()` from `@groot/shell/pages/storage/hooks/useStorageBrowser`.
+  - `handleDownload(filePath, name)` (same module): `actions.download(file)` of `useStorageBrowser()`. Alone, `downloadFile(filePath, name)` from `@groot/shell/pages/storage/hooks/useStorage`, which rejects instead of toasting.
+  - `handleView(filePath)` (same module): `actions.view(file)` of `useStorageBrowser()`. Alone, `viewFile(filePath)` from `@groot/shell/pages/storage/hooks/useStorage`, which rejects instead of toasting.
+  - `ThemeMenu` (`@groot/shell/components/Layout`): the theme picker is in Settings › Appearance and in ⌘K. For a menu of your own, use `useTheme()` and `THEME_OPTIONS` from `@groot/shell/lib/theme`.
+  
+  Import the type `AppSetting` from `@groot/shell/hooks/useAppSettingsData`. The old path still works, and is deprecated.
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** `@groot/ui/command`, deprecated in ui 1.3, is gone, and its ten names also leave the root `@groot/ui`. They are replaced by the command menu, from `@groot/ui/command-menu`, which takes its rows as data:
+  
+  - `Command`: `CommandMenu`, with the rows in `items`.
+  - `CommandDialog`: `CommandMenuDialog` around a `CommandMenu`.
+  - `CommandInput`: `CommandMenuInput`.
+  - `CommandList`: `CommandMenuList`.
+  - `CommandEmpty`: `CommandMenuEmpty`.
+  - `CommandGroup`: the `group` of an item.
+  - `CommandItem`: an entry of `items`, with `onSelect`. For a row of your own, `CommandMenuItem` in the list's `renderItem`.
+  - `CommandShortcut`: the `shortcut` of an item, such as `"mod+p"`.
+  - `CommandSeparator`: nothing. Groups are set apart by their headings.
+  - `CommandFooter`: `CommandMenuFooter`.
+  
+  A searchable picker in a form is `SearchSelect` from `@groot/ui/search-select`, which looks and works as before.
+
+- [#205](https://github.com/AshikNesin/groot/pull/205) [`5cadb34`](https://github.com/AshikNesin/groot/commit/5cadb341ecf3a9f511ac3592427d5bbced46bc4b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Server code that also runs on Workers can no longer use transactions or Node modules by mistake.
+  
+  **Breaking:** `Database`, the type of `db`, no longer has a callable `transaction()`, because D1 has none. Calling it is a type error that names the alternatives. Lint rules R2 (no `node:` imports) and R7 (no transactions) now cover all of `packages/` and `apps/web/src/server/`. Before, R2 covered only `packages/core/src` and R7 only `packages/*/src`.
+  
+  To upgrade:
+  
+  - An app that runs on Workers replaces each `db.transaction()` with one statement, a compare-and-set update or an idempotent retry, and moves `node:` imports to `apps/web/src/server/db/node.ts` or `entry.node.ts`.
+  - An app that runs only on Node deletes `apps/web/src/server/entry.worker.ts`, which lifts R2 and R7 from its server code, and calls the new `nodeDb()` from `@groot/core/database/node` where it called `db.transaction()`.
+  - A package of your own under `packages/` that imports `node:` modules fails R2, even in an app that runs only on Node. Add it to `NODE_FILES` in `scripts/lint/boundaries.ts` as `packages/<name>/**`, or move the code to `apps/web/src/server/`.
+  - A helper that takes `db` as drizzle's `BaseSQLiteDatabase` takes `Database` instead.
+  
+  Some transactions still compile and pass lint, and then fail on D1: one through `db as any`, `db as BaseSQLiteDatabase<...>` or a cast that reaches `$client`, and a raw ``db.run(sql`BEGIN`)``.
+
+- [#218](https://github.com/AshikNesin/groot/pull/218) [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The settings API answers with only what `AppSetting` declares. This matters only
+  for a row that your code wrote to the `APP_SETTING` kv namespace without
+  `@groot/core/settings/app-settings.service`:
+  
+  - A field that `AppSetting` does not declare is left out of the responses.
+  - A row that is not an object (a bare string, number or list), or whose
+    `metadata` is not `{ description?: string, updatedAt: string }`, is left out of
+    `GET /settings` and of the service's `getAll()`, which log an error with its
+    key. `GET /settings/:key` answers `500` for it, and `get()` throws for a row
+    that is not an object. Save the row again with `upsert()`. A row with no
+    `metadata` is still listed.
+
+- [#210](https://github.com/AshikNesin/groot/pull/210) [`d7e560b`](https://github.com/AshikNesin/groot/commit/d7e560bc19f9014a177080c4ce7539dcd7a6bec0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A job has one definition, `defineJob(name, schema, handler)`, which holds its name, the Zod schema of its payload and its handler. Queue it with `definition.enqueue(data)` or `definition.schedule(data, cron)`, both typed from the schema. List every definition in one `registerJobs([...])` call at boot. It throws when a loaded definition is missing, and `tests/server/jobs/registration.test.ts` finds one in a file the app never imports.
+  
+  **Breaking: the jobs API checks what it queues.** `POST /api/v1/jobs` and `POST /api/v1/jobs/schedule` answer `400` `JOB_NOT_REGISTERED` for a name the process did not register. Such a job used to get a `201` and wait forever. They answer `400` `JOB_PAYLOAD_INVALID` for `data` the job's schema refuses. In a process that registers jobs, retry, resume and rerun give the same two answers for the job's name and its stored payload. The dashboard's bulk re-run shows how many jobs were refused and the first reason.
+  
+  The worker parses the stored payload with the same schema before it calls the handler. A row that does not parse, such as one queued by an older release, is `failed` on its first run, without retries, with an error that names the field. A saved schedule whose stored payload does not parse queues a job that fails on every fire, until you replace the schedule.
+  
+  `addJob`, `scheduleJob` and `registerJobHandler` are deprecated. They work as before, and a job registered with `registerJobHandler` has no schema, so its payload is not checked.
+  
+  Upgrade a child project:
+  
+  1. In each `<feature>.jobs.ts`, replace `registerJobHandler(name, handler)` with `defineJob(name, schema, handler)`. A missing payload is parsed as `{}`. Give a field that was optional a `.default()` or `.optional()`, so rows and schedules without it still parse. Neither accepts a stored `null` or a string such as `"30"` for a number, and `z.strictObject()` refuses an extra field. Check the `data` in your `jobs` and `job_schedules` tables, widen the schema where needed, and replace a schedule it refuses.
+  2. In `startWebApp()`, call `registerJobs([...])` once with every definition.
+  3. Replace `addJob(name, data)` with `definition.enqueue(data)`, and `scheduleJob(name, data, cron)` with `definition.schedule(data, cron)`. The new lint rule R13 refuses the three old functions outside `packages/jobs` and `tests/`.
+  4. A process that serves the jobs API must register every job, even one that another process runs.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - UI improvements from tiny-agents:
+  
+  - Browser Back closes an open dialog or command menu instead of leaving the page (`useBackToClose` in `@groot/ui/use-back-to-close`; `Dialog` takes `closeOnBack={false}` to opt out).
+  - `ErrorState` takes `onRetry` for a Retry button; the Storage page shows "Couldn't load files" with Retry instead of an empty folder when the listing fails.
+  - `DialogFooter` takes `start` for secondary actions on its left edge; the job dialogs keep Cancel and Save pinned in the footer while their body scrolls.
+  - The command menu leads with "Best matches" (labels that start with the query) while typing.
+  - Focus rings are solid (`ring-2 ring-ring`) so they meet 3:1 contrast, and `Loading…` has one spelling; `pnpm check:tokens` enforces both.
+  - Dropdown menus are as wide as their items, not their trigger.
+  - Concurrent `checkAuth()` calls share one `/auth/me` request.
+
+- [#209](https://github.com/AshikNesin/groot/pull/209) [`e968303`](https://github.com/AshikNesin/groot/commit/e9683035c376a1c16b0157566914e4e667689c37) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm verify` runs every check the Tests workflow runs, on the working tree with its uncommitted and untracked files, and the workflow runs only `pnpm verify`. New in it: the gitleaks scan, the production build, the runtime dependency closure, the Workers dry run and `pnpm check:boot`, which boots the build with only production dependencies installed. A child project with its own copy of `test.yml` or its own `verify` script replaces its check steps with one `pnpm verify` step and sets `verify` to `node scripts/gates.mjs`; `pnpm check:coverage` names what is left to change. A child project whose server requires more production variables than groot's lists them in its own `check:boot` script, as in `node scripts/check-pruned-boot.mjs BILLING_URL=https://billing.test`. `pnpm verify` replaces `dist`. Outside CI it skips the gitleaks scan, and says so, when gitleaks cannot be downloaded. A server test now has 60 s to finish instead of 5 s, so the suite also passes on a loaded machine.
+
+### Patch Changes
+
+- [#199](https://github.com/AshikNesin/groot/pull/199) [`5ca3a4a`](https://github.com/AshikNesin/groot/commit/5ca3a4a9dbb060bd18b3fcc60efa71eefedb9c6c) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A GPT model that tiny-ai-gateway lists under another provider's name (`reseller/gpt-5.4-mini`) is sent `max_completion_tokens`. It was sent `max_tokens`, which OpenAI answers with a 400.
+
+- [#197](https://github.com/AshikNesin/groot/pull/197) [`cd8c9c3`](https://github.com/AshikNesin/groot/commit/cd8c9c35d6a91434a8070de60deb171babf4f82a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `generateObject` keeps the JSON parse error as the `cause` when a model answers in text that is not JSON.
+
+- [#198](https://github.com/AshikNesin/groot/pull/198) [`8a7d35e`](https://github.com/AshikNesin/groot/commit/8a7d35e36494dbe5e9f014a16e84f408c76567d0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `@groot/ai` is marked free of side effects, so an app that never uses `AIClient` or embeddings no longer bundles the OpenAI SDK (1.1 MB in tiny-agents' server).
+
+- [#202](https://github.com/AshikNesin/groot/pull/202) [`2367dbb`](https://github.com/AshikNesin/groot/commit/2367dbb2975c05b298659efa2823c4faa8410194) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fixes found while syncing a child project.
+  
+  - `SearchSelect` takes an `id`, so a `<label htmlFor>` can name its trigger.
+  - `check:action-pinning` also checks actions in a sub-path of their repo
+    (`gradle/actions/setup-gradle@v4`), which it skipped.
+  - The synced setup tests no longer call the jobs API, which not every child
+    project mounts.
+  - The comments on `CORS_ALLOWED_ORIGINS` and the docs on `logout()` match what
+    the code does.
+
+- [#234](https://github.com/AshikNesin/groot/pull/234) [`d3a7d6d`](https://github.com/AshikNesin/groot/commit/d3a7d6d8eefb2edbe3f38bbc1284c600a71c10a5) Thanks [@AshikNesin](https://github.com/AshikNesin)! - - A job, schedule or job log whose `data` or `output` is not valid JSON reads as
+    the text it holds. One such row made the jobs list a `500` and, once due, stopped
+    the whole queue. A job with a schema now fails alone on such a row. A handler
+    from `registerJobHandler()` gets the text. There is no migration.
+  - R17 also reports `apiClient` when it is destructured or passed on from
+    `import * as api`, named with a string, loaded with `import()`, or re-exported
+    with `export *`. In a child project these are warnings, as the rest of R17 is.
+  
+  If you copied the todos slice, make two changes in your copy:
+  
+  1. In its `*.mcp.ts`, send dates with `toJSON()`, not `toISOString()`. One row with
+     a date that cannot be read otherwise fails the whole list tool.
+  2. In its `*.schema.ts`, add a `.refine()` to the update schema that asks for at
+     least one field. A `PUT` with `{}` is otherwise a `500`.
+
+- [#196](https://github.com/AshikNesin/groot/pull/196) [`66553c2`](https://github.com/AshikNesin/groot/commit/66553c2722042f22a6fbc4316daaf66082e1ccc9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A PDF for a GPT model is refused before it is sent instead of coming back as a bare 400: `getModelCapabilities` reports images only for GPT models, and `AIClient` sends a document over Chat Completions only to Gemini or where the app's `capabilityRules` allow it. The server tests also clear `TINY_AIGW_BASE_URL` and `TINY_AIGW_API_KEY`, so a gateway in the shell is never called.
+
+- [#203](https://github.com/AshikNesin/groot/pull/203) [`ae56f6f`](https://github.com/AshikNesin/groot/commit/ae56f6fd4faea3eff391c835d8e6a71f4d662290) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `PageLayout`'s `actions` wrap onto more rows on narrow screens. With several buttons they ran off the right edge of a phone, out of reach.
+
+- [#235](https://github.com/AshikNesin/groot/pull/235) [`0ab24f4`](https://github.com/AshikNesin/groot/commit/0ab24f4085912d78e8bb755cd70be3bf60382c82) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `groot:sync`, `groot:upstream` and `groot:resolve` know which files the last sync covered.
+  
+  - `groot:sync` records the patterns it ran in `last_sync.rules` of `.groot/boilerplate-sync.json`. When the patterns or your `additional_exclusions` change, it examines only the paths that are new to them. A file that you keep at an older groot version on purpose stays as it is.
+  - `groot:upstream` no longer offers a file that is identical to a version groot shipped, nor one that the last sync did not cover.
+  - `groot:resolve` shows both sides of a file that had no common version. It could take the file for resolved and drop groot's changes.
+  - A checkout with `core.autocrlf=true` no longer turns every file into a local change.
+  - `pnpm typecheck` covers `.groot/` and `scripts/`. A type error in a script of your own now fails it. Your `scripts/seed.ts` is covered only through a file that imports it, as `tests/e2e/global-setup.ts` does.
+
+- [#244](https://github.com/AshikNesin/groot/pull/244) [`2ba972a`](https://github.com/AshikNesin/groot/commit/2ba972a54707e66a8e34a5c185e26385789a6d35) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Upgrade Vite+ from 1.5.0 to 1.12.0 (Vite 8.4.5, Rolldown 1.5.1, Oxlint 1.99, Oxfmt 0.84, Vitest 5.1.2, tsrs 7.1). Type-aware lint now runs on tsrs, and `pnpm typecheck` uses `tsrs --fast` instead of `tsc`. Storage and query helpers await action results directly, and the fluid shape transition still forces a layout read before it animates.
+
 ## 3.6.0
 
 ### Minor Changes
