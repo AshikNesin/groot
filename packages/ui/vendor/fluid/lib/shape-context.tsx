@@ -116,7 +116,8 @@ function ShapeProvider({
   const transitionShape = useCallback((callback: () => void) => {
     const root = document.documentElement;
     root.classList.add("transitioning");
-    void root.offsetHeight;
+    // Reading layout flushes the class change before the callback runs.
+    root.getBoundingClientRect();
     callback();
     if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
     transitionTimeoutRef.current = setTimeout(() => root.classList.remove("transitioning"), 200);

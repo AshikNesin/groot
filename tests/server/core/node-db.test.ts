@@ -8,7 +8,7 @@ import { nodeDb } from "@groot/core/database/node";
 const row = (key: string) => ({ key, value: "1" });
 
 // @ts-expect-error The shared handle cannot start a transaction, because D1 has none.
-void (() => db.transaction(() => 1));
+db.transaction(() => 1);
 
 describe("nodeDb", () => {
   it("runs a sync transaction on the database `db` reads", async () => {

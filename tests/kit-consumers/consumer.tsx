@@ -90,9 +90,9 @@ const handler: JobHandler<{ id: number }, { ok: boolean }> = async (
   job.logger.info({ id: job.data.id }, "fixture handler");
   return { ok: true };
 };
-void handler;
+export const kitHandler = handler;
 const sendOptions: SendJobOptions = { retryLimit: 1, delaySeconds: 5, singletonKey: "fixture" };
-void sendOptions;
+export const kitSendOptions = sendOptions;
 const jobRow: JobRow = {
   id: "0",
   name: "example",
@@ -110,12 +110,12 @@ const jobRow: JobRow = {
   error: null,
   singletonKey: null,
 };
-void jobRow;
+export const kitJobRow = jobRow;
 const runner: JobRunner = jobRunner;
 const transitions: JobTransitions = runner.transitions;
 const rerunCopy: Promise<JobRow> = transitions.apply("0", { type: "rerun" });
 const tickOutcome: Promise<JobRow | null> = transitions.apply(jobRow, { type: "succeed" });
-void [rerunCopy, tickOutcome];
+export const kitTransitions = [rerunCopy, tickOutcome];
 const jobPayload = z.strictObject({ userId: z.number(), dryRun: z.boolean().default(false) });
 export const kitJob: JobDefinition<typeof jobPayload> = defineJob(
   "kit-job",
@@ -131,9 +131,9 @@ const stats: JobStats = {
   cancelled: 0,
 };
 const jobName: JobName = "example.job";
-void jobName;
+export const kitJobName = jobName;
 const response: ApiResponse<JobStats> = { success: true, data: stats };
-void response;
+export const kitResponse = response;
 const engine: string = "sqlite";
 const breadcrumb: Breadcrumb = {
   timestamp: new Date().toISOString(),
@@ -141,11 +141,11 @@ const breadcrumb: Breadcrumb = {
   message: "compiled",
   level: "info",
 };
-void breadcrumb;
+export const kitBreadcrumb = breadcrumb;
 const database: Database = db;
-void database;
+export const kitDatabase = database;
 const userShape: Pick<User, "id" | "email"> = { id: 1, email: "kit@example.com" };
-void userShape;
+export const kitUserShape = userShape;
 const uploaded: FileInfo = {
   key: "tmp/kit.txt",
   name: "kit.txt",
@@ -153,11 +153,11 @@ const uploaded: FileInfo = {
   lastModified: new Date().toISOString(),
   isDirectory: false,
 };
-void uploaded;
+export const kitUploaded = uploaded;
 const wireJobIds: WireJob["id"][] = ["j1"];
 const wireLogLevels: WireJobLog["level"][] = ["info"];
 const wireScheduleCrons: WireJobSchedule["cron"][] = ["* * * * *"];
-void [wireJobIds, wireLogLevels, wireScheduleCrons];
+export const kitWire = [wireJobIds, wireLogLevels, wireScheduleCrons];
 const status: StatusVariant = "info";
 const shellConfig: ShellConfig = {
   brand: { label: "Kit", to: "/" },
@@ -197,7 +197,17 @@ export type KitActionResult = ActionResult<AppSetting>;
 export type AppConfig = CoreConfig;
 export const confirmHookShape: string = typeof useConfirm();
 
-function KitConsumerPage({ children }: { children: ReactNode }) {
+function KitConsumerPage({
+  children,
+  dirty,
+  canCreate,
+  canConfirm,
+}: {
+  children: ReactNode;
+  dirty?: boolean;
+  canCreate?: boolean;
+  canConfirm?: boolean;
+}) {
   return (
     <GrootUIProvider>
       <TooltipProvider>
@@ -214,7 +224,10 @@ function KitConsumerPage({ children }: { children: ReactNode }) {
         >
           <Card>
             <CardContent>
-              <Text variant="title">Kit surface</Text>
+              <Text variant="title">
+                Kit surface {dirty ? "dirty" : "clean"} {canCreate ? "create" : ""}{" "}
+                {canConfirm ? "confirm" : ""}
+              </Text>
               <p className={cn(listRowClass, listRowGridClass)}>
                 <Badge variant="default">fixture</Badge>
                 <StatusBadge status={status} label="compiled" />
@@ -259,11 +272,12 @@ export function KitConsumers() {
     errorTitle: "Create failed",
     fallback: "Unable to create setting",
   });
-  void confirm;
-  void draft.isDirty;
-  void createSetting.run;
   return (
-    <KitConsumerPage>
+    <KitConsumerPage
+      dirty={draft.isDirty}
+      canCreate={typeof createSetting.run === "function"}
+      canConfirm={typeof confirm === "function"}
+    >
       <QueryView
         query={storageFiles}
         loading={<p>Loading</p>}

@@ -170,5 +170,9 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["../../tests/client/setup.ts"],
     alias: aliases,
+    // Worker threads beat the default forks pool on this jsdom suite without
+    // changing isolation. vmThreads is faster still, but `window.top` is not
+    // configurable there, so the consent frame test cannot spy on it.
+    pool: "threads",
   },
 });

@@ -24,7 +24,7 @@ against the index) and skips exactly the content the commit will contain.
 `.vite-hooks/pre-push` runs `pnpm typecheck` (the server, client and e2e
 programs, their tests included) when the push updates a branch. It skips branch deletions and tag-only pushes.
 The typecheck reads the working tree, not the commits you push. It is
-incremental: each program keeps its state in `node_modules/.cache/tsc/`, so a
+incremental: each program keeps its state in `node_modules/.cache/tsrs/`, so a
 push after a small edit rechecks only what changed. `pnpm verify` runs the same
 programs from scratch.
 
