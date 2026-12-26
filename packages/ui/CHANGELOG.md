@@ -1,5 +1,96 @@
 # @groot/ui
 
+## 3.0.0
+
+### Major Changes
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** `@groot/ui/command`, deprecated in ui 1.3, is gone, and its ten names also leave the root `@groot/ui`. They are replaced by the command menu, from `@groot/ui/command-menu`, which takes its rows as data:
+  
+  - `Command`: `CommandMenu`, with the rows in `items`.
+  - `CommandDialog`: `CommandMenuDialog` around a `CommandMenu`.
+  - `CommandInput`: `CommandMenuInput`.
+  - `CommandList`: `CommandMenuList`.
+  - `CommandEmpty`: `CommandMenuEmpty`.
+  - `CommandGroup`: the `group` of an item.
+  - `CommandItem`: an entry of `items`, with `onSelect`. For a row of your own, `CommandMenuItem` in the list's `renderItem`.
+  - `CommandShortcut`: the `shortcut` of an item, such as `"mod+p"`.
+  - `CommandSeparator`: nothing. Groups are set apart by their headings.
+  - `CommandFooter`: `CommandMenuFooter`.
+  
+  A searchable picker in a form is `SearchSelect` from `@groot/ui/search-select`, which looks and works as before.
+
+### Minor Changes
+
+- [#216](https://github.com/AshikNesin/groot/pull/216) [`39c9c1c`](https://github.com/AshikNesin/groot/commit/39c9c1c5f2a9a3ba5d8b2203eeb6eda4df95671a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A page cannot show a failed or loading request as an empty one. Load data with `usePageQuery` and show it with `<QueryView>`, both from `@groot/shell/lib/query-view`. The query has no `data` to read, and the view requires a loading state, a `subject` that a failure names and, for a list, an empty state. A failure shows the server's message, or the offline sentence, with a Retry button. A failed refetch keeps the data on screen under a line that says so. When the app answers `403`, `404` or `410`, the failure replaces the data. With `neverStale`, any failure does.
+  
+  The Retry button of `ErrorState` is now `RetryButton` (`@groot/ui/empty-state`): when `onRetry` returns a promise, it is busy until the promise settles, ignores a second click and keeps the keyboard focus.
+  
+  Pages that showed nothing, or the wrong thing, on a failed request now say so: Configuration settings ("No settings yet"), the job counts (a skeleton forever), the scheduled jobs (no panel), the queue filter (no button), the job-type picker (an empty menu) and the todo counts ("0 total"). `JobDetail` and the app-connection page report "not found" only when the server says so. A request made while the browser is offline fails at once instead of loading until it is back. The form that adds a passkey now shows while the passkey list loads.
+  
+  **Breaking: hooks return the query, not its data.**
+  
+  | Hook                                                        | Was                                                                         | Now                                                                                                                                                 |
+  | ----------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `useAppSettingsData()`                                      | `settings: AppSetting[]`, `isLoading`, `isError`, `get`                     | `settings` is a `PageQuery`; the other three are gone. For `get(key)`, use `list.find((s) => s.key === key)` on the list that `QueryView` hands you |
+  | `useStorageFiles(folder)`                                   | React Query result                                                          | `PageQuery`                                                                                                                                         |
+  | `useStorageBrowser()`                                       | `files`, `isLoading`, `loadError`, `selection`, `actions.removeSelection()` | `listing` (a `PageQuery`), `selectionIn(files)`, `selectionIn(files).remove()`                                                                      |
+  | `useJobs()`                                                 | `jobs: Job[]`, `total`, `loading`, `error`                                  | `jobs` is a `PageQuery` of `{ jobs, total }`                                                                                                        |
+  | `useJobDetail()`                                            | `job`, `logs`, `loading`, `error`                                           | `PageQuery` of `{ job, logs }`                                                                                                                      |
+  | `useJobStats()`, `useScheduledJobs()`, `useAvailableJobs()` | React Query result, or `string[]`                                           | `PageQuery`                                                                                                                                         |
+  
+  `JobsTable` no longer takes `loading`, `error` and `onErrorRetry`: render it inside a `QueryView`.
+  
+  Upgrade a child project:
+  
+  1. New lint rule R16: `pnpm check` fails on an import of `useQuery`, `useQueries`, `useInfiniteQuery`, their suspense variants or a query observer from `@tanstack/react-query`. Expect one finding for each file that loads data: groot had 9 files with 13 queries. For each one:
+     - replace `useQuery` with `usePageQuery` and return its result from your hook as it is;
+     - replace the `isLoading` / `isError` / `length === 0` branches with `<QueryView query={…} subject="todos" loading={…} empty={…}>{(data) => …}</QueryView>`, one prop for each branch;
+     - move anything computed from `data` into the children function, or into a component it renders.
+  2. `pnpm typecheck` then names each option `usePageQuery` refuses. For `enabled`, move the call into a component that is rendered once the query can run. Drop `initialData`, and any `placeholderData` other than `keepPreviousData`.
+  3. Set `neverStale` on data a person grants something on, such as a consent or a permission.
+  4. An infinite query has no wrapper yet. Import `useInfiniteQuery` in its own statement, under `// oxlint-disable-next-line no-restricted-imports -- <why>`, and render its failed state yourself.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - UI improvements from tiny-agents:
+  
+  - Browser Back closes an open dialog or command menu instead of leaving the page (`useBackToClose` in `@groot/ui/use-back-to-close`; `Dialog` takes `closeOnBack={false}` to opt out).
+  - `ErrorState` takes `onRetry` for a Retry button; the Storage page shows "Couldn't load files" with Retry instead of an empty folder when the listing fails.
+  - `DialogFooter` takes `start` for secondary actions on its left edge; the job dialogs keep Cancel and Save pinned in the footer while their body scrolls.
+  - The command menu leads with "Best matches" (labels that start with the query) while typing.
+  - Focus rings are solid (`ring-2 ring-ring`) so they meet 3:1 contrast, and `Loading…` has one spelling; `pnpm check:tokens` enforces both.
+  - Dropdown menus are as wide as their items, not their trigger.
+  - Concurrent `checkAuth()` calls share one `/auth/me` request.
+
+### Patch Changes
+
+- [#202](https://github.com/AshikNesin/groot/pull/202) [`2367dbb`](https://github.com/AshikNesin/groot/commit/2367dbb2975c05b298659efa2823c4faa8410194) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fixes found while syncing a child project.
+  
+  - `SearchSelect` takes an `id`, so a `<label htmlFor>` can name its trigger.
+  - `check:action-pinning` also checks actions in a sub-path of their repo
+    (`gradle/actions/setup-gradle@v4`), which it skipped.
+  - The synced setup tests no longer call the jobs API, which not every child
+    project mounts.
+  - The comments on `CORS_ALLOWED_ORIGINS` and the docs on `logout()` match what
+    the code does.
+
+- [#208](https://github.com/AshikNesin/groot/pull/208) [`40af159`](https://github.com/AshikNesin/groot/commit/40af15969531f6e4797b84d1c54a6938282c0f41) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm check` fails on a promise nobody awaits, a Drizzle statement included.
+  
+  - `no-floating-promises` (with `checkThenables`) and `no-misused-promises` are
+    on, through Vite+'s type-aware lint. `pnpm check` takes a few seconds longer.
+  - Type-aware linting also turns on other rules as warnings, such as
+    `await-thenable` and `no-array-delete`. A warning does not fail the gate.
+  - `Form` shows a "Something went wrong" toast when `onSubmit` rejects. It used
+    to do nothing. If your `onSubmit` already toasts its own failure, catch the
+    rejection or use `useAction`. Otherwise the person sees two toasts.
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and
+    `useRenameFile` stay pending, and `mutateAsync` settles, only once the listing
+    has refetched.
+  
+  Child projects: `pnpm check` may report existing code. Await or return the
+  promise. Use `void` only for a call that reports its own failure, such as
+  `useAction`'s `run`, React Query's `refetch` or `navigate`.
+
+- [#244](https://github.com/AshikNesin/groot/pull/244) [`2ba972a`](https://github.com/AshikNesin/groot/commit/2ba972a54707e66a8e34a5c185e26385789a6d35) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Upgrade Vite+ from 1.5.0 to 1.12.0 (Vite 8.4.5, Rolldown 1.5.1, Oxlint 1.99, Oxfmt 0.84, Vitest 5.1.2, tsrs 7.1). Type-aware lint now runs on tsrs, and `pnpm typecheck` uses `tsrs --fast` instead of `tsc`. Storage and query helpers await action results directly, and the fluid shape transition still forces a layout read before it animates.
+
 ## 2.0.1
 
 ### Patch Changes

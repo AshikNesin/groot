@@ -1,5 +1,156 @@
 # @groot/jobs
 
+## 4.0.0
+
+### Major Changes
+
+- [#216](https://github.com/AshikNesin/groot/pull/216) [`39c9c1c`](https://github.com/AshikNesin/groot/commit/39c9c1c5f2a9a3ba5d8b2203eeb6eda4df95671a) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A page cannot show a failed or loading request as an empty one. Load data with `usePageQuery` and show it with `<QueryView>`, both from `@groot/shell/lib/query-view`. The query has no `data` to read, and the view requires a loading state, a `subject` that a failure names and, for a list, an empty state. A failure shows the server's message, or the offline sentence, with a Retry button. A failed refetch keeps the data on screen under a line that says so. When the app answers `403`, `404` or `410`, the failure replaces the data. With `neverStale`, any failure does.
+  
+  The Retry button of `ErrorState` is now `RetryButton` (`@groot/ui/empty-state`): when `onRetry` returns a promise, it is busy until the promise settles, ignores a second click and keeps the keyboard focus.
+  
+  Pages that showed nothing, or the wrong thing, on a failed request now say so: Configuration settings ("No settings yet"), the job counts (a skeleton forever), the scheduled jobs (no panel), the queue filter (no button), the job-type picker (an empty menu) and the todo counts ("0 total"). `JobDetail` and the app-connection page report "not found" only when the server says so. A request made while the browser is offline fails at once instead of loading until it is back. The form that adds a passkey now shows while the passkey list loads.
+  
+  **Breaking: hooks return the query, not its data.**
+  
+  | Hook                                                        | Was                                                                         | Now                                                                                                                                                 |
+  | ----------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `useAppSettingsData()`                                      | `settings: AppSetting[]`, `isLoading`, `isError`, `get`                     | `settings` is a `PageQuery`; the other three are gone. For `get(key)`, use `list.find((s) => s.key === key)` on the list that `QueryView` hands you |
+  | `useStorageFiles(folder)`                                   | React Query result                                                          | `PageQuery`                                                                                                                                         |
+  | `useStorageBrowser()`                                       | `files`, `isLoading`, `loadError`, `selection`, `actions.removeSelection()` | `listing` (a `PageQuery`), `selectionIn(files)`, `selectionIn(files).remove()`                                                                      |
+  | `useJobs()`                                                 | `jobs: Job[]`, `total`, `loading`, `error`                                  | `jobs` is a `PageQuery` of `{ jobs, total }`                                                                                                        |
+  | `useJobDetail()`                                            | `job`, `logs`, `loading`, `error`                                           | `PageQuery` of `{ job, logs }`                                                                                                                      |
+  | `useJobStats()`, `useScheduledJobs()`, `useAvailableJobs()` | React Query result, or `string[]`                                           | `PageQuery`                                                                                                                                         |
+  
+  `JobsTable` no longer takes `loading`, `error` and `onErrorRetry`: render it inside a `QueryView`.
+  
+  Upgrade a child project:
+  
+  1. New lint rule R16: `pnpm check` fails on an import of `useQuery`, `useQueries`, `useInfiniteQuery`, their suspense variants or a query observer from `@tanstack/react-query`. Expect one finding for each file that loads data: groot had 9 files with 13 queries. For each one:
+     - replace `useQuery` with `usePageQuery` and return its result from your hook as it is;
+     - replace the `isLoading` / `isError` / `length === 0` branches with `<QueryView query={…} subject="todos" loading={…} empty={…}>{(data) => …}</QueryView>`, one prop for each branch;
+     - move anything computed from `data` into the children function, or into a component it renders.
+  2. `pnpm typecheck` then names each option `usePageQuery` refuses. For `enabled`, move the call into a component that is rendered once the query can run. Drop `initialData`, and any `placeholderData` other than `keepPreviousData`.
+  3. Set `neverStale` on data a person grants something on, such as a consent or a permission.
+  4. An infinite query has no wrapper yet. Import `useInfiniteQuery` in its own statement, under `// oxlint-disable-next-line no-restricted-imports -- <why>`, and render its failed state yourself.
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** the names deprecated in jobs 3.0 are gone. Replace each:
+  
+  - `clearJobHandlers()` (`@groot/jobs/server`): `jobRunner.reset()` from the same module.
+  - `withJobToast(action, successDescription, fallback, onSuccess)` (`@groot/jobs/client/utils`): `useAction(action, { success, fallback, onSuccess })` from `@groot/shell/lib/feedback`, then call its `run()`.
+  - `JobsQueryPatch` (`@groot/jobs/client/constants`): the setters of `useJobsFilter()` from `@groot/jobs/client/useJobsFilter`.
+
+- [#210](https://github.com/AshikNesin/groot/pull/210) [`d7e560b`](https://github.com/AshikNesin/groot/commit/d7e560bc19f9014a177080c4ce7539dcd7a6bec0) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A job has one definition, `defineJob(name, schema, handler)`, which holds its name, the Zod schema of its payload and its handler. Queue it with `definition.enqueue(data)` or `definition.schedule(data, cron)`, both typed from the schema. List every definition in one `registerJobs([...])` call at boot. It throws when a loaded definition is missing, and `tests/server/jobs/registration.test.ts` finds one in a file the app never imports.
+  
+  **Breaking: the jobs API checks what it queues.** `POST /api/v1/jobs` and `POST /api/v1/jobs/schedule` answer `400` `JOB_NOT_REGISTERED` for a name the process did not register. Such a job used to get a `201` and wait forever. They answer `400` `JOB_PAYLOAD_INVALID` for `data` the job's schema refuses. In a process that registers jobs, retry, resume and rerun give the same two answers for the job's name and its stored payload. The dashboard's bulk re-run shows how many jobs were refused and the first reason.
+  
+  The worker parses the stored payload with the same schema before it calls the handler. A row that does not parse, such as one queued by an older release, is `failed` on its first run, without retries, with an error that names the field. A saved schedule whose stored payload does not parse queues a job that fails on every fire, until you replace the schedule.
+  
+  `addJob`, `scheduleJob` and `registerJobHandler` are deprecated. They work as before, and a job registered with `registerJobHandler` has no schema, so its payload is not checked.
+  
+  Upgrade a child project:
+  
+  1. In each `<feature>.jobs.ts`, replace `registerJobHandler(name, handler)` with `defineJob(name, schema, handler)`. A missing payload is parsed as `{}`. Give a field that was optional a `.default()` or `.optional()`, so rows and schedules without it still parse. Neither accepts a stored `null` or a string such as `"30"` for a number, and `z.strictObject()` refuses an extra field. Check the `data` in your `jobs` and `job_schedules` tables, widen the schema where needed, and replace a schedule it refuses.
+  2. In `startWebApp()`, call `registerJobs([...])` once with every definition.
+  3. Replace `addJob(name, data)` with `definition.enqueue(data)`, and `scheduleJob(name, data, cron)` with `definition.schedule(data, cron)`. The new lint rule R13 refuses the three old functions outside `packages/jobs` and `tests/`.
+  4. A process that serves the jobs API must register every job, even one that another process runs.
+
+### Minor Changes
+
+- [#219](https://github.com/AshikNesin/groot/pull/219) [`71d9754`](https://github.com/AshikNesin/groot/commit/71d975400c951e11dfff71b467c0c4dd9469f4a3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The jobs API (`/api/v1/jobs`) has one contract, `jobsContract`
+  (`@groot/jobs/server/wire-types`), which `jobRoutes` answers and `jobsApi`
+  calls. Every export of `@groot/jobs` is still there, and the requests and the
+  answers are the same as before, so nothing has to change, with five exceptions
+  at the edges:
+  
+  - `jobsApi` calls with an empty id, `.` or `..` reject before a request is sent.
+    An id or a schedule name with a slash is now encoded.
+  - `jobsApi` calls reject with `NO_DATA` when a success has no data, where they
+    used to resolve. The server always sends data, but a test that stubs one of
+    them with an empty `204` has to answer as the server does, with
+    `{ success: true, data: { success: true } }`.
+  - `GET /jobs/stats` counts only the states in `@groot/jobs/lifecycle`. A row that
+    your code wrote in another state used to add a count of its own.
+  - The API sends the columns that `wire-types.ts` names. If you added a column to
+    the kit's `jobs`, `job_schedules` or `job_logs` table, the typecheck fails
+    there until you name it.
+  - `z.infer<typeof createJobSchema>["data"]` is `JSONType`, and was `unknown`, in
+    `scheduleJobSchema` too. Code that assigns an `unknown` to it stops compiling:
+    parse the value, or cast it to `z.JSONType`.
+
+- [#222](https://github.com/AshikNesin/groot/pull/222) [`f5c18b6`](https://github.com/AshikNesin/groot/commit/f5c18b606804ccba8df56ba1d35042d838a80262) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A feature is one declaration. `defineFeature({ name, access, base, routes, jobs, tools })` from `@groot/core/feature` says who may call a slice and names its routes, jobs and MCP tools. `createApp({ features })` mounts each one behind the guard that its `access` names: `"public"`, `"session"` or `"admin"`. Leaving out `access` is a type error. A feature, a job or an MCP tool set (`defineTools()`) that no app lists stops the boot. ADR 0008 has the reasons.
+  
+  The kit's slices are features too: `authFeature`, `passkeyFeature`, `storageFeature`, `appSettingsFeature`, `mcpAccountFeature`, `mcpFeature()` and `jobsFeature`. Every route answers as before. `jobRoutes` is deprecated and works as before. `Contract["base"]` is now typed `` `/${string}` ``, which `defineContract` already asked for.
+  
+  Nothing has to move at once. `createApp({ routes })`, every router export and `registerJobs()` still work, alone or next to `features`. The new lint rule R18 reports `routes` in a `createApp()` call and a route mounted on the app it returns. In a child project it is a warning, so `pnpm check` still passes, and the next major of `groot` makes it an error. To upgrade a child project in one step, or feature by feature:
+  
+  1. In `app.ts`, list the kit features you mount: `const features = [authFeature, passkeyFeature, storageFeature, …]`. Each is next to its router, such as `@groot/core/storage/storage.feature`. Pass them as `createApp({ features: [...features, mcpFeature(features, createMcpServer)] })`. Drop `MCP_OPEN_CORS_PATHS` from `openCorsPaths`, because `mcpFeature` brings it, and drop the routers from `routes(app)`.
+  2. Wrap each router of your own: `export const postsFeature = defineFeature({ name: "posts", access, base: "/posts", routes })`. A router on the guarded `api` sub-app is `"session"`, and one that also ran `requireAdmin` is `"admin"`. A router mounted on `app` itself is `"public"`, with a `path` from the root in place of `base` when it is outside `/api/v1`. Name its unguarded routes in `open`. The boot error lists them, so check that each one is meant to be open before you copy it.
+  3. First give each job a `defineJob()` definition, as this release's notes on typed jobs say. Then list the definitions in the feature's `jobs`, and call `registerJobs(features.flatMap((feature) => feature.jobs))`.
+  4. Turn `registerPostTools(server, caller)` into `export const postTools = defineTools("posts", (server, caller) => { … })`, set it as the feature's `tools`, and drop its call in `mcp/server.ts`.
+  5. Keep a router that has not moved in `routes(app)`. It is mounted before the session guard, so it needs a guard of its own. While that guard covers `/api/v1`, a request to a feature checks the session twice.
+
+### Patch Changes
+
+- [#213](https://github.com/AshikNesin/groot/pull/213) [`2bcf17a`](https://github.com/AshikNesin/groot/commit/2bcf17ac465e7783dc68c3535ffa5a919e1356fb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A write no longer trusts an earlier read that another request can outdate.
+  
+  - New `KvStore.update(key, change, ttlMs?)` changes a value based on its current one without losing a racing update. It throws if `change` returns `undefined` or a promise. `KvStore.has` is deprecated: decide with `take`, `add`, `update` or `claim`, and read with `get`.
+  - Of two racing passkey sign-ins that send the same signature count, as a cloned authenticator does, one signs in. Both did.
+  - A login that re-hashes an old password no longer overwrites a password changed meanwhile.
+  - First-run setup inserts one account however many requests race. It used to insert each and delete the losers, and a request that stopped halfway left a second admin.
+  - The loser of a race answers the right error: 409 "User with this email already exists" for one email created twice, 404 for one passkey deleted twice, and 404 for a file deleted while it is copied.
+  - `enqueue` with a `singletonKey` queues the job when the holder of the key finishes meanwhile. It used to throw.
+  - New lint rule R15: `pnpm check` fails when a function reads a table or kv key and then writes it, unless the write's `WHERE` checks more than the row's identity.
+  
+  To upgrade a child project: where R15 fires, put what the read checked in the write's `WHERE`, or add `onConflictDoNothing()` to an insert, and treat an empty `RETURNING` as "someone else got there first". Where the write does not depend on the read, disable the line with `// oxlint-disable-next-line repo/no-read-then-write -- <reason>`. "Writes that depend on a read" in `docs/guides/development.md` has the cases.
+
+- [#234](https://github.com/AshikNesin/groot/pull/234) [`d3a7d6d`](https://github.com/AshikNesin/groot/commit/d3a7d6d8eefb2edbe3f38bbc1284c600a71c10a5) Thanks [@AshikNesin](https://github.com/AshikNesin)! - - A job, schedule or job log whose `data` or `output` is not valid JSON reads as
+    the text it holds. One such row made the jobs list a `500` and, once due, stopped
+    the whole queue. A job with a schema now fails alone on such a row. A handler
+    from `registerJobHandler()` gets the text. There is no migration.
+  - R17 also reports `apiClient` when it is destructured or passed on from
+    `import * as api`, named with a string, loaded with `import()`, or re-exported
+    with `export *`. In a child project these are warnings, as the rest of R17 is.
+  
+  If you copied the todos slice, make two changes in your copy:
+  
+  1. In its `*.mcp.ts`, send dates with `toJSON()`, not `toISOString()`. One row with
+     a date that cannot be read otherwise fails the whole list tool.
+  2. In its `*.schema.ts`, add a `.refine()` to the update schema that asks for at
+     least one field. A `PUT` with `{}` is otherwise a `500`.
+
+- [#241](https://github.com/AshikNesin/groot/pull/241) [`1ad4611`](https://github.com/AshikNesin/groot/commit/1ad46112a2f86ea5d0f43f5ea386a7ca042e7c17) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Import `StatusBadge` from `@groot/ui/status-badge` instead of the `@groot/ui` barrel in `JobDetail` and `JobsTable`.
+
+- [#208](https://github.com/AshikNesin/groot/pull/208) [`40af159`](https://github.com/AshikNesin/groot/commit/40af15969531f6e4797b84d1c54a6938282c0f41) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `pnpm check` fails on a promise nobody awaits, a Drizzle statement included.
+  
+  - `no-floating-promises` (with `checkThenables`) and `no-misused-promises` are
+    on, through Vite+'s type-aware lint. `pnpm check` takes a few seconds longer.
+  - Type-aware linting also turns on other rules as warnings, such as
+    `await-thenable` and `no-array-delete`. A warning does not fail the gate.
+  - `Form` shows a "Something went wrong" toast when `onSubmit` rejects. It used
+    to do nothing. If your `onSubmit` already toasts its own failure, catch the
+    rejection or use `useAction`. Otherwise the person sees two toasts.
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and
+    `useRenameFile` stay pending, and `mutateAsync` settles, only once the listing
+    has refetched.
+  
+  Child projects: `pnpm check` may report existing code. Await or return the
+  promise. Use `void` only for a call that reports its own failure, such as
+  `useAction`'s `run`, React Query's `refetch` or `navigate`.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - UI improvements from tiny-agents:
+  
+  - Browser Back closes an open dialog or command menu instead of leaving the page (`useBackToClose` in `@groot/ui/use-back-to-close`; `Dialog` takes `closeOnBack={false}` to opt out).
+  - `ErrorState` takes `onRetry` for a Retry button; the Storage page shows "Couldn't load files" with Retry instead of an empty folder when the listing fails.
+  - `DialogFooter` takes `start` for secondary actions on its left edge; the job dialogs keep Cancel and Save pinned in the footer while their body scrolls.
+  - The command menu leads with "Best matches" (labels that start with the query) while typing.
+  - Focus rings are solid (`ring-2 ring-ring`) so they meet 3:1 contrast, and `Loading…` has one spelling; `pnpm check:tokens` enforces both.
+  - Dropdown menus are as wide as their items, not their trigger.
+  - Concurrent `checkAuth()` calls share one `/auth/me` request.
+- Updated dependencies [[`760373e`](https://github.com/AshikNesin/groot/commit/760373e8521cff359a3218af9d77bb0e731fe034), [`f813025`](https://github.com/AshikNesin/groot/commit/f813025cc74b5bd3d2fe9ed78f0c37fbaf1e90fb), [`e792241`](https://github.com/AshikNesin/groot/commit/e792241d670f50d2b367dc5a44d800be37decf8d), [`2bcf17a`](https://github.com/AshikNesin/groot/commit/2bcf17ac465e7783dc68c3535ffa5a919e1356fb), [`2367dbb`](https://github.com/AshikNesin/groot/commit/2367dbb2975c05b298659efa2823c4faa8410194), [`6d0475a`](https://github.com/AshikNesin/groot/commit/6d0475abce871f1b5a41f2d47988f532e1f604bc), [`bfec0d4`](https://github.com/AshikNesin/groot/commit/bfec0d4ec4b652b730aaffdc44d079275d90ec05), [`06d7139`](https://github.com/AshikNesin/groot/commit/06d71399eeadb8454391d5d25be5b4548c9c4691), [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4), [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9), [`f5c18b6`](https://github.com/AshikNesin/groot/commit/f5c18b606804ccba8df56ba1d35042d838a80262), [`98e4573`](https://github.com/AshikNesin/groot/commit/98e4573332dec3614d5c37482bfc45af96005da8), [`40af159`](https://github.com/AshikNesin/groot/commit/40af15969531f6e4797b84d1c54a6938282c0f41), [`ef665c8`](https://github.com/AshikNesin/groot/commit/ef665c87f5a4949264f80de613622d6079ac2943), [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9), [`ae56f6f`](https://github.com/AshikNesin/groot/commit/ae56f6fd4faea3eff391c835d8e6a71f4d662290), [`71d9754`](https://github.com/AshikNesin/groot/commit/71d975400c951e11dfff71b467c0c4dd9469f4a3), [`39c9c1c`](https://github.com/AshikNesin/groot/commit/39c9c1c5f2a9a3ba5d8b2203eeb6eda4df95671a), [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38), [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38), [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38), [`5cadb34`](https://github.com/AshikNesin/groot/commit/5cadb341ecf3a9f511ac3592427d5bbced46bc4b), [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4), [`9fd5e9e`](https://github.com/AshikNesin/groot/commit/9fd5e9ee4df1bc004712eac16613a9d31cd310ab), [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9), [`2ba972a`](https://github.com/AshikNesin/groot/commit/2ba972a54707e66a8e34a5c185e26385789a6d35)]:
+  - @groot/shell@4.0.0
+  - @groot/core@3.0.0
+  - @groot/ui@3.0.0
+
 ## 3.2.0
 
 ### Minor Changes

@@ -1,5 +1,229 @@
 # @groot/core
 
+## 3.0.0
+
+### Major Changes
+
+- [#215](https://github.com/AshikNesin/groot/pull/215) [`5b25511`](https://github.com/AshikNesin/groot/commit/5b255115dfbd48c1d7f307cc26092e9c97806e38) Thanks [@AshikNesin](https://github.com/AshikNesin)! - **Breaking:** the sign-in, JWT and cookie names deprecated in core 2.2 are gone, and so is the `uploadPaths` option. Replace each:
+  
+  - `login(data)` (`@groot/core/auth/auth.service`): `startSession(c, await authenticate(data))`, with `authenticate` from the same module and `startSession` from `@groot/core/session`.
+  - `createFirstUser(data)` (`@groot/core/auth/auth.service`): `startSession(c, await setupFirstUser(data))`, with `setupFirstUser` from the same module.
+  - `verifyAuthentication({ response })` (`@groot/core/passkey/passkey.service`): `startSession(c, await authenticatePasskey({ response }))`, with `authenticatePasskey` from the same module.
+  - `jwtAuthMiddleware` (`@groot/core/middlewares/jwt-auth.middleware`): `requireSession` from `@groot/core/session`.
+  - `generateToken` (`@groot/core/utils/jwt.utils`): `signSessionToken` from `@groot/core/session/token`.
+  - `verifyToken` (`@groot/core/utils/jwt.utils`): `verifySessionToken` from `@groot/core/session`.
+  - `jwtExpiresInMs` (`@groot/core/utils/jwt.utils`): `sessionLifetimeMs` from `@groot/core/session/token`.
+  - `setAuthCookie` (`@groot/core/utils/auth-cookie.utils`): `startSession` sets the cookie. Alone, `setSessionCookie` from `@groot/core/session/cookie`.
+  - `clearAuthCookie` (`@groot/core/utils/auth-cookie.utils`): `endSession` from `@groot/core/session` clears it. Alone, `clearSessionCookie` from `@groot/core/session/cookie`.
+  - `extractAuthToken` (`@groot/core/utils/auth-cookie.utils`): `requireSession` reads the token. Alone, `readSessionToken` from `@groot/core/session/cookie`.
+  - `createApp({ uploadPaths })`: put `routeBodyLimit(bytes)` from `@groot/core/middlewares/body-limit.middleware` on the upload route.
+  
+  `startSession` returns the `{ token, user }` that the old sign-ins returned. With no request at hand, `issueSession(account)` from `@groot/core/session/token` returns it without setting a cookie. The `skip` argument of `defaultBodyLimit` is now deprecated.
+
+- [#205](https://github.com/AshikNesin/groot/pull/205) [`5cadb34`](https://github.com/AshikNesin/groot/commit/5cadb341ecf3a9f511ac3592427d5bbced46bc4b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Server code that also runs on Workers can no longer use transactions or Node modules by mistake.
+  
+  **Breaking:** `Database`, the type of `db`, no longer has a callable `transaction()`, because D1 has none. Calling it is a type error that names the alternatives. Lint rules R2 (no `node:` imports) and R7 (no transactions) now cover all of `packages/` and `apps/web/src/server/`. Before, R2 covered only `packages/core/src` and R7 only `packages/*/src`.
+  
+  To upgrade:
+  
+  - An app that runs on Workers replaces each `db.transaction()` with one statement, a compare-and-set update or an idempotent retry, and moves `node:` imports to `apps/web/src/server/db/node.ts` or `entry.node.ts`.
+  - An app that runs only on Node deletes `apps/web/src/server/entry.worker.ts`, which lifts R2 and R7 from its server code, and calls the new `nodeDb()` from `@groot/core/database/node` where it called `db.transaction()`.
+  - A package of your own under `packages/` that imports `node:` modules fails R2, even in an app that runs only on Node. Add it to `NODE_FILES` in `scripts/lint/boundaries.ts` as `packages/<name>/**`, or move the code to `apps/web/src/server/`.
+  - A helper that takes `db` as drizzle's `BaseSQLiteDatabase` takes `Database` instead.
+  
+  Some transactions still compile and pass lint, and then fail on D1: one through `db as any`, `db as BaseSQLiteDatabase<...>` or a cast that reaches `$client`, and a raw ``db.run(sql`BEGIN`)``.
+
+### Minor Changes
+
+- [#195](https://github.com/AshikNesin/groot/pull/195) [`f813025`](https://github.com/AshikNesin/groot/commit/f813025cc74b5bd3d2fe9ed78f0c37fbaf1e90fb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `@groot/ai` takes over tiny-agents' provider layer, and `AIClient` is rebuilt on it. New: provider accounts and model rows (`buildProviders`, `createModelCatalog` with roles the app declares, extra provider kinds), a `tiny-ai-gateway` kind that sends `X-App-Name`, model discovery and endpoint detection at `@groot/ai/discovery`, and test calls. PDFs now reach Claude as `document` blocks on every route, `generateObject` forces the tool where the model allows it and reads JSON written as text, and a file the model cannot read is refused before sending.
+  
+  **Breaking:** `new AI({ provider, model, apiKey, baseUrl, headers })` becomes `new AI({ account, model, appName })`. Build the account with `gatewayAccount(env)` or `providerAccount({ kind, baseUrl, apiKey: () => key })`; no key is read from `process.env` any more. `resolveModel`, `@groot/ai/model`, `AnyModel` and the `provider`, `reasoning` and `input` options are gone (pass `model: { upstreamId, reasoning, imageInput }`), `raw()` returns `{ models, model, validateToolCall }`, and `registerFauxProvider` is replaced by `createFauxAI`. pi-ai is pinned to 1.6.0. `@groot/core`'s env gains the optional `TINY_AIGW_BASE_URL` and `TINY_AIGW_API_KEY`.
+
+- [#211](https://github.com/AshikNesin/groot/pull/211) [`e792241`](https://github.com/AshikNesin/groot/commit/e792241d670f50d2b367dc5a44d800be37decf8d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - One contract per API slice, shared by the server and the client. `apiClient`
+  and plain Hono routers still work, so nothing has to change.
+  
+  - `defineContract("/posts", { … })` from `@groot/core/contract` declares each
+    endpoint's route, request schemas and response schema. `contractRoutes`
+    (`@groot/core/contract-routes`) answers it, and `contractClient`
+    (`@groot/shell/lib/contract-client`) calls it. A wrong path, a wrong body and
+    a missing or renamed response field are type errors. The server parses each
+    answer with its schema, and `z.object()` drops the fields it does not name.
+    `z.custom<T>()` and `z.looseObject()` drop nothing: a `users` row returned
+    through one sends its password hash. An answer that does not match is a `500`.
+    Uploads (`form`), downloads and streams (`returns: bytes`) are covered. ADR
+    0007 has the reasons.
+  - Lint rule R14 fails a `*.schema.ts`, `wire-types.ts` or contract module that
+    imports server code, because the browser bundles it. To upgrade a child
+    project, move the Drizzle tables of any `*.schema.ts` of yours to a
+    `schema.ts`.
+  - The todos slice uses a contract and is the one to copy.
+
+- [#213](https://github.com/AshikNesin/groot/pull/213) [`2bcf17a`](https://github.com/AshikNesin/groot/commit/2bcf17ac465e7783dc68c3535ffa5a919e1356fb) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A write no longer trusts an earlier read that another request can outdate.
+  
+  - New `KvStore.update(key, change, ttlMs?)` changes a value based on its current one without losing a racing update. It throws if `change` returns `undefined` or a promise. `KvStore.has` is deprecated: decide with `take`, `add`, `update` or `claim`, and read with `get`.
+  - Of two racing passkey sign-ins that send the same signature count, as a cloned authenticator does, one signs in. Both did.
+  - A login that re-hashes an old password no longer overwrites a password changed meanwhile.
+  - First-run setup inserts one account however many requests race. It used to insert each and delete the losers, and a request that stopped halfway left a second admin.
+  - The loser of a race answers the right error: 409 "User with this email already exists" for one email created twice, 404 for one passkey deleted twice, and 404 for a file deleted while it is copied.
+  - `enqueue` with a `singletonKey` queues the job when the holder of the key finishes meanwhile. It used to throw.
+  - New lint rule R15: `pnpm check` fails when a function reads a table or kv key and then writes it, unless the write's `WHERE` checks more than the row's identity.
+  
+  To upgrade a child project: where R15 fires, put what the read checked in the write's `WHERE`, or add `onConflictDoNothing()` to an insert, and treat an empty `RETURNING` as "someone else got there first". Where the write does not depend on the read, disable the line with `// oxlint-disable-next-line repo/no-read-then-write -- <reason>`. "Writes that depend on a read" in `docs/guides/development.md` has the cases.
+
+- [#220](https://github.com/AshikNesin/groot/pull/220) [`6d0475a`](https://github.com/AshikNesin/groot/commit/6d0475abce871f1b5a41f2d47988f532e1f604bc) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Auth (`/api/v1/auth`) and passkeys (`/api/v1/passkey`) have one contract each,
+  `authContract` (`@groot/core/auth/auth.schema`) and `passkeyContract`
+  (`@groot/core/passkey/passkey.schema`), which the server answers and the shell
+  calls. The requests, the answers, the cookie, the rate limits and every export
+  are the same as before, so nothing has to change, with two exceptions for code
+  of your own:
+  
+  - `response` in `verifyRegistrationSchema` and `verifyAuthenticationSchema` has
+    the WebAuthn library's type, and was `any`. It is still not checked at run
+    time. Code that reads a field the library does not name stops compiling.
+  - The API sends the fields that the two contracts name. If you added a public
+    field to an account or a passkey in the kit's services, name it there too, or
+    it is left out of the answer.
+
+- [#217](https://github.com/AshikNesin/groot/pull/217) [`06d7139`](https://github.com/AshikNesin/groot/commit/06d71399eeadb8454391d5d25be5b4548c9c4691) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The settings API and the MCP account API (`/api/v1/settings`, `/api/v1/mcp`)
+  each have one contract, `appSettingsContract` and `mcpAccountContract`, which
+  the server answers and the shell calls. The requests, the answers and the
+  routers' exports are the same as before, so nothing has to change.
+  
+  - `mcpAccountApi` (`@groot/shell/services/mcp`) calls the MCP account API, and
+    `mcpService` is deprecated. Replace `mcpService.deleteKey(id)` with
+    `mcpAccountApi.deleteKey({ params: { id } })`, `mcpService.createKey(input)`
+    with `mcpAccountApi.createKey({ body: input })`, and
+    `mcpService.decide(id, approve)` with
+    `mcpAccountApi.decide({ params: { id }, body: { approve } })`.
+
+- [#218](https://github.com/AshikNesin/groot/pull/218) [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The storage API (`/api/v1/storage`) has one contract, `storageContract`
+  (`@groot/core/storage/storage.schema`), which the server answers and
+  `storageApi` calls. The requests, the answers, `storageRoutes` and `storageApi`
+  are the same as before, so nothing has to change. Three calls that the server
+  always refused, `storageApi.deleteFolder` with `""`, `"."` or `".."`, now reject
+  before a request is sent.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fixes from tiny-agents: `Boom.upstreamFailed` (424) for a failed dependency, and the error handler answers 502/504 as 424, which Cloudflare's proxy passes through instead of replacing with its own page. `RP_ID` now defaults to `ORIGIN`'s hostname, so production needs only `ORIGIN`. Login accepts any non-empty password, so a short wrong one is "invalid credentials", not a length-policy error.
+
+- [#222](https://github.com/AshikNesin/groot/pull/222) [`f5c18b6`](https://github.com/AshikNesin/groot/commit/f5c18b606804ccba8df56ba1d35042d838a80262) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A feature is one declaration. `defineFeature({ name, access, base, routes, jobs, tools })` from `@groot/core/feature` says who may call a slice and names its routes, jobs and MCP tools. `createApp({ features })` mounts each one behind the guard that its `access` names: `"public"`, `"session"` or `"admin"`. Leaving out `access` is a type error. A feature, a job or an MCP tool set (`defineTools()`) that no app lists stops the boot. ADR 0008 has the reasons.
+  
+  The kit's slices are features too: `authFeature`, `passkeyFeature`, `storageFeature`, `appSettingsFeature`, `mcpAccountFeature`, `mcpFeature()` and `jobsFeature`. Every route answers as before. `jobRoutes` is deprecated and works as before. `Contract["base"]` is now typed `` `/${string}` ``, which `defineContract` already asked for.
+  
+  Nothing has to move at once. `createApp({ routes })`, every router export and `registerJobs()` still work, alone or next to `features`. The new lint rule R18 reports `routes` in a `createApp()` call and a route mounted on the app it returns. In a child project it is a warning, so `pnpm check` still passes, and the next major of `groot` makes it an error. To upgrade a child project in one step, or feature by feature:
+  
+  1. In `app.ts`, list the kit features you mount: `const features = [authFeature, passkeyFeature, storageFeature, …]`. Each is next to its router, such as `@groot/core/storage/storage.feature`. Pass them as `createApp({ features: [...features, mcpFeature(features, createMcpServer)] })`. Drop `MCP_OPEN_CORS_PATHS` from `openCorsPaths`, because `mcpFeature` brings it, and drop the routers from `routes(app)`.
+  2. Wrap each router of your own: `export const postsFeature = defineFeature({ name: "posts", access, base: "/posts", routes })`. A router on the guarded `api` sub-app is `"session"`, and one that also ran `requireAdmin` is `"admin"`. A router mounted on `app` itself is `"public"`, with a `path` from the root in place of `base` when it is outside `/api/v1`. Name its unguarded routes in `open`. The boot error lists them, so check that each one is meant to be open before you copy it.
+  3. First give each job a `defineJob()` definition, as this release's notes on typed jobs say. Then list the definitions in the feature's `jobs`, and call `registerJobs(features.flatMap((feature) => feature.jobs))`.
+  4. Turn `registerPostTools(server, caller)` into `export const postTools = defineTools("posts", (server, caller) => { … })`, set it as the feature's `tools`, and drop its call in `mcp/server.ts`.
+  5. Keep a router that has not moved in `routes(app)`. It is mounted before the session guard, so it needs a guard of its own. While that guard covers `/api/v1`, a request to a feature checks the session twice.
+
+- [#237](https://github.com/AshikNesin/groot/pull/237) [`98e4573`](https://github.com/AshikNesin/groot/commit/98e4573332dec3614d5c37482bfc45af96005da8) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A public feature names each of its routes that answers a signed-out caller: `defineFeature({ access: "public", open: ["POST /login"], … })`. Every other route of it needs `requireSession`, `requireAdmin` or `adminAuthMiddleware` before it. `createApp()` reads the route table, wildcards and patterns such as `/by/:tag{[a-z]+}` included. It does not boot when a route has no guard and no name in `open`, or when `open` names a route that is not open. So a feature made public by mistake fails the typecheck and every server test, in a child project too.
+  
+  - The boot also refuses two features with one name or one path, and a `base` or `path` that does not start with `/`.
+  - `openRoutes(router)` from `@groot/core/open-routes` lists the routes of any router or app that have no guard before them. Use it in a test of your own app.
+  - `tests/server/core/app-features.test.ts` also finds a feature that no file imports in `packages/<name>/src`, and in `.tsx`, `.mts` and `.cts` files. In a child project it leaves out the kit's packages, because you list only the kit features that you need.
+  - R18 also reports `routes` in an options variable, a spread or a quoted key, and an app reached through a cast, an alias or a namespace import. Only a file named `entry.*` may answer `*`, because it serves the client. In a child project these are warnings, as the rest of R18 is.
+
+- [#239](https://github.com/AshikNesin/groot/pull/239) [`ef665c8`](https://github.com/AshikNesin/groot/commit/ef665c87f5a4949264f80de613622d6079ac2943) Thanks [@AshikNesin](https://github.com/AshikNesin)! - No credential is hardcoded in the repository or its development defaults.
+  
+  - Unset development `JWT_SECRET_KEY` and `ADMIN_AUTH_KEY` values are now
+    generated randomly per process instead of fixed `dev-only-*` literals.
+    Production still requires both to be set. Set them in `.env` for development
+    sessions or admin API keys that survive a restart.
+  - `scripts/seed.ts` seeds only the three todos; no demo account or password is
+    created. On a fresh database `/login` sends you to `/setup` to create your
+    first account.
+  - The login page no longer prefills or displays demo credentials, and
+    `.dev.vars.example` ships empty secret values with generation instructions.
+  - The gitleaks gate also scans the whole working tree, so a credential that
+    predates the pushed commit range or sits in an untracked file fails `pnpm
+    verify`. Changelogs are allowlisted because the built-in generic-api-key rule
+    false-positives on prose there.
+  - E2E tests and the verify-groot harness create a fresh random-password admin
+    through `/api/v1/auth/setup` instead of signing in with a committed demo
+    account.
+
+- [#193](https://github.com/AshikNesin/groot/pull/193) [`7edf016`](https://github.com/AshikNesin/groot/commit/7edf016c4b2fce20c2166a67b7db04f6cf89aef9) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Logs can be exported to an OpenTelemetry collector over OTLP/HTTP, turned on by the standard `OTEL_EXPORTER_OTLP_(LOGS_)ENDPOINT` variables (`@groot/core/logger/otlp`, wired into the Node entry). The logger gains `addLogForwarder`, which ships every record the console gets to any other destination. See `docs/guides/log-export.md`.
+
+- [#219](https://github.com/AshikNesin/groot/pull/219) [`71d9754`](https://github.com/AshikNesin/groot/commit/71d975400c951e11dfff71b467c0c4dd9469f4a3) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `parseInput(input, schema)` is exported from
+  `@groot/core/utils/controller.utils`. It validates any input the way `parseBody`
+  and `parseQuery` do, with the same `400`. In a handler of `contractRoutes`, use
+  it for a route param that needs a schema, and name the param:
+  `parseInput({ id: params.id }, schema)`. Renaming the param in the contract then
+  fails the typecheck, which `parseParams(c, schema)` cannot do.
+
+- [#218](https://github.com/AshikNesin/groot/pull/218) [`73f30a7`](https://github.com/AshikNesin/groot/commit/73f30a71de7638e7c00da50cc7ee3bd1e27f69f4) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The settings API answers with only what `AppSetting` declares. This matters only
+  for a row that your code wrote to the `APP_SETTING` kv namespace without
+  `@groot/core/settings/app-settings.service`:
+  
+  - A field that `AppSetting` does not declare is left out of the responses.
+  - A row that is not an object (a bare string, number or list), or whose
+    `metadata` is not `{ description?: string, updatedAt: string }`, is left out of
+    `GET /settings` and of the service's `getAll()`, which log an error with its
+    key. `GET /settings/:key` answers `500` for it, and `get()` throws for a row
+    that is not an object. Save the row again with `upsert()`. A row with no
+    `metadata` is still listed.
+
+### Patch Changes
+
+- [#207](https://github.com/AshikNesin/groot/pull/207) [`760373e`](https://github.com/AshikNesin/groot/commit/760373e8521cff359a3218af9d77bb0e731fe034) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A failed action always tells the person.
+  
+  - `useUploadFiles`, `useDeleteFiles`, `useCreateFolder`, `useDeleteFolder` and `useRenameFile` (`@groot/shell/pages/storage/hooks/useStorage`) toast a failure; they showed nothing. Their signatures are unchanged and `mutateAsync` still rejects, so drop a failure toast of your own around them. They are deprecated in favour of `useStorageBrowser()` or `useAction`.
+  - An upload that stored only some files names at most three of the others. `failedFiles[].error` in the upload response no longer carries the storage error, which could name a path on the server's disk; the server logs it instead.
+  - While the browser is offline, the hooks above fail at once and say so. They used to wait and send the write on reconnect.
+  - New lint rule R12: `pnpm check` fails on an import of `useMutation` or `MutationObserver` from `@tanstack/react-query`.
+  
+  To upgrade a child project: move each raw `useMutation` to `useAction` from `@groot/shell/lib/feedback`.
+
+- [#202](https://github.com/AshikNesin/groot/pull/202) [`2367dbb`](https://github.com/AshikNesin/groot/commit/2367dbb2975c05b298659efa2823c4faa8410194) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Fixes found while syncing a child project.
+  
+  - `SearchSelect` takes an `id`, so a `<label htmlFor>` can name its trigger.
+  - `check:action-pinning` also checks actions in a sub-path of their repo
+    (`gradle/actions/setup-gradle@v4`), which it skipped.
+  - The synced setup tests no longer call the jobs API, which not every child
+    project mounts.
+  - The comments on `CORS_ALLOWED_ORIGINS` and the docs on `logout()` match what
+    the code does.
+
+- [#221](https://github.com/AshikNesin/groot/pull/221) [`bfec0d4`](https://github.com/AshikNesin/groot/commit/bfec0d4ec4b652b730aaffdc44d079275d90ec05) Thanks [@AshikNesin](https://github.com/AshikNesin)! - New lint rule R17: call an API through `contractClient(contract)`, never through
+  `apiClient`. `apiClient.onUnauthorized` stays allowed, and so do tests.
+  
+  In a child project R17 is a warning, so `pnpm check` still passes. It prints one
+  line for each place in your own code that uses `apiClient`. The next major
+  of `groot` makes it an error. In groot itself it is an error now.
+  
+  To upgrade a child project:
+  
+  1. Before that major, move each slice that R17 names, in any order. Write its
+     `defineContract()` in the slice's `*.schema.ts`, answer it with
+     `contractRoutes()`, and replace each `apiClient` call with the function that
+     `contractClient()` gives. `docs/features/todos.md` shows each step.
+  2. A contract cannot send a request header of its own (a step-up token). Keep
+     such a call on `apiClient`, under
+     `// oxlint-disable-next-line repo/no-raw-api-client -- <why>`.
+  
+  If your todos slice, or one copied from it, has `createdAt: z.string()` in its
+  response schema, make it and `updatedAt` `z.string().nullable()`. One row with a
+  date that cannot be read otherwise makes the whole list a `500`. The server
+  typecheck passes before you do, because the sync deletes
+  `tests/server/api/todos.test.ts`, which tested groot's own todos. If you kept a
+  copy of that test, change its `Json` type in the same commit, or the typecheck
+  fails on it:
+  
+  ```ts
+  type Json<T> = T extends Date ? string | null : T;
+  ```
+  
+  When an answer does not match its contract, the `500` carries no cookie that the
+  handler set, so a sign-in that fails this way leaves no session behind.
+  
+  - `POST /auth/logout` clears the session cookie with the attributes it was set
+    with (`HttpOnly`, `SameSite`, and `Secure` in production).
+  - `POST /passkey/login/verify` answers `400` when the credential id in `response`
+    is missing or not text. It was a `500` or a `401`.
+
+- [#243](https://github.com/AshikNesin/groot/pull/243) [`9fd5e9e`](https://github.com/AshikNesin/groot/commit/9fd5e9ee4df1bc004712eac16613a9d31cd310ab) Thanks [@AshikNesin](https://github.com/AshikNesin)! - Node local storage lists one folder level by reading only that directory instead of walking every nested directory and sorting all of its keys on each page. Listing the root of a 10,000-file account (100 folders × 100 files) measured ~10x faster over HTTP (35.5 ms → 3.5 ms p50) and ~16x with 20,000 files; the response and pagination are unchanged.
+
 ## 2.5.0
 
 ### Minor Changes
