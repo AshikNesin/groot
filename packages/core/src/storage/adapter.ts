@@ -104,34 +104,55 @@ export function bodyContentType(body: StorageBody, explicit?: string): string {
   return "application/octet-stream";
 }
 
+/** One entry of a listing before paging: an object key or a common prefix. */
+export interface ListEntry {
+  key: string;
+  prefix: boolean;
+}
+
+/**
+ * One `list()` page over already-classified entries (keys and prefixes),
+ * sorted together by key. The cursor is the last entry of the page, so the
+ * next page starts strictly after it.
+ */
+export function pageEntries(
+  entries: Iterable<ListEntry>,
+  options: ListOptions = {},
+): { keys: string[]; prefixes: string[]; cursor?: string } {
+  const requested = options.limit ?? MAX_LIST_LIMIT;
+  if (!(requested >= 1)) throw new RangeError(`list limit must be at least 1, got ${requested}`);
+  const limit = Math.min(Math.floor(requested), MAX_LIST_LIMIT);
+  const { cursor } = options;
+  const remaining = [...entries]
+    .filter((entry) => cursor === undefined || entry.key > cursor)
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const page = remaining.slice(0, limit);
+  return {
+    keys: page.filter((entry) => !entry.prefix).map((entry) => entry.key),
+    prefixes: page.filter((entry) => entry.prefix).map((entry) => entry.key),
+    cursor: remaining.length > page.length ? page.at(-1)?.key : undefined,
+  };
+}
+
 /**
  * One `list()` page over a full set of keys, for adapters that can enumerate
- * every key themselves (memory, local files). The cursor is the last entry of
- * the page, so the next page starts strictly after it.
+ * every key themselves (memory, R2 test bucket). The cursor is the last entry
+ * of the page, so the next page starts strictly after it.
  */
 export function listKeys(
   keys: Iterable<string>,
   options: ListOptions = {},
 ): { keys: string[]; prefixes: string[]; cursor?: string } {
   const prefix = options.prefix ?? "";
-  const { delimiter, cursor } = options;
-  const requested = options.limit ?? MAX_LIST_LIMIT;
-  if (!(requested >= 1)) throw new RangeError(`list limit must be at least 1, got ${requested}`);
-  const limit = Math.min(Math.floor(requested), MAX_LIST_LIMIT);
-  const isPrefix = new Map<string, boolean>();
+  const { delimiter } = options;
+  const entries: ListEntry[] = [];
+  const seen = new Map<string, boolean>();
   for (const key of keys) {
     if (!key.startsWith(prefix)) continue;
     const index = delimiter ? key.indexOf(delimiter, prefix.length) : -1;
-    if (index === -1) isPrefix.set(key, false);
-    else isPrefix.set(key.slice(0, index + delimiter!.length), true);
+    const entry = index === -1 ? key : key.slice(0, index + delimiter!.length);
+    seen.set(entry, index !== -1);
   }
-  const remaining = [...isPrefix.keys()]
-    .filter((entry) => cursor === undefined || entry > cursor)
-    .sort();
-  const page = remaining.slice(0, limit);
-  return {
-    keys: page.filter((entry) => !isPrefix.get(entry)),
-    prefixes: page.filter((entry) => isPrefix.get(entry)),
-    cursor: remaining.length > page.length ? page.at(-1) : undefined,
-  };
+  for (const [key, prefix] of seen) entries.push({ key, prefix });
+  return pageEntries(entries, options);
 }
