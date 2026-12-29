@@ -1,5 +1,6 @@
 import type { Api, Context, Model } from "@earendil-works/pi-ai";
 import { matchCapabilityRule, type CapabilityRule } from "./capabilities";
+import { UnreadableInputError } from "./failure";
 
 /** Why a model cannot read a document, or undefined when it can. */
 function documentProblem(
@@ -44,11 +45,11 @@ export function assertReadableAttachments(
       if (block.type !== "image") continue;
       if (block.mimeType.startsWith("image/")) {
         if (model.input.includes("image")) continue;
-        throw new Error(`Model "${model.id}" does not accept image attachments.`);
+        throw new UnreadableInputError(`Model "${model.id}" does not accept image attachments.`);
       }
       const problem = documentProblem(model, block.mimeType, rules);
       if (problem) {
-        throw new Error(
+        throw new UnreadableInputError(
           `Model "${model.id}" does not accept a native document (${block.mimeType}): ${problem}.`,
         );
       }
