@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { clampReasoningEffort, getModelCapabilities, maxReasoningEffort } from "@groot/ai";
+// The tests do not depend on pi-ai themselves.
+import { FIREWORKS_MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/providers/fireworks.models";
+import { OPENROUTER_MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/providers/openrouter.models";
 
 describe("getModelCapabilities", () => {
   it("treats gemini (incl. on vertex) and claude models as document+image capable", () => {
@@ -36,6 +39,29 @@ describe("getModelCapabilities", () => {
     expect(getModelCapabilities("qwen/qwen3-vl-plus")).toEqual(imagesOnly);
     expect(getModelCapabilities("zai/glm-4.5v")).toEqual(imagesOnly);
     expect(getModelCapabilities("zai/glm-5.2").nativeImages).toBe(false);
+  });
+
+  it("tells the image-reading members of a text-only family by version, however it is written", () => {
+    for (const id of [
+      "fireworks-deepseek-v4p1-flash-latest",
+      "deepseek/deepseek-v4.1-flash",
+      "deepseek-v4-1-flash-1017",
+    ]) {
+      expect(getModelCapabilities(id), id).toEqual({ nativeDocuments: false, nativeImages: true });
+    }
+    for (const id of ["deepseek-v4-flash-latest", "deepseek/deepseek-v4-pro-0813"]) {
+      expect(getModelCapabilities(id).nativeImages, id).toBe(false);
+    }
+  });
+
+  it("agrees with pi-ai's catalogs on which models of those families read images", () => {
+    // Fails when a pi-ai upgrade adds a model the rules get wrong: add its version there.
+    const families = /glm|deepseek|qwen|minimax|mimo/i;
+    const wrong = [...Object.values(OPENROUTER_MODELS), ...Object.values(FIREWORKS_MODELS)]
+      .map(({ id, input }) => ({ id, images: (input as readonly string[]).includes("image") }))
+      .filter(({ id }) => families.test(id))
+      .filter(({ id, images }) => getModelCapabilities(id).nativeImages !== images);
+    expect(wrong).toEqual([]);
   });
 
   it("treats cline-pass/kimi models as image-only", () => {

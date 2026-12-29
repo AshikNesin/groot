@@ -35,9 +35,19 @@ const DEFAULT_RULES: CapabilityRule[] = [
   // gpt-oss is text-only even under the openai/ prefix
   { test: /gpt-oss/i, capabilities: NONE },
   { test: /gpt-4o|gpt-4\.1|gpt-5|openai\//i, capabilities: IMAGES_ONLY },
-  // Vision variants of the text-only families below (qwen*-vl, glm-*v): images, no documents
-  { test: /qwen[\w.-]*-vl|glm-[\w.]*v\b/i, capabilities: IMAGES_ONLY },
-  // Text-only open models (must precede the cline-pass catch-all below,
+  // The members of the families below that read images, by version: each family
+  // began as text only. Providers write 4.1 as `4.1`, `4-1` or `4p1`.
+  { test: /deepseek-(?:v4[.p-]1(?!\d)|flash|[\w.-]*vision)/i, capabilities: IMAGES_ONLY },
+  { test: /glm-(?:5[.p-]3-)?flash|glm-[\w.]*v\b/i, capabilities: IMAGES_ONLY },
+  // Fireworks alone serves MiniMax M3 without images.
+  { test: /fireworks[\w/.-]*minimax-m3$/i, capabilities: NONE },
+  { test: /minimax-m3|mimo-v2[.p-](?:5(?!-pro)|6)/i, capabilities: IMAGES_ONLY },
+  // Qwen 3.7 Max and the open 3.8 2.4T are text only among the newer ones.
+  {
+    test: /qwen[\w.-]*-vl|qwen-max-latest|qwen-?(?:3[.p](?:[56]|7(?!-max)|8(?!-2[.p]4t))|4)/i,
+    capabilities: IMAGES_ONLY,
+  },
+  // The rest of them are text only (must precede the cline-pass catch-all below,
   // since cline-pass also serves these: cline-pass/deepseek-v4-pro, etc.)
   { test: /glm|deepseek|qwen|minimax|mimo/i, capabilities: NONE },
   // ClinePass-curated models that remain (e.g. kimi): image-capable, no documents

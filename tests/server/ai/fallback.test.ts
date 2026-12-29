@@ -136,7 +136,7 @@ describe("withFallback", () => {
     const asked = stubGateway({ [CLAUDE]: () => anthropicToolCall("extract_data", ANSWER) });
     const image = { type: "image", mimeType: "image/png", data: "iVBORw0KGgo=" } as const;
 
-    const result = await withFallback([BACKUP, CLAUDE], (model) =>
+    const result = await withFallback(["deepseek-v4-pro", CLAUDE], (model) =>
       ai.withModel(model).generateObject({ prompt: [image], schema: prompt.outputSchema }),
     );
 
