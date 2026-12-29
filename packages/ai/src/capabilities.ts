@@ -110,6 +110,9 @@ const effortsUpTo = (max: ReasoningEffort) => EFFORT_ORDER.slice(0, EFFORT_ORDER
  *   deepseek-v4.1, glm-5.3           → ["low", "high", "max"]
  *   qwen4                            → up to "xhigh"
  *   minimax-m3.1                     → ["low", …, "max"]
+ * A level above "high" is listed only where every host in those catalogs takes
+ * it. They split on deepseek-v4 and glm-5.2 (xhigh, max or neither) and on
+ * qwen3.8-27b, so outside ClinePass these stop at "high" like an unknown model.
  */
 const EFFORT_RULES: Array<{ test: RegExp; efforts: readonly ReasoningEffort[] }> = [
   // The newer version first: the rules after these match its family.
@@ -118,7 +121,10 @@ const EFFORT_RULES: Array<{ test: RegExp; efforts: readonly ReasoningEffort[] }>
     efforts: ["low", "high", "max"],
   },
   { test: /minimax-m3[.p]1/i, efforts: ["low", "medium", "high", "xhigh", "max"] },
-  { test: /deepseek-v4|glm-5[.p-]2|qwen-?(?:3[.p]8|4)/i, efforts: effortsUpTo("xhigh") },
+  {
+    test: /cline-pass\/(?:deepseek-v4|glm-5[.p-]2)|qwen-?(?:3[.p]8(?!-27b)|4)/i,
+    efforts: effortsUpTo("xhigh"),
+  },
   { test: /kimi-k2|qwen3[.p]7|mimo|minimax/i, efforts: [] },
 ];
 

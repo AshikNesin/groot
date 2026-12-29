@@ -137,7 +137,7 @@ export class AIClient {
     const streamOptions = this.streamOptions(options);
     const reasoning = this.reasoningFor(options);
     const events = reasoning
-      ? this.models.streamSimple(this.model, context, { ...streamOptions, reasoning })
+      ? this.models.streamSimple(this.modelAt(reasoning), context, { ...streamOptions, reasoning })
       : this.models.stream(this.model, context, streamOptions);
 
     for await (const event of events) {
@@ -247,7 +247,10 @@ export class AIClient {
     const streamOptions = this.streamOptions(options);
     const reasoning = this.reasoningFor(options);
     const response = reasoning
-      ? await this.models.completeSimple(this.model, context, { ...streamOptions, reasoning })
+      ? await this.models.completeSimple(this.modelAt(reasoning), context, {
+          ...streamOptions,
+          reasoning,
+        })
       : await this.models.complete(this.model, context, { ...streamOptions, ...direct });
     if (response.stopReason === "error" || response.stopReason === "aborted") {
       throw new Error(response.errorMessage || `AI request ${response.stopReason}`);
@@ -264,6 +267,16 @@ export class AIClient {
   private reasoningFor(options: CompletionOptions): ThinkingLevel | undefined {
     if (!options.reasoning || this.model.thinkingLevelMap) return options.reasoning;
     return clampReasoningEffort(this.model.id, options.reasoning);
+  }
+
+  /**
+   * The model to pass along with a level from `reasoningFor`. pi-ai lowers
+   * "xhigh" and "max" to "high" unless the model's own map names them.
+   */
+  private modelAt(reasoning: ThinkingLevel): Model<Api> {
+    return this.model.thinkingLevelMap
+      ? this.model
+      : { ...this.model, thinkingLevelMap: { [reasoning]: reasoning } };
   }
 
   private streamOptions({ temperature, maxTokens, signal }: CompletionOptions) {

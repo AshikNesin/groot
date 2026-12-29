@@ -3,6 +3,14 @@ import { clampReasoningEffort, getModelCapabilities, maxReasoningEffort } from "
 // The tests do not depend on pi-ai themselves.
 import { FIREWORKS_MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/providers/fireworks.models";
 import { OPENROUTER_MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/providers/openrouter.models";
+import { MODELS } from "../../../packages/ai/node_modules/@earendil-works/pi-ai/dist/models.generated";
+
+type CatalogModel = {
+  id: string;
+  provider: string;
+  thinkingLevelMap?: Partial<Record<string, string | null>>;
+  compat?: { supportsReasoningEffort?: boolean };
+};
 
 describe("getModelCapabilities", () => {
   it("treats gemini (incl. on vertex) and claude models as document+image capable", () => {
@@ -147,6 +155,19 @@ describe("clampReasoningEffort", () => {
     expect(maxReasoningEffort("accounts/fireworks/models/qwen3p8-max")).toBe("xhigh");
     expect(maxReasoningEffort("qwen/qwen4-max")).toBe("xhigh");
     expect(maxReasoningEffort("minimax/minimax-m3.1-flash")).toBe("max");
+  });
+
+  it("goes above high only where every host of the model takes that level", () => {
+    const refused = Object.values(MODELS)
+      .flatMap((models) => Object.values(models) as CatalogModel[])
+      // Together switches thinking on or off for some, and is sent no effort for them.
+      .filter(({ compat }) => compat?.supportsReasoningEffort !== false)
+      .filter(({ id, thinkingLevelMap }) => {
+        const max = maxReasoningEffort(id);
+        return thinkingLevelMap && (max === "xhigh" || max === "max") && !thinkingLevelMap[max];
+      })
+      .map(({ provider, id }) => `${provider}: ${id}`);
+    expect(refused).toEqual([]);
   });
 
   it("drops the level for a model without effort control", () => {
