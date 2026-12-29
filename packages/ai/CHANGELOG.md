@@ -1,5 +1,19 @@
 # @groot/ai
 
+## 2.1.0
+
+### Minor Changes
+
+- [#245](https://github.com/AshikNesin/groot/pull/245) [`640ee53`](https://github.com/AshikNesin/groot/commit/640ee53730b39e80829165dbf337be1521341138) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `withFallback(models, ask)` in `@groot/ai` asks a list of models in order until one answers: the next is asked when a provider is out of credits, refuses the key, is rate limited, is down or cannot be reached. It returns the output, the model that gave it and the failures before it, or throws `ModelsFailedError` with each model's reason. `describeFailure` and `needsOwner` classify a single failure. A file a model cannot read now throws `UnreadableInputError`.
+
+### Patch Changes
+
+- [#247](https://github.com/AshikNesin/groot/pull/247) [`454c4af`](https://github.com/AshikNesin/groot/commit/454c4afa256f8e04b553f800b76cc70a2680ac74) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `getModelCapabilities` no longer calls every DeepSeek, GLM, Qwen, MiniMax and MiMo model text only. DeepSeek V4.1, GLM 5.3 Flash, MiniMax M3, MiMo 2.5 and 2.6 and the newer Qwen models read images, so an image for one of them is sent instead of refused. A test compares the rules with pi-ai's catalogs.
+
+- [#248](https://github.com/AshikNesin/groot/pull/248) [`37e4da7`](https://github.com/AshikNesin/groot/commit/37e4da7231446985a936725df995d74f54b43525) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The rules `@groot/ai` keeps by model name are checked against pi-ai's catalogs. Kimi K2 before K2.5, `o3-mini`, `gpt-4`, `gpt-3.5` and `gpt-audio` are text only. `clampReasoningEffort` sends only a level the model lists: Kimi K3, DeepSeek V4.1 and GLM 5.3 take `low`, `high` and `max`, so `medium` becomes `low` and `xhigh` becomes `high`. MiniMax M3.1 and Qwen 4 have effort levels.
+
+- [#251](https://github.com/AshikNesin/groot/pull/251) [`5011456`](https://github.com/AshikNesin/groot/commit/50114563d599333fdf60606195d5db7a51b2bb74) Thanks [@AshikNesin](https://github.com/AshikNesin)! - An `xhigh` or `max` reasoning effort now reaches the provider. pi-ai lowered both to `high` for a model it has no levels for, whatever `clampReasoningEffort` allowed. Kimi K3, DeepSeek V4.1, GLM 5.3 and MiniMax M3.1 take `max`; Qwen 3.8 and Qwen 4 take `xhigh`. DeepSeek V4 and GLM 5.2 take `xhigh` through ClinePass only, and Qwen 3.8 27B stops at `high`, because hosts disagree on the levels above it. The kit export check no longer fails now and then with `spawnSync tar EPIPE`.
+
 ## 2.0.0
 
 ### Major Changes
