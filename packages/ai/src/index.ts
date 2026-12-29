@@ -7,6 +7,8 @@ export * from "./capabilities";
 export * from "./catalog";
 export * from "./client";
 export * from "./config";
+export * from "./failure";
+export * from "./fallback";
 export { PROVIDER_KINDS, type ExtraKinds, type KindSpec } from "./kinds";
 export * from "./messages";
 export type { ModelInput } from "./model-facts";

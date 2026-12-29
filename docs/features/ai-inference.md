@@ -157,6 +157,27 @@ const other = await ai.execute(
 
 Input is validated against `inputSchema` before anything is sent; output is validated against `outputSchema` before it's returned. `ai.withModel(id)` returns a client for another model on the same account.
 
+## Fallback models
+
+`withFallback` asks a list of models in order until one answers, and says which one did:
+
+```typescript
+import { ModelsFailedError, needsOwner, withFallback } from "@groot/ai";
+
+const { output, model, failures } = await withFallback(
+  ["anthropic/claude-haiku-5-5", "my-backup-model"],
+  (model) => ai.execute(extractPerson, { text: "Jane is 28." }, { model }),
+);
+```
+
+The next model is asked when the provider failed: no credits, a refused key, an unknown model, a rate limit, an outage, no connection, or a file the model cannot read. A bad request or an answer of the wrong shape ends it at the first model, because another provider would not fix it. Once a fallback has been asked, any failure moves on to the next. Pass `{ signal }` to stop when the caller gives up.
+
+When none answers it throws `ModelsFailedError`. Its message names every model and why it failed, and `failures` holds the same as data: `{ model, kind, reason }`, with the provider's own words in `reason`. The package logs nothing, so log `failures`, which also come back with an answer. `needsOwner(kind)` picks the ones that last until somebody pays, or changes a key or a model name; tell the owner about those even when a fallback answered.
+
+To give a model input it can read, make it inside the callback, for example a PDF's text for a text-only model. Throw `UnreadableInputError` there when that is not possible. The callback has to wait for the whole answer: a `stream` that fails halfway has already sent text.
+
+`describeFailure(model, error)` reads the kind and reason of a single failed call.
+
 ## Files
 
 Prompt messages (`messages` in `generateObject`, `getMessages` in a prompt task) accept text, image and file parts; `data` is base64, a `data:` URL, or bytes:
