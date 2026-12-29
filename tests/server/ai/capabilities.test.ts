@@ -56,7 +56,7 @@ describe("getModelCapabilities", () => {
 
   it("agrees with pi-ai's catalogs on which models of those families read images", () => {
     // Fails when a pi-ai upgrade adds a model the rules get wrong: add its version there.
-    const families = /glm|deepseek|qwen|minimax|mimo/i;
+    const families = /glm|deepseek|qwen|minimax|mimo|kimi|openai\//i;
     const wrong = [...Object.values(OPENROUTER_MODELS), ...Object.values(FIREWORKS_MODELS)]
       .map(({ id, input }) => ({ id, images: (input as readonly string[]).includes("image") }))
       .filter(({ id }) => families.test(id))
@@ -69,6 +69,15 @@ describe("getModelCapabilities", () => {
       nativeDocuments: false,
       nativeImages: true,
     });
+  });
+
+  it("knows the text-only members of the Kimi and OpenAI families", () => {
+    for (const id of ["moonshotai/kimi-k2-0905", "kimi-k2-thinking", "openai/o3-mini", "gpt-4"]) {
+      expect(getModelCapabilities(id).nativeImages, id).toBe(false);
+    }
+    for (const id of ["moonshotai/kimi-k2.5", "openai/gpt-4o", "gpt-4.1", "gpt-4-turbo"]) {
+      expect(getModelCapabilities(id).nativeImages, id).toBe(true);
+    }
   });
 
   it("defaults unknown models to image-only", () => {
@@ -123,6 +132,21 @@ describe("clampReasoningEffort", () => {
   it("caps a level above it", () => {
     expect(clampReasoningEffort("cline-pass/glm-5.2", "max")).toBe("xhigh");
     expect(clampReasoningEffort("some-brand-new-model", "xhigh")).toBe("high");
+  });
+
+  it("sends only a level the model lists, not one between two of them", () => {
+    for (const id of ["kimi-k3", "fireworks-deepseek-v4p1-flash-latest", "z-ai/glm-5.3"]) {
+      expect(clampReasoningEffort(id, "minimal"), id).toBe("low");
+      expect(clampReasoningEffort(id, "medium"), id).toBe("low");
+      expect(clampReasoningEffort(id, "xhigh"), id).toBe("high");
+      expect(clampReasoningEffort(id, "max"), id).toBe("max");
+    }
+  });
+
+  it("knows the effort levels of versions newer than their family's rule", () => {
+    expect(maxReasoningEffort("accounts/fireworks/models/qwen3p8-max")).toBe("xhigh");
+    expect(maxReasoningEffort("qwen/qwen4-max")).toBe("xhigh");
+    expect(maxReasoningEffort("minimax/minimax-m3.1-flash")).toBe("max");
   });
 
   it("drops the level for a model without effort control", () => {
