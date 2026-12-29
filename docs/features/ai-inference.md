@@ -215,7 +215,7 @@ const vectors = await ai.embed(["text one", "text two"]);
 const { models, model } = ai.raw();
 ```
 
-pi-ai clamps `reasoning` for a model whose thinking levels it knows (one with a `thinkingLevelMap`). Any other model gets it capped at `maxReasoningEffort(model.id)` (so `"max"` becomes `"xhigh"` on `glm-5.2` and `"high"` on an unknown id), and none at all when that model takes no effort control (`kimi-k2*`, `minimax*`, ...). `clampReasoningEffort(modelId, level)` is the same rule as a function.
+pi-ai clamps `reasoning` for a model whose thinking levels it knows (one with a `thinkingLevelMap`). Any other model gets it capped at `maxReasoningEffort(model.id)` (so `"max"` stays `"max"` on `kimi-k3`, and becomes `"xhigh"` on `cline-pass/glm-5.2` and `"high"` on an unknown id), and none at all when that model takes no effort control (`kimi-k2*`, `minimax*`, ...). `clampReasoningEffort(modelId, level)` is the same rule as a function.
 
 `embed` uses the account's own endpoint and credential: `/v1/embeddings` on tiny-ai-gateway, the OpenAI endpoint of a Cloudflare gateway, or the base URL of an OpenAI-style account. Other kinds throw. `embeddingModel` in the config picks the model; the default is OpenAI's `text-embedding-3-small`.
 

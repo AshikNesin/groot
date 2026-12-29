@@ -67,12 +67,12 @@ function git(...gitArgs: string[]): string {
 
 function surfaceAt(commit: string): KitSurface {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "kit-surface-"));
+  // Through a file: tar can stop reading a pipe before the archive's padding
+  // ends, and the write that is left fails with EPIPE.
+  const archive = path.join(root, "packages.tar");
   try {
-    const archive = execFileSync("git", ["archive", commit, "packages"], {
-      cwd: repoRoot,
-      maxBuffer: Infinity,
-    });
-    execFileSync("tar", ["-x", "-C", root], { input: archive });
+    execFileSync("git", ["archive", "-o", archive, commit, "packages"], { cwd: repoRoot });
+    execFileSync("tar", ["-xf", archive, "-C", root]);
     return kitSurface(root);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

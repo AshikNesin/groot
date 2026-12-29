@@ -553,6 +553,47 @@ describe("AIClient against a faux provider", () => {
   });
 });
 
+/** The faux provider sits before pi-ai's own clamp, so these read the request itself. */
+describe("the reasoning effort on the wire", () => {
+  const efforts: unknown[] = [];
+
+  beforeEach(() => {
+    efforts.length = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        efforts.push(JSON.parse(String(init?.body)).reasoning_effort);
+        return openAiText("ok");
+      }),
+    );
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  const client = (upstreamId: string) =>
+    new AI({
+      account: providerAccount({
+        kind: "openai-chat",
+        baseUrl: "https://llm.example.com/v1",
+        apiKey: () => "key",
+      }),
+      model: { upstreamId, reasoning: true },
+    });
+
+  it.each([
+    ["kimi-k3", "max", "max"],
+    ["cline-pass/glm-5.2", "xhigh", "xhigh"],
+    ["cline-pass/glm-5.2", "max", "xhigh"],
+    ["glm-5.2", "max", "high"],
+    ["kimi-k3", "medium", "low"],
+    ["some-brand-new-model", "max", "high"],
+  ] as const)("asks %s for %s as %s", async (model, reasoning, expected) => {
+    await client(model).complete({ prompt: "x", reasoning });
+    for await (const _ of client(model).stream({ prompt: "x", reasoning }));
+    expect(efforts).toEqual([expected, expected]);
+  });
+});
+
 /**
  * `embed()` goes through the OpenAI SDK, so these stand at the network: they
  * record every request the SDK makes and answer it, then assert where the
