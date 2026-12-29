@@ -112,7 +112,7 @@ Select by role and accessible name, as `tests/e2e/*.spec.ts` does. Stable
 handles in this app:
 
 - Login form: `getByLabel(/email/i)`, `getByLabel(/password/i)`,
-  `getByRole("button", { name: "Sign In", exact: true })`.
+  `getByRole("button", { name: "Sign in", exact: true })`.
 - Page headings: `getByRole("heading", { name: "<Page>", level: 1 })`.
 - The sidebar shows only Todos. Reach Storage, Jobs and Settings by URL, the
   account menu (`getByRole("button", { name: /verify user/i }).last()`), or ⌘K.

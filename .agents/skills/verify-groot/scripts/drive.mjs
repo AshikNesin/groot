@@ -126,7 +126,7 @@ try {
       await page.goto("/login");
       await page.getByLabel(/email/i).fill(inst.user.email);
       await page.getByLabel(/password/i).fill(inst.user.password);
-      await page.getByRole("button", { name: "Sign In", exact: true }).click();
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await page.waitForURL(/\/todos$/);
     });
   }

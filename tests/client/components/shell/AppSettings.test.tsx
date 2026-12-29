@@ -175,7 +175,7 @@ describe("AppSettings", () => {
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /save changes/i }));
 
-    expect(await screen.findByText(`"theme" updated successfully`)).toBeInTheDocument();
+    expect(await screen.findByText("Saved “theme”")).toBeInTheDocument();
     expect(writes(server)).toEqual([{ method: "PUT", path: "/settings/theme" }]);
     await waitFor(() => expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Description")).toHaveValue("Theme settings");

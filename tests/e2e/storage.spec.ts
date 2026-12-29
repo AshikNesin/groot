@@ -20,8 +20,8 @@ test.describe("Storage page (authenticated)", () => {
   async function createFolder(page: import("@playwright/test").Page) {
     const folderName = `e2e-folder-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     await page.getByRole("button", { name: /new folder/i }).click();
-    await page.getByLabel("Folder Name").fill(folderName);
-    await page.getByRole("button", { name: /^create$/i }).click();
+    await page.getByLabel("Name", { exact: true }).fill(folderName);
+    await page.getByRole("button", { name: /^create folder$/i }).click();
     await expect(page.getByRole("cell", { name: folderName, exact: true })).toBeVisible();
     return folderName;
   }
@@ -32,7 +32,7 @@ test.describe("Storage page (authenticated)", () => {
 
     // Open the folder — the driver seeds it with a ".keep" placeholder file
     await page.getByRole("cell", { name: folderName, exact: true }).getByRole("button").click();
-    await expect(page.getByRole("cell", { name: ".keep", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "View .keep", exact: true })).toBeVisible();
 
     // Back to root via the breadcrumb home button
     await page.getByRole("button", { name: "Go to root folder" }).click();
@@ -54,7 +54,7 @@ test.describe("Storage page (authenticated)", () => {
     await page.goto("/storage");
     const folderName = await createFolder(page);
     await page.getByRole("cell", { name: folderName, exact: true }).getByRole("button").click();
-    await expect(page.getByRole("cell", { name: ".keep", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "View .keep", exact: true })).toBeVisible();
 
     const names = [`e2e-a-${Date.now()}.txt`, `e2e-b-${Date.now()}.txt`];
     await page
@@ -63,7 +63,7 @@ test.describe("Storage page (authenticated)", () => {
         names.map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from(name) })),
       );
     for (const name of names) {
-      await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
+      await expect(page.getByRole("cell", { name: `View ${name}`, exact: true })).toBeVisible();
       expect(existsSync(path.resolve("local/uploads", folderName, name))).toBe(true);
     }
   });

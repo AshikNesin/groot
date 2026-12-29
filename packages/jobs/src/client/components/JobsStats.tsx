@@ -89,7 +89,8 @@ function StatRow({ stats, filter }: Props & { stats: JobStats }) {
           label={item.label}
           value={item.value.toLocaleString()}
           icon={item.icon}
-          valueClassName={item.colorClass}
+          // Color marks a count worth a look; a zero stays quiet.
+          valueClassName={item.value > 0 ? item.colorClass : "text-muted-foreground"}
           active={filter.state === item.key}
           onClick={() => filter.setState(item.key)}
           className={idx !== 0 ? "border-l border-border/60" : undefined}

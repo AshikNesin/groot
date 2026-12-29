@@ -91,7 +91,7 @@ export function Storage({ onView }: StorageProps = {}) {
 
         <Button variant="outline" onClick={() => actions.openDialog({ kind: "createFolder" })}>
           <FolderPlus className="size-4" />
-          New Folder
+          New folder
         </Button>
 
         {selection && selection.keys.length > 0 && (
@@ -112,7 +112,7 @@ export function Storage({ onView }: StorageProps = {}) {
 
         {selection && selection.fileCount > 0 && (
           <Button variant="outline" onClick={selection.selectAll}>
-            Select All Files
+            Select all files
           </Button>
         )}
       </div>
@@ -123,7 +123,6 @@ export function Storage({ onView }: StorageProps = {}) {
   return (
     <PageLayout
       title="Storage"
-      description="Browse and manage your files and folders"
       actions={headerActions}
       // At the root the trail would be a lone home button to this very folder.
       breadcrumb={crumbs.length > 0 ? breadcrumb : undefined}
@@ -139,8 +138,8 @@ export function Storage({ onView }: StorageProps = {}) {
         empty={body(
           <EmptyState
             icon={Folder}
-            title="No files found"
-            description="This folder is empty. Upload files or create a new folder to get started."
+            title="This folder is empty"
+            description="Upload files or create a folder."
           />,
         )}
       >
@@ -172,7 +171,7 @@ export function Storage({ onView }: StorageProps = {}) {
                         <span className="sr-only">Select file</span>
                       </TableHead>
                       <TableHead>Name</TableHead>
-                      <TableHead>Size</TableHead>
+                      <TableHead className="text-right">Size</TableHead>
                       <TableHead>Modified</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -200,12 +199,12 @@ export function Storage({ onView }: StorageProps = {}) {
       <TextInputDialog
         open={dialog?.kind === "createFolder"}
         onOpenChange={(open) => !open && actions.closeDialog()}
-        title="Create New Folder"
-        description={`Enter a name for the new folder in ${path || "root"}`}
-        label="Folder Name"
+        title="New folder"
+        description={path ? `Inside ${path}` : undefined}
+        label="Name"
         placeholder="my-folder"
-        submitLabel="Create"
-        pendingLabel="Creating..."
+        submitLabel="Create folder"
+        pendingLabel="Creating…"
         pending={pending.createFolder}
         onSubmit={(name) => void actions.createFolder(name)}
       />
@@ -213,14 +212,13 @@ export function Storage({ onView }: StorageProps = {}) {
       <TextInputDialog
         open={Boolean(renameTarget)}
         onOpenChange={(open) => !open && actions.closeDialog()}
-        title="Rename File"
-        description="Enter a new name for the file"
-        label="New Name"
+        title="Rename file"
+        label="New name"
         placeholder="filename.txt"
         initialValue={renameTarget?.name}
         hint={renameTarget ? `Current: ${renameTarget.name}` : undefined}
         submitLabel="Rename"
-        pendingLabel="Renaming..."
+        pendingLabel="Renaming…"
         pending={pending.rename}
         onSubmit={(newName) => renameTarget && void actions.rename(renameTarget, newName)}
       />

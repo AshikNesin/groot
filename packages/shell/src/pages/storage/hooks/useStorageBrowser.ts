@@ -109,7 +109,9 @@ function folderOf(key: string): string {
 /**
  * The storage file browser: the open folder (`?path=`), its listing, the
  * selection, the open dialog, and every operation. Each operation runs
- * through `useAction`, so it owns its confirmation, toasts and invalidation.
+ * through `useAction`, so it owns its confirmation, failure toast and
+ * invalidation. A success has no toast: the listing that changes, or the
+ * browser's own download, is the message.
  * Needs `GrootUIProvider`, a `QueryClientProvider` and a nuqs adapter.
  */
 export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): StorageBrowser {
@@ -143,10 +145,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       return result;
     },
     {
-      success: (result, list) =>
-        list.length === 1
-          ? { title: "Upload complete", description: `${list[0].name} uploaded successfully` }
-          : { title: "Upload complete", description: `${result.uploadedFiles.length} uploaded` },
       errorTitle: "Upload failed",
       fallback: (list) => (list.length === 1 ? "Unable to upload file" : "Unable to upload files"),
       invalidate: INVALIDATE,
@@ -161,9 +159,8 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       return storageApi.createFolder(`${path}${trimmed}/`);
     },
     {
-      success: (data) => ({ title: "Folder created", description: data.folderPath }),
-      errorTitle: "Failed to create folder",
-      fallback: "Please try again",
+      errorTitle: "Folder not created",
+      fallback: "Unable to create folder",
       invalidate: INVALIDATE,
       onSuccess: () => setDialog(null),
     },
@@ -176,10 +173,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       return storageApi.rename(file.key, `${folderOf(file.key)}${name}`);
     },
     {
-      success: (_data, { file, newName }) => ({
-        title: "File renamed",
-        description: `${file.name} → ${newName.trim()}`,
-      }),
       errorTitle: "Rename failed",
       fallback: "Unable to rename file",
       invalidate: INVALIDATE,
@@ -203,10 +196,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
           : "Selected files will be permanently removed.",
       confirmLabel: "Delete",
       destructive: true,
-    }),
-    success: (_data, targets) => ({
-      title: "Deleted",
-      description: targets.length === 1 ? "File removed" : `${targets.length} files removed`,
     }),
     errorTitle: "Delete failed",
     fallback: (targets) =>
@@ -240,7 +229,6 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
       confirmLabel: "Delete",
       destructive: true,
     }),
-    success: (_data, folderKey) => ({ title: "Folder deleted", description: folderKey }),
     errorTitle: "Delete failed",
     fallback: "Unable to delete folder",
     invalidate: INVALIDATE,
@@ -252,13 +240,11 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   });
 
   const download = useAction((file: StorageFile) => downloadFile(file.key, file.name), {
-    success: { title: "Downloaded", description: "File downloaded successfully" },
     errorTitle: "Download failed",
     fallback: "Unable to download file",
   });
 
   const downloadZip = useAction((folderKey: string) => downloadFolder(folderKey), {
-    success: { title: "Downloaded", description: "Folder downloaded as a ZIP" },
     errorTitle: "Download failed",
     fallback: "Unable to download folder",
   });

@@ -1,22 +1,14 @@
 import { useState } from "react";
-import { Plus, Check, Trash2, Loader2, ListChecks } from "lucide-react";
+import { Plus, Trash2, Loader2, ListChecks } from "lucide-react";
 import { Button } from "@groot/ui/button";
 import { Card } from "@groot/ui/card";
 import { Checkbox } from "@groot/ui/checkbox";
 import { EmptyState } from "@groot/ui/empty-state";
 import { Form, FormField } from "@groot/ui/form";
 import { Input } from "@groot/ui/input";
-import { Badge } from "@groot/ui/badge";
-import { StatusBadge } from "@groot/ui/status-badge";
 import { Skeleton, SkeletonList } from "@groot/ui/loading-skeleton";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@groot/ui/dialog";
+import { Text } from "@groot/ui/typography";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@groot/ui/dialog";
 import { createTodoSchema } from "../../../server/api/todo/todo.schema";
 import { TODOS_KEY, todosApi, useTodos } from "./hooks/useTodos";
 import { useAction } from "@groot/shell/lib/feedback";
@@ -32,38 +24,35 @@ export function Todos() {
   // Bumping this key remounts (and thus resets) the create form after a submit.
   const [formKey, setFormKey] = useState(0);
 
-  // Each action toasts its outcome (failures worded by describeError),
-  // ignores a second click while it runs, and refetches the list.
+  // Each action toasts a failure (worded by describeError), ignores a second
+  // click while it runs, and refetches the list. Success has no toast: the
+  // row that appears, ticks or leaves is the message.
   const createTodo = useAction(todosApi.create, {
-    success: { title: "Success", description: "Todo created" },
-    errorTitle: "Error",
+    errorTitle: "Todo not added",
     fallback: "Unable to create todo",
     invalidate: [TODOS_KEY],
     onSuccess: () => setFormKey((k) => k + 1),
   });
   const updateTodo = useAction(todosApi.update, {
-    success: { title: "Updated", description: "Todo status updated" },
-    errorTitle: "Error",
+    errorTitle: "Todo not updated",
     fallback: "Unable to update todo",
     invalidate: [TODOS_KEY],
   });
   const deleteTodo = useAction(todosApi.remove, {
-    success: { title: "Deleted", description: "Todo removed" },
-    errorTitle: "Error",
+    errorTitle: "Todo not deleted",
     fallback: "Unable to delete todo",
     invalidate: [TODOS_KEY],
   });
 
   const actions = (
     <Dialog>
-      <DialogTrigger render={<Button size="lg" />}>
+      <DialogTrigger render={<Button />}>
         <Plus className="size-4" />
-        Create Todo
+        Add todo
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add Todo</DialogTitle>
-          <DialogDescription>Create a new task to track.</DialogDescription>
+          <DialogTitle>Add todo</DialogTitle>
         </DialogHeader>
         <Form
           key={formKey}
@@ -78,12 +67,8 @@ export function Todos() {
             <Input placeholder="e.g. Ship the landing page" autoFocus />
           </FormField>
           <Button className="w-full" type="submit" size="lg" disabled={createTodo.isPending}>
-            {createTodo.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Plus className="size-4" />
-            )}
-            {createTodo.isPending ? "Creating..." : "Create"}
+            {createTodo.isPending && <Loader2 className="size-4 animate-spin" />}
+            {createTodo.isPending ? "Adding…" : "Add todo"}
           </Button>
         </Form>
       </DialogContent>
@@ -91,15 +76,12 @@ export function Todos() {
   );
 
   return (
-    <PageLayout title="Todos" description="Track your tasks" actions={actions} maxWidth="7xl">
+    <PageLayout title="Todos" actions={actions} maxWidth="7xl">
       <QueryView
         query={todos}
         loading={
           <>
-            <div className="flex gap-3">
-              <Skeleton className="h-5.5 w-20 rounded-4xl" />
-              <Skeleton className="h-5.5 w-18 rounded-4xl" />
-            </div>
+            <Skeleton className="h-4 w-20" />
             <Card className="overflow-hidden p-0">
               <SkeletonList rows={5} />
             </Card>
@@ -108,11 +90,7 @@ export function Todos() {
         subject="todos"
         empty={
           <Card className="overflow-hidden p-0">
-            <EmptyState
-              icon={ListChecks}
-              title="No todos yet"
-              description="Create your first todo to get started."
-            />
+            <EmptyState icon={ListChecks} title="No todos yet" />
           </Card>
         }
       >
@@ -142,11 +120,6 @@ export function Todos() {
                     >
                       {todo.title}
                     </span>
-                    <StatusBadge
-                      status={todo.completed ? "completed" : "pending"}
-                      label={todo.completed ? "Done" : "Pending"}
-                      className="hidden sm:inline-flex"
-                    />
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -168,18 +141,11 @@ export function Todos() {
   );
 }
 
+/** One line, not a row of pills: the list below already shows each todo's state. */
 function Summary({ done, total }: { done: number; total: number }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-      <Badge variant="secondary" className="gap-1.5">
-        <ListChecks className="size-3.5" />
-        {total} total
-      </Badge>
-      <Badge variant="secondary" className="gap-1.5">
-        <Check className="size-3.5" />
-        {done} done
-      </Badge>
-      <span className="text-xs">{Math.round((done / total) * 100)}% complete</span>
-    </div>
+    <Text variant="meta" className="block tabular-nums">
+      {done} of {total} done
+    </Text>
   );
 }

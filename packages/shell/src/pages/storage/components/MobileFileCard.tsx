@@ -37,8 +37,8 @@ export function MobileFileCard({ file, selected, onToggle, onNavigate, actions }
               className="flex items-center gap-2"
               onClick={() => onNavigate(file.key)}
             >
-              <Folder className="size-5 flex-shrink-0 text-info" />
-              <span className="truncate font-medium text-info">{file.name}</span>
+              <Folder className="size-5 flex-shrink-0 text-muted-foreground" />
+              <span className="truncate font-medium">{file.name}</span>
             </button>
           ) : (
             <>

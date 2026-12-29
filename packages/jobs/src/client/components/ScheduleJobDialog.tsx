@@ -39,7 +39,7 @@ export function ScheduleJobDialog({ schedule, trigger }: Props) {
       <DialogTrigger
         render={
           trigger ?? (
-            <Button variant="outline">
+            <Button variant="outline" aria-label="Schedule job">
               <CalendarIcon className="size-4" />
               <span className="hidden md:inline">Schedule</span>
             </Button>
@@ -48,7 +48,7 @@ export function ScheduleJobDialog({ schedule, trigger }: Props) {
       />
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{schedule ? "Edit Scheduled Job" : "Schedule Recurring Job"}</DialogTitle>
+          <DialogTitle>{schedule ? "Edit scheduled job" : "Schedule recurring job"}</DialogTitle>
           <DialogDescription>
             {schedule
               ? `Update the cron schedule or data for "${schedule.name}"`
@@ -80,11 +80,7 @@ function ScheduleJobForm({ schedule, onDone }: { schedule?: JobSchedule; onDone:
       );
     },
     {
-      success: {
-        title: "Success",
-        description: schedule ? "Scheduled job has been updated" : "Job has been scheduled",
-      },
-      errorTitle: "Error",
+      errorTitle: "Schedule not saved",
       fallback: schedule ? "Failed to update scheduled job" : "Failed to schedule job",
       invalidate: [jobsKeys.scheduled],
       onSuccess: onDone,
@@ -123,7 +119,7 @@ function ScheduleJobForm({ schedule, onDone }: { schedule?: JobSchedule; onDone:
           Cancel
         </Button>
         <Button onClick={() => void save.run()} disabled={save.isPending}>
-          {schedule ? "Save Changes" : "Schedule Job"}
+          {schedule ? "Save changes" : "Schedule job"}
         </Button>
       </DialogFooter>
     </>

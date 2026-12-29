@@ -119,9 +119,7 @@ describe("JobsTable", () => {
     expect(calls).toEqual([
       { method: "POST", url: "/api/v1/jobs/bulk-rerun", body: { jobIds: ["aaaaaaaa-1"] } },
     ]);
-    expect(
-      await screen.findByText("Successfully triggered re-run for 1 of 1 jobs."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Re-run created for 1 job")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Rerun/ })).toBeNull());
   });
 
@@ -180,7 +178,6 @@ describe("JobsTable", () => {
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(calls).toEqual([{ method: "DELETE", url: "/api/v1/jobs/bbbbbbbb-2" }]);
-    expect(await screen.findByText("Job has been deleted")).toBeInTheDocument();
   });
 
   it("pages through the server's total", async () => {

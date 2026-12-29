@@ -25,14 +25,14 @@ export function AddJobDialog() {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>
+      <DialogTrigger render={<Button aria-label="Add job" />}>
         <Plus className="size-4" />
-        <span className="hidden md:inline">Add Job</span>
+        <span className="hidden md:inline">Add job</span>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Add New Job</DialogTitle>
-          <DialogDescription>Manually trigger a background job</DialogDescription>
+          <DialogTitle>Add job</DialogTitle>
+          <DialogDescription>Queues one run of a job type now.</DialogDescription>
         </DialogHeader>
         <AddJobForm onDone={() => setOpen(false)} />
       </DialogContent>
@@ -52,17 +52,16 @@ function AddJobForm({ onDone }: { onDone: () => void }) {
     },
     {
       success: (jobId) => ({
-        title: "Success",
+        title: "Job added",
         description: (
           <span>
-            Job has been added to the queue.{" "}
             <Link to={`/jobs/${jobId}`} className="underline font-medium hover:text-foreground">
               View job ({formatJobId(jobId)})
             </Link>
           </span>
         ),
       }),
-      errorTitle: "Error",
+      errorTitle: "Job not added",
       fallback: "Failed to add job",
       invalidate: [jobsKeys.list, jobsKeys.stats],
       onSuccess: onDone,
@@ -88,7 +87,7 @@ function AddJobForm({ onDone }: { onDone: () => void }) {
           Cancel
         </Button>
         <Button onClick={() => void add.run()} disabled={add.isPending}>
-          Add Job
+          Add job
         </Button>
       </DialogFooter>
     </>

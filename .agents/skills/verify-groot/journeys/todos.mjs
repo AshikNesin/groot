@@ -14,12 +14,11 @@ export default async function todos({ page, step, expect, db, note }) {
   const before = db("select count(*) as n from todos")[0].n;
 
   await step("create todo from dialog", async () => {
-    await page.getByRole("button", { name: "Create Todo" }).click();
-    await expect(page.getByRole("dialog", { name: "Add Todo" })).toBeVisible();
+    await page.getByRole("button", { name: "Add todo" }).click();
+    await expect(page.getByRole("dialog", { name: "Add todo" })).toBeVisible();
     await page.getByLabel("Title").fill(title);
-    await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).click();
-    await expect(page.getByText("Todo created")).toBeVisible(); // toast
-    // By design the dialog stays open with a cleared form, ready for the next todo.
+    await page.getByRole("dialog").getByRole("button", { name: "Add todo", exact: true }).click();
+    // No toast. By design the dialog stays open with a cleared form, ready for the next todo.
     await expect(page.getByRole("dialog").getByLabel("Title")).toHaveValue("");
   });
 
@@ -28,7 +27,7 @@ export default async function todos({ page, step, expect, db, note }) {
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await expect(row()).toBeVisible();
-    await expect(row().getByText("Pending")).toBeVisible();
+    await expect(row().getByRole("checkbox")).not.toBeChecked();
   });
 
   const created = db("select id, title, completed from todos where title = ?", title);
@@ -40,7 +39,6 @@ export default async function todos({ page, step, expect, db, note }) {
   await step("mark todo done", async () => {
     await page.getByRole("checkbox", { name: `Mark ${title} as done` }).click();
     await expect(page.getByRole("checkbox", { name: `Mark ${title} as pending` })).toBeChecked();
-    await expect(row().getByText("Done")).toBeVisible();
   });
 
   await expect

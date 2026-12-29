@@ -129,12 +129,11 @@ function ApiKeysCard() {
 
   const remove = useAction((key: ApiKey) => mcpAccountApi.deleteKey({ params: { id: key.id } }), {
     confirm: (key) => ({
-      title: "Delete API key",
-      description: `Clients using “${key.name}” will be signed out of the MCP server at once.`,
+      title: `Delete “${key.name}”?`,
+      description: "Clients using this key are signed out of the MCP server at once.",
       confirmLabel: "Delete",
       destructive: true,
     }),
-    success: "API key deleted",
     errorTitle: "Delete failed",
     fallback: "Unable to delete the API key",
     invalidate: [KEYS_KEY],
@@ -149,13 +148,8 @@ function ApiKeysCard() {
             API keys
           </CardTitle>
           <CardDescription>
-            For clients without OAuth: send the key as{" "}
-            <code>
-              Authorization: Bearer For clients without OAuth: send the key as{" "}
-              <code>Authorization: Bearer …</code>. A keylt;keyFor clients without OAuth: send the
-              key as <code>Authorization: Bearer …</code>. A keygt;
-            </code>
-            . A key acts as you.
+            For clients without OAuth. Send the key as{" "}
+            <code className={monoClass}>Authorization: Bearer &lt;key&gt;</code>.
           </CardDescription>
         </div>
         <Button size="sm" onClick={() => setCreating(true)}>
@@ -286,12 +280,11 @@ function ConnectionsCard() {
       mcpAccountApi.deleteConnection({ params: { id: connection.id } }),
     {
       confirm: (connection) => ({
-        title: "Disconnect app",
-        description: `“${connection.clientName}” will lose access at once. It can ask to connect again.`,
+        title: `Disconnect “${connection.clientName}”?`,
+        description: "It loses access at once. It can ask to connect again.",
         confirmLabel: "Disconnect",
         destructive: true,
       }),
-      success: "App disconnected",
       errorTitle: "Disconnect failed",
       fallback: "Unable to disconnect the app",
       invalidate: [CONNECTIONS_KEY],
@@ -305,7 +298,6 @@ function ConnectionsCard() {
           <Plug className="size-4 text-primary" />
           Connected apps
         </CardTitle>
-        <CardDescription>MCP clients you approved through OAuth.</CardDescription>
       </CardHeader>
       <QueryView
         query={connections}
@@ -315,7 +307,7 @@ function ConnectionsCard() {
           <EmptyState
             icon={Plug}
             title="No connected apps"
-            description="Apps you approve when connecting an MCP client appear here."
+            description="An MCP client you approve through OAuth appears here."
           />
         }
       >

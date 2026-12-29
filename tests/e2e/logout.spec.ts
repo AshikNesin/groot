@@ -20,7 +20,7 @@ test.describe("Logout (authenticated)", () => {
     await page.getByRole("menuitem", { name: /log out/i }).click();
 
     await expect(page).toHaveURL(/.*login.*/);
-    await expect(page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
   });
 
   test("protected pages redirect to login after logout", async ({ page }) => {
