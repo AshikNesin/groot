@@ -15,7 +15,7 @@ browser can't drive them without a virtual authenticator.
 ## How to get to it (user POV)
 
 - Open any app URL while logged out. You land on `/login` with the heading
-  `Welcome back`.
+  `Sign in`.
 - Once signed in, open the account menu from the sidebar footer (`Verify User`)
   and choose `Log out`.
 
@@ -31,14 +31,14 @@ Preconditions:
   visible.
 - **Sign in.** Fill `getByLabel(/email/i)` and `getByLabel(/password/i)` with
   the `user` credentials in `tmp/verify-groot/<run>/instance.json`, then choose
-  `getByRole("button", { name: "Sign In", exact: true })`. The URL becomes
+  `getByRole("button", { name: "Sign in", exact: true })`. The URL becomes
   `/todos`.
 - **Bad credentials.** Same with `wrong@example.com` / `wrongpassword`. The
   URL still matches `/login`.
 - **Log out.** Signed in: choose
   `getByRole("button", { name: /verify user/i }).last()`, then
   `getByRole("menuitem", { name: /log out/i })`. The URL matches `/login` and
-  `Welcome back` is visible.
+  `Sign in` is visible.
 - **Guard.** After logging out, `page.goto("/todos")`. The URL matches
   `/login`.
 - **Session proof.** After signing in, `api("/api/v1/auth/me")` returns 200.

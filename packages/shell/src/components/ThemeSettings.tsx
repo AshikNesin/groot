@@ -12,7 +12,7 @@ export function ThemeSettings() {
         <div className="min-w-0">
           <p className="font-medium">Theme</p>
           <Text variant="meta" className="mt-0.5 block">
-            Choose how the app looks on this device.
+            Saved on this device.
           </Text>
         </div>
         <div

@@ -62,7 +62,9 @@ function FormRoot<TValues extends FieldValues>({
         onSubmit={(event) => {
           submit(event).catch((error: unknown) => {
             console.error(error);
-            toast.error("Something went wrong", { description: "Please try again." });
+            toast.error("Not submitted", {
+              description: "What you entered is still here. Try again.",
+            });
           });
         }}
       />

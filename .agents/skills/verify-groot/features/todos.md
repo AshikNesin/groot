@@ -1,13 +1,13 @@
 # Todos
 
 The Todos page at `/todos` is the app's home after login. It lists todos newest
-first with a total/done summary, and lets the user add a todo, mark it done or
+first with a done count, and lets the user add a todo, mark it done or
 pending, and delete it. Every change is saved to the `todos` table.
 
 ## Sub-features
 
-- `todos-list` shows the list, `N total`, `N done` and `% complete`.
-- `todos-create` adds a todo from the `Add Todo` dialog.
+- `todos-list` shows the list and `N of M done`.
+- `todos-create` adds a todo from the `Add todo` dialog.
 - `todos-toggle` marks a todo done or pending with its checkbox.
 - `todos-delete` removes a todo with its trash button, with no confirm.
 - `todos-validate` rejects an empty title with `Title is required`.
@@ -16,7 +16,7 @@ pending, and delete it. Every change is saved to the `todos` table.
 
 - Sign in. The app lands on `/todos`.
 - Choose `Todos` in the sidebar, or go to `/` (it redirects to `/todos`).
-- Choose `Create Todo` at the top right to open the dialog.
+- Choose `Add todo` at the top right to open the dialog.
 
 ## Driving it with drive.mjs
 
@@ -31,15 +31,14 @@ It covers the following.
 
 - **Open list.** `page.goto("/todos")`. A heading named `Todos` (level 1) and
   the text `Build an API` are visible.
-- **Create.** Choose `Create Todo`, fill `getByLabel("Title")`, then choose
-  `getByRole("dialog").getByRole("button", { name: "Create", exact: true })`.
-  Toast text `Todo created` appears and the dialog's Title field is empty
-  again. `db("select * from todos where title = ?", title)` returns one row
+- **Create.** Choose `Add todo`, fill `getByLabel("Title")`, then choose
+  `getByRole("dialog").getByRole("button", { name: "Add todo", exact: true })`.
+  No toast appears; the dialog's Title field is empty again. `db("select * from todos where title = ?", title)` returns one row
   with `completed = 0`.
 - **Close and see it.** Choose the dialog's `Close` button. The listitem with
-  the title shows `Pending`.
+  the title has an unchecked checkbox.
 - **Toggle.** Click checkbox `Mark <title> as done`. It becomes
-  `Mark <title> as pending`, is checked, and the row shows `Done`. The row now
+  `Mark <title> as pending` and is checked. The row now
   has `completed = 1`.
 - **Persist.** `page.reload()`. The checkbox `Mark <title> as pending` is
   still checked.

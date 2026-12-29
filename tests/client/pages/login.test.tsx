@@ -67,7 +67,7 @@ describe("Login sign-in", () => {
     const busy = screen.getByRole("button", { name: "Waiting for passkey…" });
     expect(busy).toBeDisabled();
     expect(busy).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
 
     // A second click while the first ceremony runs starts nothing.
     await user.click(busy);
@@ -105,7 +105,7 @@ describe("Login sign-in", () => {
     await user.type(email, "demo@example.com");
     await user.clear(screen.getByLabelText("Password"));
     await user.type(screen.getByLabelText("Password"), "secret-password");
-    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("button", { name: "Signing in…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Sign in with passkey" })).toBeDisabled();
@@ -127,7 +127,7 @@ describe("Login sign-in", () => {
     await user.type(email, "demo@example.com");
     await user.clear(screen.getByLabelText("Password"));
     await user.type(screen.getByLabelText("Password"), "abc");
-    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() => expect(login).toHaveBeenCalledWith("demo@example.com", "abc"));
     expect(screen.queryByText("Password must be at least 6 characters")).toBeNull();

@@ -2,14 +2,7 @@ import { Button } from "@groot/ui/button";
 import { listRowClass } from "@groot/ui/list-row";
 import { cn } from "@groot/ui/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@groot/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@groot/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@groot/ui/dialog";
 import { EmptyState } from "@groot/ui/empty-state";
 import { Input } from "@groot/ui/input";
 import { Label } from "@groot/ui/label";
@@ -55,7 +48,6 @@ export function PasskeyManager() {
   const [passkeyToEdit, setPasskeyToEdit] = useState<Passkey | null>(null);
 
   const add = useAction((name: string | undefined) => passkeyService.registerPasskey(name), {
-    success: "Passkey added successfully",
     errorTitle: "Add failed",
     fallback: "Unable to add passkey",
     invalidate: [PASSKEYS_KEY],
@@ -64,12 +56,11 @@ export function PasskeyManager() {
 
   const remove = useAction((passkey: Passkey) => passkeyService.deletePasskey(passkey.id), {
     confirm: (passkey) => ({
-      title: "Delete passkey",
-      description: `Are you sure you want to delete “${passkey.credentialName || "this passkey"}”? You won’t be able to use it to sign in anymore.`,
+      title: `Delete ${passkey.credentialName ? `“${passkey.credentialName}”` : "this passkey"}?`,
+      description: "You won’t be able to sign in with it anymore.",
       confirmLabel: "Delete",
       destructive: true,
     }),
-    success: "Passkey deleted successfully",
     errorTitle: "Delete failed",
     fallback: "Unable to delete passkey",
     invalidate: [PASSKEYS_KEY],
@@ -78,7 +69,6 @@ export function PasskeyManager() {
   const rename = useAction(
     (vars: { id: number; name: string }) => passkeyService.updatePasskeyName(vars.id, vars.name),
     {
-      success: "Passkey name updated successfully",
       errorTitle: "Update failed",
       fallback: "Unable to update passkey name",
       invalidate: [PASSKEYS_KEY],
@@ -100,9 +90,7 @@ export function PasskeyManager() {
             <Fingerprint className="size-4 text-primary" />
             Add a passkey
           </CardTitle>
-          <CardDescription>
-            Use biometrics (Face ID / Touch ID) or a security key for passwordless sign-in.
-          </CardDescription>
+          <CardDescription>Face ID, Touch ID, a fingerprint or a security key.</CardDescription>
         </CardHeader>
         <CardContent className="flex items-end gap-3 px-5">
           <div className="flex-1 space-y-1.5">
@@ -111,7 +99,7 @@ export function PasskeyManager() {
             </Label>
             <Input
               id="passkey-name"
-              placeholder="e.g. My iPhone, Work Laptop"
+              placeholder="e.g. My iPhone, work laptop"
               value={newPasskeyName}
               onChange={(e) => setNewPasskeyName(e.target.value)}
               disabled={add.isPending}
@@ -134,22 +122,13 @@ export function PasskeyManager() {
             <KeyRound className="size-4 text-primary" />
             Your passkeys
           </CardTitle>
-          <CardDescription>
-            Devices currently authorised to sign in to your account.
-          </CardDescription>
         </CardHeader>
 
         <QueryView
           query={passkeys}
           loading={<SkeletonList rows={2} leading="circle" secondaryLine trailing={false} />}
           subject="passkeys"
-          empty={
-            <EmptyState
-              icon={KeyRound}
-              title="No passkeys configured"
-              description="Add a passkey above to enable passwordless authentication."
-            />
-          }
+          empty={<EmptyState icon={KeyRound} title="No passkeys yet" />}
         >
           {(list) => (
             <ul className="divide-y divide-border">
@@ -211,10 +190,7 @@ export function PasskeyManager() {
       <Dialog open={!!passkeyToEdit} onOpenChange={() => setPasskeyToEdit(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit passkey name</DialogTitle>
-            <DialogDescription>
-              Give your passkey a memorable name to help identify it.
-            </DialogDescription>
+            <DialogTitle>Rename passkey</DialogTitle>
           </DialogHeader>
           <Form
             schema={passkeyNameSchema}

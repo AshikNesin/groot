@@ -45,7 +45,7 @@ test.describe("App settings (authenticated)", () => {
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type('{"enabled": true}');
     await page.getByRole("button", { name: /save changes/i }).click();
-    await expect(page.getByText(/updated successfully/i)).toBeVisible();
+    await expect(page.getByText(/^Saved /)).toBeVisible();
 
     // Persistence: a full reload forces a fresh fetch from the server
     await page.reload();

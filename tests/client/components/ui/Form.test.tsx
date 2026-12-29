@@ -23,5 +23,5 @@ it("tells the person when a submit fails and the caller did not handle it", asyn
 
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+  expect(await screen.findByText("Not submitted")).toBeInTheDocument();
 });

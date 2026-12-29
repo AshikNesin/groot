@@ -7,7 +7,7 @@ uploads folder.
 
 ## Sub-features
 
-- `storage-folder-create` adds a folder from `New Folder`. The folder starts
+- `storage-folder-create` adds a folder from `New folder`. The folder starts
   with a `.keep` file.
 - `storage-folder-nav` opens a folder and returns via `Go to root folder`.
 - `storage-folder-delete` deletes a folder after a confirm dialog and removes
@@ -29,17 +29,17 @@ Preconditions:
 
 - **Open.** `page.goto("/storage")`.
 - **Create folder.** Choose `getByRole("button", { name: /new folder/i })`,
-  fill `getByLabel("Folder Name")` with a unique name, then choose
-  `getByRole("button", { name: /^create$/i })`. The cell
+  fill `getByLabel("Name", { exact: true })` with a unique name, then choose
+  `getByRole("button", { name: /^create folder$/i })`. The cell
   `getByRole("cell", { name, exact: true })` appears, and
   `tmp/verify-groot/<run>/uploads/<name>/` exists.
-- **Open folder.** Click the button inside that cell. The cell `.keep` is
+- **Open folder.** Click the button inside that cell. The cell `View .keep` is
   visible.
 - **Back to root.** Choose `getByRole("button", { name: "Go to root folder" })`.
   The folder cell is visible again.
 - **Upload.** Call `page.locator('input[type="file"]').setInputFiles(...)`
   with one or more `{ name, mimeType: "text/plain", buffer }` entries. Each
-  name appears as a cell, and the file exists under `uploads/` with the same
+  name appears as a cell named `View <name>`, and the file exists under `uploads/` with the same
   bytes.
 - **Delete file.** In the row filtered by the file name, choose
   `.getByRole("button").last()`. The row disappears and the file is gone from

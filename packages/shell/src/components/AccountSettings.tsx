@@ -1,5 +1,4 @@
 import { Card, CardContent } from "@groot/ui/card";
-import { DataField, DataFields } from "@groot/ui/display";
 import { Text } from "@groot/ui/typography";
 import { useAuthStore } from "@groot/shell/store/auth";
 
@@ -25,16 +24,6 @@ export function AccountSettings() {
             </Text>
           )}
         </div>
-      </CardContent>
-      <CardContent className="border-t pt-4">
-        <DataFields columns={2}>
-          <DataField label="Name">
-            {name || <span className="text-muted-foreground">Not set</span>}
-          </DataField>
-          <DataField label="Email" valueClassName="truncate">
-            {user.email}
-          </DataField>
-        </DataFields>
       </CardContent>
     </Card>
   );

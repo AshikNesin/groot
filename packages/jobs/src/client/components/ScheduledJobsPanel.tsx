@@ -62,8 +62,7 @@ function ScheduledJobs({ schedules }: { schedules: JobSchedule[] }) {
       confirmLabel: "Cancel schedule",
       destructive: true,
     }),
-    success: { title: "Success", description: "Scheduled job has been cancelled" },
-    errorTitle: "Error",
+    errorTitle: "Schedule not cancelled",
     fallback: "Failed to cancel scheduled job",
     invalidate: [jobsKeys.scheduled],
   });

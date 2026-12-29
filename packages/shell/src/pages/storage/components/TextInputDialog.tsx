@@ -18,7 +18,8 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: ReactNode;
+  /** Shown under the title only when it adds something the title does not say. */
+  description?: ReactNode;
   label: string;
   placeholder?: string;
   /** Seed value (e.g. current name when renaming). */
@@ -55,7 +56,7 @@ export function TextInputDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <Form
           schema={schema}

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
@@ -107,8 +107,14 @@ describe("job action feedback", () => {
     const retry = screen.getByRole("button", { name: "Retry" });
     await user.click(retry);
     await user.click(retry);
+    const retries = () => fetch.mock.calls.filter(([url]) => String(url).endsWith("/retry"));
+    expect(retries()).toHaveLength(1);
+
+    // Once the run settles, the button answers again.
     release(new Response(JSON.stringify({ success: true, data: {} }), { status: 200 }));
-    expect(await screen.findByText("Job has been queued for retry")).toBeInTheDocument();
-    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/retry"))).toHaveLength(1);
+    await waitFor(async () => {
+      await user.click(retry);
+      expect(retries().length).toBeGreaterThan(1);
+    });
   });
 });

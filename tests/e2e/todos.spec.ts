@@ -16,11 +16,14 @@ test.describe("Todos page (authenticated)", () => {
     await page.goto("/todos");
 
     // Open the create dialog
-    await page.getByRole("button", { name: /create todo/i }).click();
+    await page.getByRole("button", { name: /add todo/i }).click();
 
     const uniqueTodo = `Test Todo ${Date.now()}`;
     await page.getByLabel("Title").fill(uniqueTodo);
-    await page.getByRole("button", { name: /^create$/i }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^add todo$/i })
+      .click();
     await expect(page.getByText(uniqueTodo)).toBeVisible();
   });
 });

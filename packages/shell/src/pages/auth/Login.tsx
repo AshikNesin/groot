@@ -11,7 +11,7 @@ import { useSetupStatus } from "@groot/shell/hooks/useSetupStatus";
 import type { z } from "zod";
 import { loginSchema } from "@groot/core/auth/auth.schema";
 import { toast } from "sonner";
-import { LayoutDashboard, ShieldCheck, Zap, ArrowRight, KeyRound, Loader2 } from "lucide-react";
+import { LayoutDashboard, ShieldCheck, Zap, KeyRound, Loader2 } from "lucide-react";
 
 // The server's own loginSchema: auth.schema.ts is zod-only, so the client
 // validates with the same rules and messages.
@@ -22,15 +22,15 @@ export { loginErrorDescription };
 const FEATURES = [
   {
     icon: Zap,
-    title: "Built for speed",
-    desc: "Hono on Node or Workers, React with HMR out of the box.",
+    title: "Runs on Node or Workers",
+    desc: "A Hono server and a React client with hot reload.",
   },
   {
     icon: ShieldCheck,
-    title: "Secure by default",
-    desc: "Cookie sessions, passkeys, and rate-limited sign-in.",
+    title: "Sign-in",
+    desc: "Cookie sessions, passkeys and rate limiting.",
   },
-  { icon: LayoutDashboard, title: "Production UI", desc: "A polished sidebar shell you can ship." },
+  { icon: LayoutDashboard, title: "App shell", desc: "Sidebar, settings and a command menu." },
 ] satisfies LoginFeature[];
 
 /**
@@ -60,8 +60,8 @@ type SignInMethod = "password" | "passkey";
 type SignInState = { status: "idle" } | { status: "running"; method: SignInMethod };
 
 const SIGN_IN_FAILURE: Record<SignInMethod, { title: string; fallback: string }> = {
-  password: { title: "Login Failed", fallback: "Invalid credentials" },
-  passkey: { title: "Passkey Sign-In Failed", fallback: "Passkey authentication failed" },
+  password: { title: "Sign-in failed", fallback: "Invalid credentials" },
+  passkey: { title: "Passkey sign-in failed", fallback: "Passkey authentication failed" },
 };
 
 export function Login() {
@@ -72,10 +72,10 @@ export function Login() {
   const destination = returnPath(location.state);
   const config = useShellConfig();
   const { icon: BrandMark, label: brandLabel } = config.brand;
-  const tagline = config.login?.tagline ?? "The boilerplate that ships like a product.";
+  const tagline = config.login?.tagline ?? "A Hono and React starter.";
   const description =
     config.login?.description ??
-    "Everything you need to launch a full-stack SaaS (auth, storage, background jobs, and a polished UI) without the busywork.";
+    "Sign-in, file storage, background jobs and a component kit, already wired together.";
   const features = config.login?.features ?? FEATURES;
   // A fresh install has nobody to sign in as: send them to first-run setup.
   const needsSetup = useSetupStatus();
@@ -129,8 +129,7 @@ export function Login() {
             <span className="font-heading text-base font-semibold">{brandLabel}</span>
           </div>
 
-          <h1 className={h1Class}>Welcome back</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Sign in to your account to continue.</p>
+          <h1 className={h1Class}>Sign in</h1>
 
           <Form
             schema={loginSchema}
@@ -151,12 +150,8 @@ export function Login() {
               disabled={busyWith !== null}
               aria-busy={busyWith === "password"}
             >
-              {busyWith === "password" ? "Signing in…" : "Sign In"}
-              {busyWith === "password" ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <ArrowRight className="size-4" />
-              )}
+              {busyWith === "password" && <Loader2 className="size-4 animate-spin" />}
+              {busyWith === "password" ? "Signing in…" : "Sign in"}
             </Button>
           </Form>
 
@@ -187,13 +182,6 @@ export function Login() {
 
       {/* Right: brand panel. */}
       <div className="bg-primary dark:bg-card relative hidden overflow-hidden lg:flex lg:w-1/2 lg:flex-col lg:justify-center lg:px-16">
-        <div
-          className="absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage: "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)",
-            backgroundSize: "32px 32px",
-          }}
-        />
         <div className="text-primary-foreground dark:text-foreground relative max-w-md">
           <h2 className={displayClass}>{tagline}</h2>
           <p className="text-primary-foreground/70 dark:text-foreground/70 mt-3 text-sm">

@@ -45,7 +45,7 @@ Preconditions:
 - **Edit and save.** Fill `getByLabel("Description")`, click `.cm-content`,
   press `ControlOrMeta+a`, type `{"enabled": true}`, then choose
   `getByRole("button", { name: /save changes/i })`. The text
-  `/updated successfully/i` appears.
+  `/^Saved /` appears.
 - **Persist.** `page.reload()`, choose the button named after the key. The
   Description and `.cm-content` show the saved values. As a second view,
   query `db("select * from kv")` and find the row for the key.

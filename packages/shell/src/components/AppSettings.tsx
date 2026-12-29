@@ -108,7 +108,8 @@ function SettingsEditor({
   const save = useAction(
     (key: string) => data.save(key, draft.parse(), draft.description || undefined),
     {
-      success: (saved) => `"${saved.key}" updated successfully`,
+      // Saving changes nothing on screen, so this one says it happened.
+      success: (saved) => `Saved “${saved.key}”`,
       errorTitle: "Save failed",
       fallback: "Unable to update setting",
     },
@@ -116,19 +117,17 @@ function SettingsEditor({
 
   const remove = useAction((key: string) => data.remove(key), {
     confirm: (key) => ({
-      title: "Delete setting",
-      description: `Are you sure you want to delete “${key}”? This action cannot be undone.`,
+      title: `Delete “${key}”?`,
+      description: "The setting and its value are removed for every user. This cannot be undone.",
       confirmLabel: "Delete",
       destructive: true,
     }),
-    success: "Setting deleted successfully",
     errorTitle: "Delete failed",
     fallback: "Unable to delete setting",
     onSuccess: () => setUserSelectedKey(null),
   });
 
   const create = useAction((key: string) => data.create(key, {}, "New setting"), {
-    success: (created) => `"${created.key}" created successfully`,
     errorTitle: "Create failed",
     fallback: "Unable to create setting",
     onSuccess: (created) => {
@@ -159,11 +158,7 @@ function SettingsEditor({
   return (
     <div className="space-y-6">
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <FileJson className="size-4" />
-          <span>Application configuration stored as JSON.</span>
-        </div>
+      <div className="flex justify-end">
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => void data.refresh()}>
             <RefreshCw className="size-3.5" />
@@ -182,7 +177,7 @@ function SettingsEditor({
           <CardHeader className="border-b">
             <CardTitle className="text-sm">New setting</CardTitle>
             <CardDescription className="text-xs">
-              Give it a descriptive key — you can edit the value next.
+              Name its key. You edit the value next.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -270,9 +265,6 @@ function SettingsEditor({
             <>
               <CardHeader className="border-b px-5 py-4">
                 <CardTitle className="truncate">{selectedKey}</CardTitle>
-                <CardDescription className="text-xs">
-                  Edit the configuration below and save your changes.
-                </CardDescription>
                 <Button
                   variant="outline"
                   size="sm"
