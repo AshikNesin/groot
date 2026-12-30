@@ -127,6 +127,9 @@ async function createProductionServer(): Promise<http.Server> {
     "/*",
     serveStatic({
       root: path.relative(process.cwd(), clientDist) || ".",
+      // `pnpm build` stores each text asset as .br and .gz too: send those
+      // bytes to a browser that accepts them, and compress nothing here.
+      precompressed: true,
       onFound: (filePath, c) => {
         // Hashed assets can be cached forever; everything else must revalidate.
         c.header(
