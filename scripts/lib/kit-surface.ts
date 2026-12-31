@@ -9,6 +9,14 @@ import path from "node:path";
 import ts from "@typescript/typescript6";
 
 const SOURCE = /\.tsx?$/;
+const PRIVATE = /\.internal\.tsx?$/;
+
+/**
+ * A `*.internal.ts(x)` module belongs to the files beside it. No specifier
+ * names it, so a later change can split, rename or delete it without a major.
+ * Lint rule R19 stops an import of one from outside its package.
+ */
+export const isPrivateModule = (file: string) => PRIVATE.test(file);
 
 export interface KitPackage {
   name: string;
@@ -69,6 +77,7 @@ function entrypoints({ name, exports, files }: KitPackage): Map<string, string> 
     }
     const [before, after] = target.split("*");
     for (const file of files) {
+      if (isPrivateModule(file)) continue;
       if (!file.startsWith(before) || !file.endsWith(after)) continue;
       const star = file.slice(before.length, file.length - after.length);
       // "./src/*" is imported without the extension, and a folder by its index

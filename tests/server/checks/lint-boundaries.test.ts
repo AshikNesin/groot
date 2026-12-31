@@ -109,6 +109,32 @@ const FIXTURES: Record<string, Fixture> = {
     source: 'export { api } from "@/lib/api";\n',
     rules: ["R1"],
   },
+  "apps/web/src/client/r19-fail.ts": {
+    source: 'export { scrub } from "@groot/core/logger/scrub.internal";\n',
+    rules: ["R19"],
+    mentions: "import the public module that re-exports",
+  },
+  "packages/shell/src/r19-own-package-fail.ts": {
+    source: 'export { Card } from "@groot/shell/components/card.internal";\n',
+    rules: ["R19"],
+  },
+  "packages/jobs/src/r19-relative-fail.ts": {
+    source: 'export { scrub } from "../../core/src/logger/scrub.internal.ts";\n',
+    rules: ["R19"],
+  },
+  "tests/server/r19-test-fail.ts": {
+    source: 'export { scrub } from "@groot/core/logger/scrub.internal";\n',
+    rules: ["R19"],
+  },
+  "packages/core/src/logger/r19-pass.ts": {
+    source:
+      'export { scrub } from "./scrub.internal";\nexport { deep } from "../mcp/deep.internal";\n',
+    rules: [],
+  },
+  "packages/core/src/r19-public-pass.ts": {
+    source: 'export { internal } from "@groot/core/internal";\n',
+    rules: [],
+  },
   "packages/shell/src/r1-pass.ts": {
     source: 'export { cn } from "@groot/ui/lib/utils";\n',
     rules: [],

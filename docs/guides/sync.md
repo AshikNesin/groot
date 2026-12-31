@@ -69,6 +69,15 @@ two releases:
 only for an export that never shipped in a release, and every entry needs a
 `reason`.
 
+### Private modules
+
+A file named `*.internal.ts` or `*.internal.tsx` is private to its package. No
+specifier names it, even under a wildcard `exports` entry, so the guard never
+counts its names and a later branch can split, rename or delete it freely. Lint
+rule R19 fails an import of one by package name, or from another package. Put a
+helper there when a public module grows a second job, and keep the public
+module exporting the names it had.
+
 ### Which packages a changeset must name
 
 `pnpm check:changesets` (run in CI against the base branch) fails a branch that

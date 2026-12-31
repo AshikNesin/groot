@@ -388,6 +388,22 @@ const BOUNDARY_RULES: BoundaryRule[] = [
     warnInChild: true,
   },
   {
+    id: "R19",
+    kind: "import",
+    scope: "**",
+    enabled: true,
+    restrict: {
+      patterns: [
+        {
+          // By package name, or by a relative path that crosses into another package's src.
+          regex: `(^@groot/|/src/).*\\.internal${JS_EXTENSION}$`,
+          message:
+            "R19: a *.internal module is private to its package, so its names can change without a major. Reach it by a relative path from inside that package, or import the public module that re-exports what you need.",
+        },
+      ],
+    },
+  },
+  {
     id: "R15",
     kind: "plugin",
     scope: "**",
