@@ -86,6 +86,35 @@ describe("kit exports guard", () => {
   );
 
   it(
+    "leaves a private *.internal module out of the public surface",
+    () =>
+      withRepoCopy((root) => {
+        const explicit = path.join(root, "packages/ui/src/kit-guard-probe.internal.tsx");
+        const wildcard = path.join(root, "packages/core/src/kit-guard-probe.internal.ts");
+        fs.writeFileSync(explicit, "export const probe = 1;\n");
+        fs.writeFileSync(wildcard, "export const kept = 1;\nexport const dropped = 2;\n");
+        commitAll(root);
+
+        // No exports entry is needed in an explicit map, and a name may go.
+        fs.writeFileSync(wildcard, "export const kept = 1;\n");
+        const run = runGuard(root, ["--base", "HEAD"]);
+        expect(run.stderr).toBe("");
+        expect(run.status).toBe(0);
+
+        const manifest = path.join(root, "packages/ui/package.json");
+        const json = JSON.parse(fs.readFileSync(manifest, "utf8"));
+        json.exports["./probe"] = "./src/kit-guard-probe.internal.tsx";
+        fs.writeFileSync(manifest, JSON.stringify(json, null, 2));
+        const exported = runGuard(root, ["--base", "HEAD"]);
+        expect(exported.status).toBe(1);
+        expect(exported.stderr).toContain(
+          '@groot/ui: exports entry "./probe" targets the private module packages/ui/src/kit-guard-probe.internal.tsx',
+        );
+      }),
+    TIMEOUT,
+  );
+
+  it(
     "fails when a named export on the merge base is removed, unless the removal is approved",
     () =>
       withRepoCopy((root) => {
