@@ -21,7 +21,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { LazyMotion, animate, domAnimation, useReducedMotion } from "motion/react";
+import { LazyMotion, domAnimation, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { cn } from "./lib/utils";
 import { spring } from "../vendor/fluid/lib/springs";
@@ -66,39 +66,6 @@ import { Tabs, TabsItem } from "../vendor/fluid/tabs";
 // like the dropdown and combobox popups.
 // ---------------------------------------------------------------------------
 
-export interface CommandMenuItemData {
-  /** Unique id. Doubles as the row's key and `aria-activedescendant` target. */
-  value: string;
-  label: string;
-  /** What the footer names Enter while the row is highlighted, e.g. "Open
-   *  Showcase" for a row labelled "Showcase". Defaults to the label. */
-  action?: string;
-  /** Secondary text after the label: the label's size, in the muted
-   *  color. */
-  description?: string;
-  icon?: IconComponent;
-  /** Keys shown at the row's trailing edge, e.g. `"mod+p"` or `"⌘⇧P"`.
-   *  Display only: bind the combo yourself. */
-  shortcut?: string;
-  /** Extra terms the filter matches besides label and description. */
-  keywords?: readonly string[];
-  /** Heading the row is listed under. Groups keep the order their first
-   *  item appears in; ungrouped items form an unlabelled section. */
-  group?: string;
-  disabled?: boolean;
-  /** Runs when the row is picked, before the root's `onSelect`. */
-  onSelect?: () => void;
-}
-
-/** Contiguous slice of the visible rows under one heading. */
-interface CommandMenuSection {
-  id: string;
-  heading: string | null;
-  items: CommandMenuItemData[];
-  /** Flat index of the section's first row. */
-  start: number;
-}
-
 // The list keeps the smaller "rounded" radii whatever the rest of the UI is
 // shaped, like every popup list: pill rows inside a square panel distort the
 // concentric fit of the hover fill. The dialog shell follows the global
@@ -111,6 +78,20 @@ const listShape = shapeMap.rounded;
 // ---------------------------------------------------------------------------
 
 import { formatShortcut, useHotkey, useIsMac } from "./hotkeys";
+import {
+  useHighlightStore,
+  useMeasuredHeight,
+  useScrollToRow,
+  type HighlightStore,
+} from "./command-menu-hooks.internal";
+import {
+  defaultCommandMenuFilter,
+  sectionRows,
+  type CommandMenuItemData,
+  type CommandMenuSection,
+} from "./command-menu-sections.internal";
+
+export { defaultCommandMenuFilter, sectionRows, type CommandMenuItemData };
 
 export {
   formatShortcut,
@@ -126,94 +107,8 @@ export {
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 // ---------------------------------------------------------------------------
-// Filtering
-// ---------------------------------------------------------------------------
-
-/** Every word of the query appears somewhere in the label, description, or
- *  keywords, case-insensitively. Order is kept: rows never re-sort under
- *  the cursor as the query grows. */
-export function defaultCommandMenuFilter(item: CommandMenuItemData, query: string): boolean {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return true;
-  const haystack = [item.label, item.description ?? "", ...(item.keywords ?? [])]
-    .join(" ")
-    .toLowerCase();
-  return words.every((word) => haystack.includes(word));
-}
-
-/** The section that leads while typing: rows whose label starts with the
- *  query, so typing a name and pressing Enter opens that name. */
-const BEST_MATCHES_LABEL = "Best matches";
-
-/** Groups the visible rows into sections, suggestions first while the query
- *  is empty. With a query, rows whose label starts with it lead under
- *  "Best matches", in their groups' order, when other rows match less well.
- *  Exported for the unit test. */
-export function sectionRows(
-  visible: readonly CommandMenuItemData[],
-  suggestions: readonly string[] | undefined,
-  suggestionsLabel: string,
-  query: string,
-): CommandMenuSection[] {
-  const sections: CommandMenuSection[] = [];
-  const byHeading = new Map<string | null, CommandMenuSection>();
-  const suggested = new Set(query === "" ? (suggestions ?? []) : []);
-  let index = 0;
-  const push = (heading: string | null, id: string, item: CommandMenuItemData) => {
-    let section = byHeading.get(heading);
-    if (!section) {
-      section = { id, heading, items: [], start: 0 };
-      byHeading.set(heading, section);
-      sections.push(section);
-    }
-    section.items.push(item);
-  };
-  // Suggested rows lead, in the order `suggestions` lists them, and leave
-  // their own group so nothing is listed twice.
-  if (suggested.size > 0) {
-    const pool = new Map(visible.map((item) => [item.value, item]));
-    for (const value of suggestions ?? []) {
-      const item = pool.get(value);
-      if (item) push(suggestionsLabel, "suggestions", item);
-    }
-  }
-  const typed = query.trim().toLowerCase();
-  const leads = new Set(
-    typed === ""
-      ? []
-      : visible
-          .filter((item) => item.label.toLowerCase().startsWith(typed))
-          .map((item) => item.value),
-  );
-  if (leads.size > 0 && leads.size < visible.length) {
-    for (const item of visible) {
-      if (leads.has(item.value)) push(BEST_MATCHES_LABEL, "best-matches", item);
-    }
-  } else {
-    leads.clear();
-  }
-  for (const item of visible) {
-    if (suggested.has(item.value) || leads.has(item.value)) continue;
-    push(item.group ?? null, item.group ? `group:${item.group}` : "ungrouped", item);
-  }
-  for (const section of sections) {
-    section.start = index;
-    index += section.items.length;
-  }
-  return sections;
-}
-
-// ---------------------------------------------------------------------------
 // Contexts
 // ---------------------------------------------------------------------------
-
-/** The highlighted index as a store: rows and the field subscribe to the
- *  one value they need, so a highlight change re-renders the two rows it
- *  concerns instead of every row in the list. */
-interface HighlightStore {
-  get: () => number | null;
-  subscribe: (listener: () => void) => () => void;
-}
 
 interface CommandMenuContextValue {
   query: string;
@@ -365,81 +260,14 @@ const CommandMenu = forwardRef<HTMLDivElement, CommandMenuProps>(
       [onMouseEnter, onMouseMove, onMouseLeave, onClick],
     );
 
-    // The highlight, published as a store right after each commit: rows and
-    // the field subscribe to the one value they need, so a change re-renders
-    // the two rows it concerns, not the list.
-    const highlightRef = useRef<number | null>(null);
-    const listenersRef = useRef(new Set<() => void>());
-    const highlight = useMemo<HighlightStore>(
-      () => ({
-        get: () => highlightRef.current,
-        subscribe: (listener) => {
-          listenersRef.current.add(listener);
-          return () => {
-            listenersRef.current.delete(listener);
-          };
-        },
-      }),
-      [],
-    );
-    useIsoLayoutEffect(() => {
-      highlightRef.current = activeIndex;
-      listenersRef.current.forEach((listener) => listener());
-    }, [activeIndex]);
+    const { highlight, highlightRef } = useHighlightStore(activeIndex);
     const fill = useMemo<FluidHoverSource>(
       () => ({ activeIndex, itemRects, isMeasured, session }),
       [activeIndex, itemRects, isMeasured, session],
     );
 
-    // Scrolling is the root's, done the moment a move is decided rather
-    // than in an effect on the index: a move to the row already highlighted
-    // (Home at the top, ↓ in a one-row list, a query that keeps row 0) must
-    // still scroll, and no flag can be left behind for a pointer move to
-    // pick up. A keyboard move keeps its row at the CENTER of the viewport
-    // (as far as the ends allow) and the viewport travels there on the same
-    // fast spring as the highlight, so row and fill move together; a query
-    // reset snaps to the top, heading included. Offsets, not rects: the
-    // row's offsetParent is the list, whose offsetParent is the scroll
-    // area's root that the viewport fills, so their sum is the row's place
-    // in the scroll content whatever transform an ancestor carries. Never
-    // scrollIntoView, which also scrolls the page.
     const reduceMotion = useReducedMotion() ?? false;
-    const scrollAnimationRef = useRef<{ stop: () => void } | null>(null);
-    const scrollToRow = useCallback(
-      (index: number, mode: "center" | "top") => {
-        const list = listRef.current;
-        const viewport = list?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
-        if (!list || !viewport) return;
-        scrollAnimationRef.current?.stop();
-        scrollAnimationRef.current = null;
-        if (mode === "top" || index === 0) {
-          viewport.scrollTop = 0;
-          return;
-        }
-        const row = list.querySelector<HTMLElement>(`[data-fluid-hover-index="${index}"]`);
-        if (!row) return;
-        const rowTop = row.offsetTop + list.offsetTop;
-        const target = Math.max(
-          0,
-          Math.min(
-            rowTop + row.offsetHeight / 2 - viewport.clientHeight / 2,
-            viewport.scrollHeight - viewport.clientHeight,
-          ),
-        );
-        if (reduceMotion) {
-          viewport.scrollTop = target;
-          return;
-        }
-        scrollAnimationRef.current = animate(viewport.scrollTop, target, {
-          ...spring.fast,
-          onUpdate: (value) => {
-            viewport.scrollTop = value;
-          },
-        });
-      },
-      [reduceMotion],
-    );
-    useEffect(() => () => scrollAnimationRef.current?.stop(), []);
+    const scrollToRow = useScrollToRow(listRef, reduceMotion);
 
     // The first enabled row is highlighted whenever the row set changes, so
     // Enter always has a target and it follows the query as it filters.
@@ -528,23 +356,7 @@ const CommandMenu = forwardRef<HTMLDivElement, CommandMenuProps>(
       ],
     );
 
-    // The panel follows its rows: the column inside is measured (offsetHeight,
-    // transform-immune) and the frame springs to that number on the moderate
-    // tier. Never "auto": framer would read the visual size under a scaled
-    // ancestor. Reduced motion snaps. max-h inherits down the chain, so a
-    // cap on the wrapper (or on this root's className) bounds the column and
-    // the list scrolls past it.
-    const columnRef = useRef<HTMLDivElement | null>(null);
-    const [height, setHeight] = useState<number | null>(null);
-    useEffect(() => {
-      const el = columnRef.current;
-      if (!el || typeof ResizeObserver === "undefined") return;
-      const update = () => setHeight(el.offsetHeight);
-      update();
-      const ro = new ResizeObserver(update);
-      ro.observe(el);
-      return () => ro.disconnect();
-    }, []);
+    const { columnRef, height } = useMeasuredHeight();
 
     const root = (
       <LazyMotion features={domAnimation}>
