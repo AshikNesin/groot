@@ -92,6 +92,25 @@ The rules that follow:
 `tests/server/checks/file-isolation.test.ts` runs a probe file for each kind of
 leak through the real setup and checks that each one fails.
 
+## Where a server test goes
+
+The folder says what the test drives, and `TEST_AREA_OWNERSHIP` in
+`.groot/lib/patterns.ts` says which source each folder owns for sync.
+
+| Folder                 | Holds                                                                     |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `tests/server/core`    | A `@groot/core` module called directly: kv, logger, config, session token |
+| `tests/server/api`     | A kit route through the kit's app: auth, passkey, MCP, storage, settings  |
+| `tests/server/jobs`    | `@groot/jobs` server code                                                 |
+| `tests/server/ai`      | `@groot/ai`                                                               |
+| `tests/server/groot`   | The sync tool in `.groot/`                                                |
+| `tests/server/checks`  | A gate or lint rule in `scripts/`                                         |
+| `tests/server/scripts` | A build check in `scripts/`: the dependency closure, the pruned boot      |
+| `tests/server/app`     | This project's own app; not synced                                        |
+
+So `core/session.test.ts` signs and verifies a token, and
+`api/session.test.ts` signs in over HTTP and reads the cookie.
+
 ## Helpers
 
 A test under `tests/server/app` checks this project's app and imports from

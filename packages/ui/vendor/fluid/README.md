@@ -10,10 +10,13 @@ The public entry is `@groot/ui/command-menu` (`packages/ui/src/command-menu.tsx`
 Everything in this folder is its private support code — dialog, tabs, scroll
 area, button, fluid-hover hook and the shape/size/icon/surface contexts — kept
 outside `src/` so it stays off the kit's public export map (see
-`scripts/check-kit-exports.ts`). Do not import it from other packages. The
-question card and the thinking indicator are the exceptions: `src/fluid/`
-re-exports them as `@groot/ui/fluid/ask-user-questions` and
-`@groot/ui/fluid/thinking-indicator`.
+`scripts/check-kit-exports.ts`). Do not import it from other packages.
+
+Groot's own additions to the command menu are not here. They sit beside the
+entry as private modules, so a re-fetch of the registry leaves them alone:
+`src/command-menu-sections.internal.ts` (the filter and the grouping into
+sections) and `src/command-menu-hooks.internal.ts` (the highlight store, the
+list's scrolling and the panel's measured height).
 
 Local changes from upstream:
 
