@@ -6,7 +6,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { Boom } from "../errors";
+import { Boom, errorMessage } from "../errors";
 import { logger } from "../logger";
 import { db, passkeys, type Passkey } from "../database";
 import { findUserById, toPublicUser, type PublicUser } from "../auth/auth.service";
@@ -73,10 +73,6 @@ async function consumeChallenge(challenge: string, expected: ChallengeIssue): Pr
     return issue.userId === expected.userId;
   }
   return issue.purpose === expected.purpose;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function extractChallengeFromResponse(response: { response: { clientDataJSON: string } }): string {

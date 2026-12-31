@@ -8,7 +8,6 @@ import {
   useContext,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,6 +23,7 @@ import {
 import { LazyMotion, domAnimation, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { cn } from "./lib/utils";
+import { useIsoLayoutEffect } from "./use-iso-layout-effect.internal";
 import { spring } from "../vendor/fluid/lib/springs";
 import { useIcons, type IconComponent } from "../vendor/fluid/lib/icon-context";
 import { shapeMap } from "../vendor/fluid/lib/shape-context";
@@ -102,9 +102,6 @@ export {
   useIsMac,
   type ParsedShortcut,
 } from "./hotkeys";
-
-// Layout effects have no server counterpart; on the server they are no-ops.
-const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 // ---------------------------------------------------------------------------
 // Contexts

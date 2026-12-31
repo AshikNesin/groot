@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import { and, asc, desc, eq, inArray, isNull, lte, type SQL } from "drizzle-orm";
 import { db } from "@groot/core/database";
-import { Boom, reportError } from "@groot/core/errors";
+import { Boom, errorMessage, reportError } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { JOB_ACTIONS, canApplyJobAction, type JobAction, type JobState } from "../lifecycle";
 import { defaultJobOptions } from "./config";
@@ -171,10 +171,6 @@ function serializable(value: unknown): unknown {
   } catch {
     return null;
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** The attempt the tick claimed: still `active`, and not re-claimed since. */

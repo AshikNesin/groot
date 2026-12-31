@@ -214,13 +214,18 @@ export const Boom = {
   },
 } as const;
 
+/** What an unknown thrown value says: an `Error`'s message, or the value as text. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Map SQLite constraint failures (better-sqlite3 on Node, D1 on Workers) to
  * HTTP errors. Both drivers surface the SQLite message text, e.g.
  * `UNIQUE constraint failed: users.email`, so one regex set covers both.
  */
 function fromSqliteConstraint(error: unknown): HttpError | null {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
 
   const unique = /UNIQUE constraint failed: \w+\.(\w+)/.exec(message);
   if (unique) return Boom.conflict(`A record with this ${unique[1]} already exists`);

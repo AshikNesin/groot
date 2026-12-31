@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Cron } from "croner";
 import { db } from "@groot/core/database";
-import { Boom } from "@groot/core/errors";
+import { Boom, errorMessage } from "@groot/core/errors";
 import { logger } from "@groot/core/logger";
 import { jobSchedules, type JobSchedule } from "./schema";
 import { jobRunner } from "./tick";
@@ -32,7 +32,7 @@ function assertCron(cron: string, timezone?: string): void {
     new Cron(cron, { timezone });
   } catch (error) {
     throw Boom.badRequest(
-      `Invalid cron expression: ${error instanceof Error ? error.message : String(error)}`,
+      `Invalid cron expression: ${errorMessage(error)}`,
       null,
       "JOB_SCHEDULE_VALIDATION_ERROR",
     );
