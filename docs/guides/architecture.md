@@ -38,6 +38,31 @@ apps/web/src/server/               # App-owned (not synced)
 └── api/<feature>/                 # <feature>.feature.ts, .service.ts, .schema.ts, .jobs.ts, .mcp.ts
 ```
 
+## File roles
+
+A file's name says what it holds and who may import it.
+
+| File                                | Holds                                                                      | Imported by                                 |
+| ----------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------- |
+| `<feature>.feature.ts`              | The `defineFeature()` call: access, routes, jobs, MCP tools                | The app's `features` list                   |
+| `<feature>.schema.ts`               | Zod schemas, wire types and the slice's contract; imports only `zod` (R14) | Server and browser                          |
+| `<feature>.routes.ts`               | The router that answers the contract                                       | The feature file                            |
+| `<feature>.service.ts`              | The work: queries and rules, no HTTP                                       | Routes, jobs, tools, other services         |
+| `<name>.internal.ts(x)`             | A second job of the public module beside it                                | Files of the same package, by relative path |
+| `index.ts` in a library folder      | The folder's public names (`logger/`, `errors/`, `kv/`, `session/`)        | Anyone                                      |
+| `node.ts`, `entry.node.ts`, `d1.ts` | Code for one runtime (R2)                                                  | That runtime's entry                        |
+
+When a public module grows a second job, move that job to a sibling
+`*.internal` file and keep exporting the same names from the public module.
+`packages/core/src/logger/index.ts` does this for the scrubber and the
+breadcrumbs. A private module is not an entrypoint, so a later change can
+rename or delete it without a major ([groot sync](./sync.md#private-modules)).
+In `@groot/core` and `@groot/shell` every other file is a public entrypoint,
+so a new file without the suffix is a new public API.
+
+`@groot/ai` lists its entrypoints in `package.json`, so a file there with no
+entry is already private and needs no suffix.
+
 ## Request flow
 
 ```
