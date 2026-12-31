@@ -1,5 +1,11 @@
 # @groot/core
 
+## 3.1.0
+
+### Minor Changes
+
+- [#259](https://github.com/AshikNesin/groot/pull/259) [`8235a11`](https://github.com/AshikNesin/groot/commit/8235a11e7b11d0cafb8a3d969f18a230b6c9a1f7) Thanks [@AshikNesin](https://github.com/AshikNesin)! - `@groot/core/utils/encoding.utils` exports `sha256(value)`, the SHA-256 of a string's UTF-8 bytes, and `@groot/core/errors` exports `errorMessage(error)`, which reads an `Error`'s message or any other thrown value as text. Core and jobs now call these instead of their own copies. In `@groot/ai`, the list of providers that refuse unknown fields and the Anthropic and Workers AI catalogs each have one definition, where discovery and the request path used to keep their own. No behaviour changes.
+
 ## 3.0.0
 
 ### Major Changes

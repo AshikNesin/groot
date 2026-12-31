@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.8.1
+
+### Patch Changes
+
+- [#254](https://github.com/AshikNesin/groot/pull/254) [`73e98dd`](https://github.com/AshikNesin/groot/commit/73e98dd9e00a20a28e2fded9266da125f7a8d443) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A first visit downloads about a quarter of what it did: 338 kB, down from 1,360 kB. `pnpm build` stores each text file in `dist/client/assets` as `.br` and `.gz` beside the file, and the Node server sends those bytes to a browser that accepts them, so it compresses nothing per request. Workers is unchanged: Cloudflare compresses its assets. The starter's `App.tsx` loads Storage, Jobs, Settings, Login, Setup and Consent when their route is first opened. To do the same in your app, copy its `page()` helper; it is not `React.lazy`, whose Suspense fallback holds a page back for 300ms even when its chunk arrives in 10.
+
+- [#256](https://github.com/AshikNesin/groot/pull/256) [`3b3f19a`](https://github.com/AshikNesin/groot/commit/3b3f19a4426778d204bb07adf9a95b6416362a2b) Thanks [@AshikNesin](https://github.com/AshikNesin)! - A file named `*.internal.ts` or `*.internal.tsx` is now private to its package. `scripts/check-kit-exports.ts` leaves it out of the public surface and needs no `exports` entry for it, and lint rule R19 fails an import of one by package name or from another package. A child project that already has a file with that suffix must import it by a relative path from inside the same package.
+
+- [#252](https://github.com/AshikNesin/groot/pull/252) [`6ca4a5f`](https://github.com/AshikNesin/groot/commit/6ca4a5f65e22663111288d7a02cf185b3420a31d) Thanks [@AshikNesin](https://github.com/AshikNesin)! - The screens say less. A success toast is shown only when the result is out of sight (a saved setting, a new job, a purge count): a todo, file, passkey or key that appears, changes or leaves is its own message, and signing in or out no longer toasts. Helper lines that repeated a title are gone, buttons and dialog titles use sentence case with one name per action (`Add todo`, `New folder`, `Add job`, `Sign in`), and error toasts name what failed instead of `Error`. Todos show `1 of 3 done` in place of three pills and a status badge on each row. In Storage a file's name opens it, sizes align right, and folders are no longer tinted. Job counts of zero are not colored. Settings → Account lists the name and email once. The login page drops its dot grid, button arrows and `Welcome back`, and its default panel copy states what the starter holds. Fixes the garbled API keys description in Settings → MCP.
+
 ## 3.8.0
 
 ### Minor Changes
