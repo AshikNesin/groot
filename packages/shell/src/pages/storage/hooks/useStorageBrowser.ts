@@ -1,19 +1,11 @@
 import { useMemo, useState } from "react";
 import { parseAsString, useQueryState } from "nuqs";
-import { Download, Edit3, Eye, Trash2, type LucideIcon } from "lucide-react";
-import { useAction } from "@groot/shell/lib/feedback";
+import type { LucideIcon } from "lucide-react";
 import type { PageQuery } from "@groot/shell/lib/query-view";
-import {
-  downloadFile,
-  downloadFolder,
-  nothingUploaded,
-  storageApi,
-  storageKeys,
-  toastFailedUploads,
-  useStorageFiles,
-  viewFile,
-  type StorageFile,
-} from "./useStorage";
+import { storageFileActions } from "./storageFileActions.internal";
+import { useStorageFiles, type StorageFile } from "./useStorage";
+import { useStorageMutations } from "./useStorageMutations.internal";
+import { useStorageSelection } from "./useStorageSelection.internal";
 
 /** One breadcrumb: a folder name and the path that opens it (ends with `/`). */
 export interface StorageCrumb {
@@ -94,16 +86,9 @@ export interface StorageBrowserOptions {
   onView?: (file: StorageFile) => void;
 }
 
-const INVALIDATE = [storageKeys.root];
-
 function crumbsOf(path: string): StorageCrumb[] {
   const parts = path.split("/").filter(Boolean);
   return parts.map((name, index) => ({ name, path: `${parts.slice(0, index + 1).join("/")}/` }));
-}
-
-/** The folder a key lives in: `""` or a path ending with `/`. */
-function folderOf(key: string): string {
-  return key.slice(0, key.lastIndexOf("/") + 1);
 }
 
 /**
@@ -119,135 +104,9 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
   const listing = useStorageFiles(path);
   const crumbs = useMemo(() => crumbsOf(path), [path]);
   const [dialog, setDialog] = useState<StorageDialog | null>(null);
-  // What was picked, and in which folder.
-  const [picked, setPicked] = useState<{ folder: string; keys: ReadonlySet<string> }>({
-    folder: path,
-    keys: new Set(),
-  });
-
-  // Leaving the folder forgets its picks (React's "adjust state while
-  // rendering" pattern), so coming back does not revive them.
-  if (picked.folder !== path) setPicked({ folder: path, keys: new Set() });
-
-  const pick = (next: Iterable<string>) => setPicked({ folder: path, keys: new Set(next) });
-  const forget = (gone: string[]) => {
-    const goneKeys = new Set(gone);
-    setPicked((prev) => ({
-      folder: prev.folder,
-      keys: new Set([...prev.keys].filter((key) => !goneKeys.has(key))),
-    }));
-  };
-
-  const upload = useAction(
-    async (list: File[]) => {
-      const result = await storageApi.upload(list, path);
-      if (result.uploadedFiles.length === 0) throw new Error(nothingUploaded(list.length));
-      return result;
-    },
-    {
-      errorTitle: "Upload failed",
-      fallback: (list) => (list.length === 1 ? "Unable to upload file" : "Unable to upload files"),
-      invalidate: INVALIDATE,
-      onSuccess: toastFailedUploads,
-    },
-  );
-
-  const createFolder = useAction(
-    (name: string) => {
-      const trimmed = name.trim().replace(/\/+$/u, "");
-      if (!trimmed) return Promise.reject(new Error("Enter a folder name"));
-      return storageApi.createFolder(`${path}${trimmed}/`);
-    },
-    {
-      errorTitle: "Folder not created",
-      fallback: "Unable to create folder",
-      invalidate: INVALIDATE,
-      onSuccess: () => setDialog(null),
-    },
-  );
-
-  const rename = useAction(
-    ({ file, newName }: { file: StorageFile; newName: string }) => {
-      const name = newName.trim();
-      if (!name) return Promise.reject(new Error("Enter a file name"));
-      return storageApi.rename(file.key, `${folderOf(file.key)}${name}`);
-    },
-    {
-      errorTitle: "Rename failed",
-      fallback: "Unable to rename file",
-      invalidate: INVALIDATE,
-      onSuccess: (_data, { file }) => {
-        forget([file.key]);
-        setDialog(null);
-      },
-    },
-  );
-
-  // One action for every file delete, so a single and a bulk delete never overlap.
-  const removeFiles = useAction((targets: string[]) => storageApi.deleteFiles(targets), {
-    confirm: (targets) => ({
-      title:
-        targets.length === 1
-          ? `Delete "${targets[0].slice(folderOf(targets[0]).length)}"?`
-          : `Delete ${targets.length} files?`,
-      description:
-        targets.length === 1
-          ? "The file will be permanently removed."
-          : "Selected files will be permanently removed.",
-      confirmLabel: "Delete",
-      destructive: true,
-    }),
-    errorTitle: "Delete failed",
-    fallback: (targets) =>
-      targets.length === 1 ? "Unable to delete file" : "Unable to delete files",
-    invalidate: INVALIDATE,
-    onSuccess: (_data, targets) => forget(targets),
-  });
-
-  // Derived, never stored: only files of the listing on screen count.
-  const selectionIn = (files: StorageFile[]): StorageSelection => {
-    const fileKeys = files.flatMap((file) => (file.isDirectory ? [] : [file.key]));
-    const keys = picked.folder === path ? fileKeys.filter((key) => picked.keys.has(key)) : [];
-    const keySet = new Set(keys);
-    return {
-      keys,
-      has: (key) => keySet.has(key),
-      toggle: (key) => pick(keySet.has(key) ? keys.filter((k) => k !== key) : [...keys, key]),
-      selectAll: () => pick(fileKeys),
-      clear: () => pick([]),
-      remove: async () => {
-        if (keys.length > 0) await removeFiles.run(keys);
-      },
-      fileCount: fileKeys.length,
-    };
-  };
-
-  const removeFolder = useAction((folderKey: string) => storageApi.deleteFolder(folderKey), {
-    confirm: (folderKey) => ({
-      title: `Delete folder "${folderKey}"?`,
-      description: "The folder and everything inside it will be permanently deleted.",
-      confirmLabel: "Delete",
-      destructive: true,
-    }),
-    errorTitle: "Delete failed",
-    fallback: "Unable to delete folder",
-    invalidate: INVALIDATE,
-  });
-
-  const view = useAction((file: StorageFile) => viewFile(file.key), {
-    errorTitle: "View failed",
-    fallback: "Unable to view file",
-  });
-
-  const download = useAction((file: StorageFile) => downloadFile(file.key, file.name), {
-    errorTitle: "Download failed",
-    fallback: "Unable to download file",
-  });
-
-  const downloadZip = useAction((folderKey: string) => downloadFolder(folderKey), {
-    errorTitle: "Download failed",
-    fallback: "Unable to download folder",
-  });
+  const { selectionIn, forget } = useStorageSelection(path);
+  const { upload, createFolder, rename, removeFiles, removeFolder, view, download, downloadZip } =
+    useStorageMutations({ path, forget, closeDialog: () => setDialog(null) });
 
   const actions: StorageBrowserActions = {
     open: (folder) => void setPath(folder),
@@ -279,65 +138,14 @@ export function useStorageBrowser({ onView }: StorageBrowserOptions = {}): Stora
     downloadFolder: (folderKey) => void downloadZip.run(folderKey),
   };
 
-  const fileActions = (file: StorageFile): FileAction[] =>
-    file.isDirectory
-      ? [
-          {
-            id: "download",
-            label: "Download",
-            ariaLabel: `Download folder ${file.name} as ZIP`,
-            icon: Download,
-            run: () => actions.downloadFolder(file.key),
-          },
-          {
-            id: "delete",
-            label: "Delete folder",
-            ariaLabel: `Delete folder ${file.name}`,
-            icon: Trash2,
-            destructive: true,
-            run: () => void actions.removeFolder(file),
-          },
-        ]
-      : [
-          {
-            id: "view",
-            label: "View",
-            ariaLabel: `View ${file.name}`,
-            icon: Eye,
-            run: () => void actions.view(file),
-          },
-          {
-            id: "download",
-            label: "Download",
-            ariaLabel: `Download ${file.name}`,
-            icon: Download,
-            run: () => void actions.download(file),
-          },
-          {
-            id: "rename",
-            label: "Rename",
-            ariaLabel: `Rename ${file.name}`,
-            icon: Edit3,
-            run: () => setDialog({ kind: "rename", file }),
-          },
-          {
-            id: "delete",
-            label: "Delete",
-            ariaLabel: `Delete ${file.name}`,
-            icon: Trash2,
-            destructive: true,
-            run: () => void actions.removeFile(file),
-          },
-        ];
-
   return {
     listing,
     path,
     crumbs,
-    selectionIn,
+    selectionIn: (files) => selectionIn(files, removeFiles.run),
     dialog,
     actions,
-    fileActions,
+    fileActions: (file) => storageFileActions(file, actions),
     pending: {
       upload: upload.isPending,
       createFolder: createFolder.isPending,
