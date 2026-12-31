@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { animate } from "motion/react";
 import { spring } from "../vendor/fluid/lib/springs";
+import { useIsoLayoutEffect } from "./use-iso-layout-effect.internal";
 
 // The CommandMenu root's three pieces of DOM bookkeeping: the highlight as a
 // store, the list's scroll position, and the panel's measured height.
-
-// Layout effects have no server counterpart; on the server they are no-ops.
-const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** The highlighted index as a store: rows and the field subscribe to the
  *  one value they need, so a highlight change re-renders the two rows it

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useIsoLayoutEffect } from "./use-iso-layout-effect.internal";
 
 // ---------------------------------------------------------------------------
 // Hotkeys: the one keyboard-shortcut module.
@@ -304,9 +305,6 @@ function bind(binding: Binding): () => void {
     if (bindings.length === 0) window.removeEventListener("keydown", onKeyDown);
   };
 }
-
-// Layout effects have no server counterpart; on the server they are no-ops.
-const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
  * Binds `combo` (in the shortcut syntax, e.g. `"mod+,"`) to `handler` while

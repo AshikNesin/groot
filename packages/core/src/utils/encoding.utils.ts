@@ -25,6 +25,11 @@ export function utf8Decode(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes);
 }
 
+/** The SHA-256 of a string's UTF-8 bytes. */
+export async function sha256(value: string): Promise<Bytes> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", utf8Encode(value)));
+}
+
 /** Constant-time comparison of two byte arrays. */
 export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;

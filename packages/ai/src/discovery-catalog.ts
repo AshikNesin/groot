@@ -1,7 +1,6 @@
-import type { Api, ClassifierApi, ClassifierModel, Model } from "@earendil-works/pi-ai";
+import type { Api, Model } from "@earendil-works/pi-ai";
 import { ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.models";
 import { CLOUDFLARE_AI_GATEWAY_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-ai-gateway.models";
-import { CLOUDFLARE_WORKERS_AI_CLASSIFIER_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-workers-ai.models";
 import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models";
 import { FIREWORKS_MODELS } from "@earendil-works/pi-ai/providers/fireworks.models";
 import { GOOGLE_MODELS } from "@earendil-works/pi-ai/providers/google.models";
@@ -12,8 +11,10 @@ import { OPENROUTER_MODELS } from "@earendil-works/pi-ai/providers/openrouter.mo
 import { TOGETHER_MODELS } from "@earendil-works/pi-ai/providers/together.models";
 import { XAI_MODELS } from "@earendil-works/pi-ai/providers/xai.models";
 import { ZAI_MODELS } from "@earendil-works/pi-ai/providers/zai.models";
+import { ANTHROPIC_CATALOG, WORKERS_AI_CLASSIFIERS as CLASSIFIERS_BY_ID } from "./catalogs";
 import type { ProviderKind } from "./config";
 import { kindSpec, type ExtraKinds } from "./kinds";
+import { STRICT_PROVIDER_SLUGS } from "./strict-providers";
 import { lastSegment } from "./util";
 
 /**
@@ -58,10 +59,10 @@ for (const model of CATALOGS_BY_HOST.flatMap(([, models]) => models)) {
   if (!ANYWHERE.has(model.id)) ANYWHERE.set(model.id, model);
 }
 
+// As Cloudflare lists them. `GATEWAY_CATALOG` adds Anthropic's compat flags to
+// its Claude entries for a request; discovery reports the gateway's own.
 export const GATEWAY_CHAT = values<Model<Api>>(CLOUDFLARE_AI_GATEWAY_MODELS);
-export const WORKERS_AI_CLASSIFIERS = values<ClassifierModel<ClassifierApi>>(
-  CLOUDFLARE_WORKERS_AI_CLASSIFIER_MODELS,
-);
+export const WORKERS_AI_CLASSIFIERS = [...CLASSIFIERS_BY_ID.values()];
 
 const hostOf = (url: string | null) => {
   try {
@@ -70,17 +71,6 @@ const hostOf = (url: string | null) => {
     return "";
   }
 };
-
-const STRICT_GATEWAY_PREFIXES = new Set([
-  "groq",
-  "cerebras",
-  "openai",
-  "mistral",
-  "xai",
-  "grok",
-  "anthropic",
-  "google-ai-studio",
-]);
 
 function catalogEntry(
   kind: ProviderKind,
@@ -96,7 +86,7 @@ function catalogEntry(
     const prefix = upstreamId.includes("/")
       ? upstreamId.slice(0, upstreamId.indexOf("/")).toLowerCase()
       : "";
-    return STRICT_GATEWAY_PREFIXES.has(prefix) ? { ...entry, compat: undefined } : entry;
+    return STRICT_PROVIDER_SLUGS.has(prefix) ? { ...entry, compat: undefined } : entry;
   }
   const host = hostOf(baseUrl ?? kindSpec(kind, kinds).defaultBaseUrl ?? null);
   const own = CATALOGS_BY_HOST.find(([h]) => host === h || host.endsWith(`.${h}`))?.[1];
@@ -134,4 +124,4 @@ export function resolveCapabilities(
 }
 
 export const anthropicCompat = (upstream: string) =>
-  values<Model<Api>>(ANTHROPIC_MODELS).find((m) => m.id === lastSegment(upstream))?.compat;
+  ANTHROPIC_CATALOG.get(lastSegment(upstream))?.compat;

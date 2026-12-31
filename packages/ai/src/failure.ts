@@ -2,6 +2,8 @@
  * Why a model gave no answer. pi-ai reports a failed call as the text the
  * provider sent, so the status and the reason are read from there.
  */
+import { errorText } from "./util";
+
 export type FailureKind =
   /** Out of credits, or over a spending limit. */
   | "billing"
@@ -113,7 +115,7 @@ const MAX_REASON = 200;
 
 /** Read why a call to `model` failed from what it threw. */
 export function describeFailure(model: string, error: unknown): ModelFailure {
-  const text = error instanceof Error ? error.message : String(error);
+  const text = errorText(error);
   if (error instanceof UnreadableInputError) return { model, kind: "unreadable", reason: text };
 
   const status = /^\d{3}\b/.exec(text)?.[0];

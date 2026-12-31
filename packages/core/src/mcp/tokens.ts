@@ -1,5 +1,5 @@
 import { config } from "../config";
-import { toBase64Url, utf8Encode } from "../utils/encoding.utils";
+import { sha256, toBase64Url } from "../utils/encoding.utils";
 
 /**
  * Secrets the MCP surface hands out, and the URLs it is reached at. Every
@@ -31,10 +31,6 @@ export function randomId(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return toBase64Url(bytes);
-}
-
-async function sha256(value: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", utf8Encode(value)));
 }
 
 /** The stored form of a secret: its SHA-256, hex. */

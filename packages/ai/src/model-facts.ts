@@ -1,9 +1,9 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import { ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.models";
 import { CLOUDFLARE_AI_GATEWAY_MODELS } from "@earendil-works/pi-ai/providers/cloudflare-ai-gateway.models";
 import { GOOGLE_MODELS } from "@earendil-works/pi-ai/providers/google.models";
 import { OPENAI_MODELS } from "@earendil-works/pi-ai/providers/openai.models";
 import { getModelCapabilities, type CapabilityRule } from "./capabilities";
+import { ANTHROPIC_CATALOG as ANTHROPIC } from "./catalogs";
 import type { ModelRow, ProviderAccount } from "./config";
 import { kindSpec, type ExtraKinds } from "./kinds";
 import { tinyAiGatewayApi } from "./tiny-ai-gateway";
@@ -21,7 +21,6 @@ export type ModelInput = Pick<ModelRow, "upstreamId"> &
 const byId = (catalog: object) =>
   new Map((Object.values(catalog) as Model<Api>[]).map((model) => [model.id, model]));
 
-const ANTHROPIC = byId(ANTHROPIC_MODELS);
 const OPENAI = byId(OPENAI_MODELS);
 const GOOGLE = byId(GOOGLE_MODELS);
 const CLOUDFLARE = byId(CLOUDFLARE_AI_GATEWAY_MODELS);

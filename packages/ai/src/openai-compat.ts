@@ -1,4 +1,5 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
+import { STRICT_PROVIDER_SLUGS } from "./strict-providers";
 
 /**
  * What an OpenAI-compatible endpoint accepts on an assistant message. Some
@@ -7,17 +8,6 @@ import type { Api, Model } from "@earendil-works/pi-ai";
  */
 
 const ASSISTANT_REASONING_FIELDS = ["reasoning_content", "reasoning", "reasoning_text"] as const;
-
-const STRICT_PROVIDER_SLUGS = new Set([
-  "groq",
-  "cerebras",
-  "openai",
-  "mistral",
-  "xai",
-  "grok",
-  "anthropic",
-  "google-ai-studio",
-]);
 
 const REASONING_REPLAY_FORMATS = new Set([
   "deepseek",
